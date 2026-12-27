@@ -36,6 +36,10 @@ This file records the normative standards used by MajikPAdES. The implementation
 
 Certificate issuance is not part of MajikPAdES. The library consumes certificates and delegates issuance to MajikX509 or another PKI.
 
+## Creation and validation procedures
+
+- **ETSI EN 319 102-1** — Procedures for creation and validation of AdES digital signatures. Consult the current published edition for the applicable creation and validation procedures; a PAdES level descriptor alone does not define the complete validation procedure.
+
 ## Time and validation evidence
 
 - **RFC 3161** — Time-Stamp Protocol (TSP).
