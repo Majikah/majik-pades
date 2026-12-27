@@ -27,7 +27,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 - Add MajikPAdES facade and protocol-handler registry.
 - Define signer, verifier, certificate, TSA, and PDF backend providers.
 - Map Majik Key identifiers to standards AlgorithmIdentifiers.
-- Establish the supported-algorithm registry and explicit unsupported states.
+- Establish a registry-derived capability resolver backed by Majik Key and Majik Signature, plus a separate standards AlgorithmIdentifier mapping registry and explicit unsupported states. Do not create a MajikPAdES-owned KeyId catalogue.
 
 ## Stage 2 — PDF and CMS foundation
 
