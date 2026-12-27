@@ -1,6 +1,6 @@
 # Core Utilities Architecture
 
-The `@majikah/majik-pades/utils` subpath is a convenience facade over shared domain logic. It is not a second implementation of PDF, CMS, ASN.1, cryptography, or validation.
+The `@majikah/majik-pades/utils` subpath is a convenience facade over shared domain logic. It is not a second implementation of PDF, CMS, ASN.1, cryptography, or validation. This design supersedes the earlier planned top-level `src/utils/` directory; do not maintain both trees.
 
 ## Canonical ownership and DRY rule
 
