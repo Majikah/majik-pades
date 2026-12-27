@@ -146,7 +146,7 @@ Third-party RSA, ECDSA, or other signatures may be encountered even when Majik K
 
 ### 5.1 Canonical ownership
 
-Repeated logic belongs in one domain module under `src/core`. The utility facade must not become a second implementation layer.
+Repeated logic belongs in one domain module under `src/core`. The utility facade must not become a second implementation layer. This design supersedes the earlier planned top-level `src/utils/` directory: generic byte, Base64, and stream helpers are consolidated under `src/core/utils/` or delegated to their canonical core-domain owner. Do not retain parallel `src/utils` and `src/core/utils` implementations.
 
 - ASN.1 encoding and bounded parsing belong to `src/core/asn1`.
 - CMS structures, signed attributes, and encoding belong to `src/core/cms`.
@@ -163,6 +163,9 @@ If a utility needs behavior already owned by a domain module, it delegates to th
 ```text
 src/core/utils/
 ├── index.ts
+├── bytes.ts
+├── base64.ts
+├── stream.ts
 ├── payload.ts
 ├── constructors.ts
 ├── parsing.ts
@@ -174,6 +177,7 @@ src/core/utils/
 ```
 
 - `index.ts`: deliberate public barrel; only stable, documented utilities are exported.
+- `bytes.ts`, `base64.ts`, and `stream.ts`: shared pure primitives moved from the earlier planned top-level `src/utils/` location. Each primitive has one canonical implementation; higher-level PDF/CMS modules delegate to it.
 - `payload.ts`: convenience builders for standard CMS/PAdES signing inputs, signed attributes, and digest payloads by delegating to the CMS/PDF core. It must never build or invoke Majik's native MJKSIG canonical payload.
 - `constructors.ts`: pure constructors for validated request/options/value objects and signature-field specifications. It does not mutate a PDF or access keys.
 - `parsing.ts`: convenience entry points over the bounded ASN.1, CMS, certificate, and PDF parsers. No alternate permissive parser is allowed.
@@ -217,7 +221,7 @@ The package export map must expose these explicit subpaths once the package scaf
 }
 ```
 
-The `./profiles` path intentionally points to the PAdES profile source, not a copy of Majik Signature's algorithm profile module. The `./utils` path is exactly the shared utility barrel. Root exports should re-export selected stable APIs without creating separate implementations. Export maps must have package-smoke tests for ESM imports and declaration resolution.
+The `./profiles` path intentionally points to the PAdES profile source, not a copy of Majik Signature's algorithm profile module. The `./utils` path is exactly the shared utility barrel. No parallel top-level `src/utils/` directory is introduced. Root exports should re-export selected stable APIs without creating separate implementations. Export maps must have package-smoke tests for ESM imports and declaration resolution.
 
 ## 6. Target tree delta
 
@@ -233,6 +237,9 @@ src/core/
 │   └── attribute-builder.ts
 └── utils/
     ├── index.ts
+    ├── bytes.ts
+    ├── base64.ts
+    ├── stream.ts
     ├── payload.ts
     ├── constructors.ts
     ├── parsing.ts
