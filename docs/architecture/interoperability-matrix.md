@@ -67,6 +67,6 @@ MajikPAdES does not maintain its own permanent signing-algorithm catalogue. The 
 4. The certificate public key matches the Majik Key signing key.
 5. The exact algorithm/parameters/digest are permitted by the applicable ETSI TS 119 312 and PAdES requirements.
 
-The Majik Key namespace includes identifiers that may be reserved or unsupported. Presence in `KeyId` is not proof of useability. Experimental status is not standards approval. KEM and key-agreement entries are never signature algorithms. No fallback is permitted.
+The Majik Key namespace includes identifiers that may be reserved or unsupported. Presence in `KeyId` is not proof of usability. Experimental status is not standards approval. KEM and key-agreement entries are never signature algorithms. No fallback is permitted.
 
 Algorithm support should be recorded by operation and evidence state, not one broad boolean. Distinguish Majik-backed sign, Majik-backed verify, third-party public-key verify, standards mapping implemented, ETSI eligibility, and named independent-validator result. Update the algorithm rows above only when those facts are evidenced.
