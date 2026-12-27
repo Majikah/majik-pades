@@ -55,3 +55,18 @@ Add one row per exact validator version and test environment. Do not write only 
 - **Not tested:** No independent evidence yet.
 
 A Majik-only sign/verify round trip is recorded separately from independent validator evidence.
+
+
+## Majik capability source and eligibility gates
+
+MajikPAdES does not maintain its own permanent signing-algorithm catalogue. The capability resolver derives candidates from the public Majik Key `KeyId` / `KEY_ALGORITHMS` registry and intersects them with the public Majik Signature handler registry. It then applies these per-operation gates:
+
+1. Majik Key entry exists, has purpose `signature`, is implemented, and is `stable` or explicitly opted-in `experimental`.
+2. Majik Signature provides a matching registered low-level handler with consistent standard/status metadata.
+3. A standards-defined CMS AlgorithmIdentifier, parameters, X.509 SubjectPublicKeyInfo/certificate mapping, and signature semantics are implemented.
+4. The certificate public key matches the Majik Key signing key.
+5. The exact algorithm/parameters/digest are permitted by the applicable ETSI TS 119 312 and PAdES requirements.
+
+The Majik Key namespace includes identifiers that may be reserved or unsupported. Presence in `KeyId` is not proof of useability. Experimental status is not standards approval. KEM and key-agreement entries are never signature algorithms. No fallback is permitted.
+
+Algorithm support should be recorded by operation and evidence state, not one broad boolean. Distinguish Majik-backed sign, Majik-backed verify, third-party public-key verify, standards mapping implemented, ETSI eligibility, and named independent-validator result. Update the algorithm rows above only when those facts are evidenced.
