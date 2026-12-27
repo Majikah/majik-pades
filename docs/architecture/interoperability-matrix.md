@@ -31,7 +31,7 @@ The rows below are intended targets, not claims of current support.
 
 ## Composite algorithm constraints
 
-The standardized composite profile id-MLDSA65-Ed25519-SHA512 is defined by RFC 10073 and RFC 10082. Its algorithm identifier is 1.3.6.1.5.5.7.6.48.
+The standardized composite profile id-MLDSA65-Ed25519-SHA512 is defined by RFC 10073 and RFC 10082. Its algorithm identifier is 1.3.6.1.5.5.7.6.48. This does not by itself establish PAdES profile eligibility: the applicable ETSI TS 119 312 cryptographic suite, PAdES edition, and PDF validator implementation must all be checked and recorded.
 
 The standardized ML-DSA-87 profiles include Ed448 and specified RSA/ECDSA combinations. The current Majik Signature default pair Ed25519 + ML-DSA-87 is not a defined Composite ML-DSA profile and must not be represented using the ML-DSA-65 + Ed25519 identifier.
 
