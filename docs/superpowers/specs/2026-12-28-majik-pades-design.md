@@ -70,7 +70,7 @@ The existing Majik Signature custom PDF embedding handler is a native Majik atta
 - Keep the PDF parser/writer and ASN.1 codec behind internal interfaces. Select concrete dependencies in an implementation spike that proves incremental-update preservation, DER correctness, browser/Node compatibility, and size limits.
 - Do not add a second cryptographic primitive library for algorithms already supplied by Majik Signature.
 
-The initial package will follow the Majik Signature TypeScript/ESM conventions: Node.js 22.12.0 or later, strict TypeScript, explicit public exports, JSDoc, and Vitest. Exact dependency versions will be pinned when implementation begins.
+The initial package will follow the Majik Signature TypeScript/ESM conventions: Node.js 22.12.0 or later, strict TypeScript, explicit public exports, JSDoc, and Vitest. Keep cryptographic and document orchestration core modules byte-oriented and runtime-neutral: use Uint8Array and injected I/O/provider interfaces, and do not couple core modules directly to Node.js APIs. Browser support is a target only where the selected PDF/ASN.1 backends and the Majik Key integration pass browser-specific tests. Exact dependency versions will be pinned when implementation begins.
 
 ## 6. Standards baseline
 
@@ -146,7 +146,7 @@ Maintain explicit registries for:
 
 The registry must map each identifier to a provider, supported operation, required parameters, key type, digest behavior, status, and applicable profile policy. Unknown OIDs and invalid parameters fail closed.
 
-Initial Majik-backed signature targets are Ed25519 and the standardized ML-DSA variants exposed through Majik Signature. Conventional RSA/ECDSA verification may be supplied by an additional provider to validate PDFs from existing ecosystems. Sign and verify capability must be recorded separately for each algorithm; do not imply a provider can sign merely because it can verify.
+Initial Majik-backed signature targets are Ed25519 and the standardized ML-DSA variants exposed through Majik Signature. Conventional RSA/ECDSA verification may be supplied by an additional provider to validate PDFs from existing ecosystems. Every candidate algorithm must also satisfy the algorithm suites and constraints applicable to the selected ETSI PAdES edition and ETSI TS 119 312 before it is advertised as eligible for a PAdES profile. A standardized OID alone does not establish profile eligibility or validator support. Sign, verify, profile eligibility, and independent-validator support must be recorded separately; do not imply a provider can sign merely because it can verify.
 
 ## 9. Hybrid and multi-signer strategy
 
@@ -168,7 +168,7 @@ Consequently:
 1. Single-algorithm PAdES signing can use a currently supported standalone Majik algorithm and a matching standards-compliant certificate.
 2. Composite PAdES signing is enabled only after Majik Key adds dedicated composite key lifecycle support and Majik Signature exposes a corresponding composite handler using the RFC-defined combiner and identifiers.
 3. MajikPAdES consumes that composite handler; it does not implement a private composite cryptographic algorithm.
-4. The interoperable composite algorithm is tested against independent CMS/PAdES validators before its support is advertised.
+4. The interoperable composite algorithm must satisfy the applicable ETSI TS 119 312 cryptographic-suite and PAdES profile constraints, and must be tested against independent CMS/PAdES validators before its support is advertised as profile-conformant. RFC standardization alone does not guarantee that a composite algorithm is permitted by a given PAdES profile or supported by a PDF validator.
 5. When a validator does not support a composite algorithm, the library reports that limitation. It must not silently emit two SignerInfo entries or downgrade to a single component.
 
 This approach preserves the one-SignerInfo PAdES rule while allowing a genuine standardized hybrid algorithm where the full ecosystem supports it.
@@ -479,7 +479,7 @@ The project is ready for its first implementation release only when:
 
 These are implementation choices that do not change the approved architecture:
 - Select the PDF parser/writer after a spike demonstrating true incremental updates and preservation of existing signatures.
-- Select the ASN.1 implementation after a spike demonstrating strict DER encoding, bounded BER parsing, OID extensibility, and test-vector compatibility.
+- Select the ASN.1 implementation after a spike demonstrating strict DER encoding, bounded BER parsing, OID extensibility, test-vector compatibility, and required Node/browser runtime behavior.
 - Select the baseline external validator set and automate what can be automated.
 - Determine whether common RSA/ECDSA verification should be provided by WebCrypto or a separate vetted provider.
 - Pin compatible package versions and release tooling when package scaffolding is introduced.
