@@ -29,10 +29,16 @@
 
 - [ ] Uses public Majik Signature exports only.
 - [ ] Does not use the native Majik canonical payload as a PAdES signing input.
+- [ ] Uses Majik Key public registry as the authoritative KeyId/algorithm capability source.
+- [ ] Resolves capability through Majik Key ∩ Majik Signature handler registry ∩ CMS/X.509 mapping ∩ certificate match ∩ ETSI policy.
+- [ ] Does not maintain a duplicated MajikPAdES supported-algorithm list.
+- [ ] Experimental algorithms require explicit opt-in and still pass every standards gate.
 - [ ] Uses Majik Key for key custody where applicable.
 - [ ] Does not cache or persist raw private-key bytes.
 - [ ] Composite key material is dedicated and not reused as standalone component keys.
 - [ ] Unsupported algorithms fail closed.
+- [ ] PAdES profile conformance is distinct from algorithm eligibility.
+- [ ] Shared profile rules are evaluated by the canonical conformance engine.
 
 ## PDF revision and signature safety
 
@@ -60,6 +66,9 @@
 - [ ] Standards test vectors
 - [ ] Independent validator testing
 - [ ] Interoperability matrix updated
+- [ ] Pure utility changes delegate to canonical `src/core` modules and do not duplicate domain logic.
+- [ ] Utility functions introduce no filesystem/network/key-store side effects.
+- [ ] `./profiles` and `./utils` subpath exports are tested when package scaffolding exists.
 
 Commands and results:
 

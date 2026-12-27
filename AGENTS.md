@@ -21,6 +21,16 @@ Engineering instructions for contributors and automated coding agents working in
 - Never reuse standalone component key material in a standardized Composite ML-DSA keypair. Composite key lifecycle must be added to Majik Key and its handler to Majik Signature before PAdES enables it.
 - Unknown algorithm identifiers, unsupported parameters, invalid certificates, unrecognized profile requirements, and malformed ASN.1 must fail closed. Never silently downgrade.
 
+## Algorithm capability and profile rules
+
+- Majik Key is the authoritative source for permanent KeyId values, algorithm purpose, implementation state, and stable/experimental/reserved/unsupported status. Use its public registry exports; do not create a MajikPAdES-owned KeyId namespace or copied supported-algorithm list.
+- A signing algorithm is eligible only when Majik Key marks it as an implemented signature algorithm, Majik Signature supplies a matching registered low-level handler, a standards-defined CMS/X.509 mapping is implemented, the signer certificate matches the key, and the applicable ETSI TS 119 312/PAdES policy permits the exact algorithm and parameters.
+- Stable Majik Key algorithms are the default production candidates. Experimental algorithms require explicit opt-in and still must pass every standards, certificate, and handler gate. Reserved, unsupported, unimplemented, KEM, and key-agreement identifiers must fail closed.
+- A KeyId appearing in Majik Key's namespace does not by itself mean that the identifier is usable for PAdES.
+- PAdES profiles describe ETSI document-conformance levels, not key algorithm presets. The initial profiles are B-B, B-T, B-LT, and B-LTA for the pinned ETSI edition. Do not duplicate Majik Signature algorithm presets as PAdES profiles.
+- Keep one canonical profile descriptor set and one conformance engine. Signing preflight, verification, inspection, and upgrade planning must delegate to that engine instead of duplicating profile rules.
+- Preserve the one-SignerInfo-per-PDF-signature rule. A Majik Signature hybrid algorithm combination is not a standardized composite algorithm unless the dedicated Majik Key, Majik Signature, CMS/X.509, ETSI, and validator requirements are met.
+
 ## PAdES and PDF rules
 
 - The primary PAdES signature SubFilter is ETSI.CAdES.detached.
@@ -52,6 +62,14 @@ Engineering instructions for contributors and automated coding agents working in
 - Tests must include malformed and adversarial input, not only successful round trips.
 - Do not add CI workflows unless explicitly requested.
 
+## Core utilities and DRY boundaries
+
+- Shared domain logic belongs in its canonical module under `src/core`; utilities must delegate to or re-export it rather than reimplement it.
+- `src/core/utils/index.ts` is the single public utility barrel. Keep utility functions deterministic, explicit-input, and non-mutating where practical.
+- Pure utilities must not access files, networks, TSA/OCSP/CRL endpoints, key stores, private keys, ambient trust stores, or the ambient clock. Effectful orchestration belongs in services/providers.
+- Utility migration may normalize configuration or unsigned request data; it must never rewrite historical signed PDF bytes. Upgrade utilities produce a plan; effectful augmentation remains in service APIs.
+- `./profiles` targets `dist/core/pades/profiles` and `./utils` targets `dist/core/utils/index`; do not add alternative subpaths that duplicate these public entry points.
+
 ## Required verification before completion
 
 Before claiming a task is complete, run and report the relevant commands, at minimum:
@@ -68,4 +86,5 @@ For standards work, include independent interoperability evidence in addition to
 - Keep MASTERPLAN.md, ROADMAP.md, and CHECKLIST.md synchronized with implementation state.
 - Mark unsupported or untested standards as such. Do not convert roadmap items into feature claims.
 - Keep the interoperability matrix tied to named validator versions, algorithm identifiers, PDF versions, and PAdES profiles.
+- Keep PAdES profile requirements separate from algorithm eligibility. Algorithm support must be derived from Majik Key and Majik Signature public registries plus standards and certificate gates.
 - Every PR must use the repository pull request template and describe security and standards impact.

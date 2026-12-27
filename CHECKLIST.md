@@ -114,3 +114,35 @@ This checklist tracks implementation and conformance. A checked item must have a
 ## Release gate
 
 A release must not claim a PAdES level unless every applicable normative requirement is covered by automated tests and independent validator evidence. A Majik-generated round trip alone is not sufficient.
+
+
+## Stage 0 follow-up — profile, capability, and utility design
+
+- [x] Define immutable ETSI baseline profiles separately from algorithm presets.
+- [x] Define Majik Key and Majik Signature as authoritative capability sources.
+- [x] Define fail-closed eligibility gates for CMS/X.509, certificate matching, and ETSI crypto policy.
+- [x] Define one shared PAdES conformance engine and its consumers.
+- [x] Define the pure `src/core/utils/index.ts` facade and side-effect boundaries.
+- [x] Specify `./profiles` and `./utils` package export targets.
+- [ ] Review and approve the follow-up design PR.
+
+## Implementation acceptance — profiles and algorithm capabilities
+
+- [ ] Export B-B, B-T, B-LT, and B-LTA from the canonical profile descriptor module.
+- [ ] Ensure profile descriptors/registry are immutable and backed by one requirement source per ETSI edition.
+- [ ] Use the same profile conformance engine from signing preflight, verification, inspection, and upgrade planning.
+- [ ] Resolve signing algorithms from Majik Key registry ∩ Majik Signature handler registry ∩ CMS/X.509 mapping ∩ certificate/key match ∩ ETSI policy.
+- [ ] Reject unknown, non-signature, reserved, unsupported, unimplemented, unmapped, and policy-disallowed identifiers.
+- [ ] Require explicit opt-in for experimental identifiers; do not treat experimental implementation as standards approval.
+- [ ] Keep hybrid/composite support blocked until dedicated Majik Key keys, Majik Signature handlers, standard CMS/X.509 identifiers, ETSI eligibility, and independent evidence are available.
+- [ ] Preserve exactly one SignerInfo per PAdES PDF signature.
+
+## Implementation acceptance — core utilities
+
+- [ ] Add the focused utility modules under `src/core/utils/` with a single explicit `index.ts` barrel.
+- [ ] Delegate parsing, construction, profile, and validation behavior to canonical `src/core` owners; do not duplicate domain logic.
+- [ ] Keep utilities deterministic and effect-free; inject time/policy/limits as inputs where relevant.
+- [ ] Keep key access, signing, HTTP/TSA/OCSP/CRL, filesystem access, and PDF revision writes outside utilities.
+- [ ] Ensure migration helpers never rewrite signed PDF revisions and upgrade helpers only produce plans.
+- [ ] Add purity, non-mutation, malformed-input consistency, and export-resolution tests.
+- [ ] Export `./profiles` from `dist/core/pades/profiles` and `./utils` from `dist/core/utils/index` with matching declarations.

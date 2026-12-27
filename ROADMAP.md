@@ -4,7 +4,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 
 | Stage | Milestone | Outcome | Status |
 |---|---|---|---|
-| 0 | Architecture approval | Approved design, standards map, exact source tree, repository docs | In review |
+| 0 | Architecture approval | Approved core design, PAdES profile model, Majik capability policy, pure utility boundaries, standards map, source tree, repository docs | In review |
 | 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters | Not started |
 | 2 | PDF/CMS foundation | Safe PDF parser, incremental writer, ByteRange and DER CMS core | Not started |
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Not started |
@@ -27,7 +27,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 - Add MajikPAdES facade and protocol-handler registry.
 - Define signer, verifier, certificate, TSA, and PDF backend providers.
 - Map Majik Key identifiers to standards AlgorithmIdentifiers.
-- Establish the supported-algorithm registry and explicit unsupported states.
+- Establish a registry-derived capability resolver backed by Majik Key and Majik Signature, plus a separate standards AlgorithmIdentifier mapping registry and explicit unsupported states. Do not create a MajikPAdES-owned KeyId catalogue.
 
 ## Stage 2 — PDF and CMS foundation
 
@@ -86,3 +86,21 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 ## Change control
 
 Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md and CHECKLIST.md. New algorithms require standards references, explicit OIDs, parameter rules, test vectors, and independent validation evidence before they can be marked supported.
+
+
+## Stage 0 follow-up — profiles, algorithm policy, and core utilities
+
+Design documents:
+- [Profiles and algorithm capability policy](docs/architecture/profile-model-and-algorithm-policy.md)
+- [Core utilities architecture](docs/architecture/core-utils.md)
+- [Detailed design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
+
+Implementation acceptance criteria for the later foundation stages:
+- Add the immutable B-B, B-T, B-LT, and B-LTA descriptors in `src/core/pades/profiles.ts` and export them through `./profiles`.
+- Implement one immutable profile registry and one edition-aware conformance engine; all workflows delegate to it.
+- Resolve algorithm capabilities from the Majik Key public registry and Majik Signature handler registry, then apply CMS/X.509, certificate-binding, and ETSI TS 119 312 gates. Do not maintain a duplicate algorithm list.
+- Permit stable algorithms by default; require explicit opt-in for experimental algorithms. Reserved, unsupported, unimplemented, KEM, key-agreement, or unmapped algorithms must fail closed.
+- Add the pure utility facade under `src/core/utils/` and export it through `./utils`. Utilities delegate to shared domain modules and do not perform I/O, key operations, or PDF mutation.
+- Add conformance, capability-gate, purity, mutation-safety, and package-subpath tests before marking these APIs complete.
+
+No source files or package exports are created by the design-only stage.

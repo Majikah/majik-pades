@@ -136,17 +136,18 @@ The algorithm provider must implement the exact algorithm semantics specified by
 
 ### 8.3 Algorithm registry
 
-Maintain explicit registries for:
+Maintain explicit cryptographic registries for:
 - signature AlgorithmIdentifier OIDs and parameters;
 - SubjectPublicKeyInfo algorithm OIDs;
 - digest AlgorithmIdentifier OIDs;
 - CMS attribute OIDs;
-- PDF Filter/SubFilter values;
-- PAdES profile identifiers and normative editions.
+- PDF Filter/SubFilter values.
 
-The registry must map each identifier to a provider, supported operation, required parameters, key type, digest behavior, status, and applicable profile policy. Unknown OIDs and invalid parameters fail closed.
+Maintain a separate immutable PAdES profile registry for profile identifiers and normative editions. PAdES profile descriptors are document-conformance definitions, not algorithm entries or signing presets. The separate profile/conformance design is detailed in [the profiles and utilities addendum](2026-12-28-majik-pades-profiles-and-utils-design.md).
 
-Initial Majik-backed signature targets are Ed25519 and the standardized ML-DSA variants exposed through Majik Signature. Conventional RSA/ECDSA verification may be supplied by an additional provider to validate PDFs from existing ecosystems. Every candidate algorithm must also satisfy the algorithm suites and constraints applicable to the selected ETSI PAdES edition and ETSI TS 119 312 before it is advertised as eligible for a PAdES profile. A standardized OID alone does not establish profile eligibility or validator support. Sign, verify, profile eligibility, and independent-validator support must be recorded separately; do not imply a provider can sign merely because it can verify.
+Each cryptographic registry entry must map to the applicable provider, supported operation, required parameters, key type, digest behavior, status, and standards policy. Unknown OIDs and invalid parameters fail closed.
+
+MajikPAdES does not maintain an independent permanent allowlist of supported signing algorithms. Candidate identifiers are derived from the public Majik Key registry and intersected with the public Majik Signature handler registry. An identifier is eligible only when Majik Key marks it as an implemented signature algorithm (stable by default; experimental only with explicit opt-in), Majik Signature provides a matching low-level handler, CMS/X.509 mappings and parameters are implemented, the certificate matches the selected key, and the applicable ETSI PAdES/TS 119 312 policy permits the exact algorithm. Reserved, unsupported, unimplemented, KEM, key-agreement, and unmapped identifiers fail closed. Conventional RSA/ECDSA or other third-party verification may be supplied by an additional vetted provider, but must be recorded separately from Majik Key-backed signing. Sign, verify, profile eligibility, and independent-validator support are distinct capabilities; a standardized OID or primitive implementation alone does not prove PAdES eligibility or validator support.
 
 ## 9. Hybrid and multi-signer strategy
 
