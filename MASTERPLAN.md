@@ -23,7 +23,7 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 | Revision handling | Incremental PDF updates; preserve previous revisions |
 | PAdES signer count | Exactly one SignerInfo per PDF signature |
 | Multi-party document signing | Separate sequential PDF signatures/revisions |
-| Hybrid signing | Standardized composite algorithm in one SignerInfo, only with dedicated composite keys and provider support |
+| Hybrid signing | Standardized composite algorithm in one SignerInfo, only with dedicated composite keys, provider support, applicable ETSI crypto-suite eligibility, and independent validator evidence |
 | Certificate issuance | Outside this package; consume certificates from MajikX509 or another PKI |
 | Trust | Explicit trust policy/provider; embedded certificates are not trust anchors |
 | Versioning | Majik protocol version, package SemVer, ETSI edition, and PDF version are tracked separately |
@@ -110,7 +110,7 @@ Deliver only after cross-repository prerequisites:
 - PAdES integration using one composite AlgorithmIdentifier and one SignerInfo.
 - Independent validator verification for the exact composite profile.
 
-The existing Ed25519 + ML-DSA-87 standalone key combination must not be relabelled as a standardized Composite ML-DSA key. The first currently defined ML-DSA/Ed25519 composite profile is ML-DSA-65 + Ed25519; it needs dedicated component key material.
+The existing Ed25519 + ML-DSA-87 standalone key combination must not be relabelled as a standardized Composite ML-DSA key. The first currently defined ML-DSA/Ed25519 composite profile is ML-DSA-65 + Ed25519; it needs dedicated component key material. Composite support is not advertised as PAdES-conformant until it also satisfies the applicable ETSI TS 119 312 cryptographic suite and passes independent validator testing.
 
 ### Stage 8 — External interoperability and release hardening
 
