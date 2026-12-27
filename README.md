@@ -4,7 +4,7 @@
 
 MajikPAdES is the planned PDF interoperability library for the Majik ecosystem. Its purpose is to create and validate PDF signatures conforming to ETSI PAdES and the PDF digital-signature model defined by ISO 32000.
 
-The library is designed to reuse the public low-level signing and verification primitives from [Majik Signature](https://github.com/Majikah/majik-signature) and key custody from [Majik Key](https://github.com/Majikah/majik-key), while maintaining an independent PDF/CMS implementation. Majik's native MJKSIG canonical payload and envelope are not used as the PAdES signing payload.
+The library is designed to reuse the public low-level signing and verification primitives from [Majik Signature](https://github.com/Majikah/majik-signature) and key custody from [Majik Key](https://github.com/Majikah/majik-key), while maintaining an independent PDF/CMS implementation. Majik Key and Majik Signature are also the authoritative sources for usable key/algorithm capabilities; MajikPAdES intersects those registries with standards mappings and ETSI policy rather than maintaining its own supported-algorithm catalogue. Majik's native MJKSIG canonical payload and envelope are not used as the PAdES signing payload.
 
 ## Project status
 
