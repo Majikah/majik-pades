@@ -23,6 +23,9 @@ A rule or algorithm must have one canonical implementation under `src/core`. Uti
 ```text
 src/core/utils/
 ├── index.ts
+├── bytes.ts
+├── base64.ts
+├── stream.ts
 ├── payload.ts
 ├── constructors.ts
 ├── parsing.ts
@@ -34,6 +37,7 @@ src/core/utils/
 ```
 
 - **index.ts:** explicit public barrel; no accidental export of private implementation modules.
+- **bytes.ts, base64.ts, stream.ts:** generic shared pure primitives consolidated from the earlier planned top-level `src/utils/` folder. Keep one canonical implementation and have domain modules delegate to it.
 - **payload.ts:** convenience builders for standard CMS/PAdES digest and signed-attribute inputs. Delegates to `core/pdf` and `core/cms`; never calls the Majik native MJKSIG payload builder.
 - **constructors.ts:** deterministic constructors for validated request objects, options, and PDF signature-field specifications. No key access or document mutation.
 - **parsing.ts:** convenience entry points over the canonical bounded parsers. No permissive alternate parse path.
