@@ -14,6 +14,10 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 | Area | Decision |
 |---|---|
 | Cryptographic source | Reuse public low-level APIs from @majikah/majik-signature |
+| Algorithm source of truth | Majik Key `KeyId` / `KEY_ALGORITHMS`, intersected with Majik Signature's public handler registry and CMS/X.509 + ETSI policy gates; no duplicate MajikPAdES algorithm catalogue |
+| PAdES profiles | Immutable ETSI document-conformance descriptors in `src/core/pades/profiles.ts`; distinct from cryptographic algorithm presets |
+| Profile evaluation | One shared edition-aware conformance engine for signing preflight, verification, inspection, and upgrade planning |
+| Utility facade | Pure convenience functions in `src/core/utils/index.ts`, delegating to canonical `src/core` domain implementations |
 | Key custody | Reuse @majikah/majik-key |
 | Signing payload | PDF ByteRange digest placed into CMS signed attributes; sign the DER signed-attributes SET |
 | Native Majik payload | Never use it as the PAdES signing input |
@@ -139,12 +143,12 @@ Deliver:
 The canonical file-by-file tree is in the design specification, section 15. At the top level the intended project is:
 
 - .github/: pull request template.
-- docs/architecture/: integration, hybrid, PDF revision, verification, and interoperability guidance.
+- docs/architecture/: integration, hybrid, PDF revision, verification, profile policy, pure utilities, and interoperability guidance.
 - docs/standards/: normative references.
 - docs/superpowers/specs/: approved design.
 - docs/superpowers/plans/: implementation task plan created after design approval.
 - src/protocol/: versioned public protocol handlers.
-- src/core/: ASN.1, CMS, PDF, PAdES profiles, crypto provider registry, certificate/trust evidence, timestamps, DSS, validation, streaming, and security.
+- src/core/: ASN.1, CMS, PDF, PAdES profile registry/conformance, crypto provider registry, certificate/trust evidence, timestamps, DSS, validation, streaming, security, and pure utility facade.
 - src/adapters/: Majik Signature, Majik Key, X.509, TSA, and PDF backend adapters.
 - test/: unit, integration, conformance, security, vectors, and fixtures.
 - scripts/: security lint and package smoke checks.
@@ -152,3 +156,14 @@ The canonical file-by-file tree is in the design specification, section 15. At t
 ## Completion criteria
 
 The project is not considered PAdES-ready until supported profiles are validated with independent tools. Internal round-trip tests are necessary but not sufficient. Every release must publish the exact ETSI edition, PDF version, algorithms, PAdES levels, and third-party validators tested.
+
+
+## Profiles, algorithm capabilities, and shared utilities
+
+The follow-up design is specified in [the profile and utilities design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md), with focused references in [profile and algorithm policy](docs/architecture/profile-model-and-algorithm-policy.md) and [core utilities](docs/architecture/core-utils.md).
+
+PAdES B-B, B-T, B-LT, and B-LTA are immutable ETSI conformance profiles, not algorithm combinations. Their descriptors are owned once by `src/core/pades/profiles.ts`; a single conformance engine evaluates requirements for all public workflows.
+
+Majik Key owns the permanent key/algorithm namespace and lifecycle status. Majik Signature owns registered cryptographic handlers. MajikPAdES may enable an algorithm only when those public capabilities intersect with implemented CMS/X.509 mappings, matching certificate/key material, and the selected ETSI cryptographic policy. Stable algorithms are production defaults; experimental algorithms require explicit opt-in and must still pass every gate. No parallel supported-algorithm list is maintained.
+
+The `src/core/utils/index.ts` barrel is a pure convenience layer over canonical domain modules. It does not own PDF/CMS/ASN.1 logic and cannot perform filesystem, network, key-store, signing, or TSA/OCSP/CRL operations. The package subpaths are `./profiles` → `dist/core/pades/profiles` and `./utils` → `dist/core/utils/index`.
