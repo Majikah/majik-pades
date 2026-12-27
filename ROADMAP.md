@@ -73,7 +73,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 - Implement OID and parameter mapping from RFC 10073/10082.
 - Integrate the composite handler through the normal provider interface.
 - Prove one SignerInfo, one composite algorithm identifier, and the defined combined signature value.
-- Record validator adoption and limitations. Do not silently fall back where a validator lacks composite support.
+- Confirm the composite algorithm is permitted by the applicable ETSI TS 119 312 suite and PAdES profile.\n- Record validator adoption and limitations. Do not silently fall back where a validator lacks composite support.
 
 ## Stage 8 — Interoperability and release
 
