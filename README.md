@@ -1,5 +1,57 @@
 # MajikPAdES
 
-Architecture-first repository for Majik's standards-compliant PDF Advanced Electronic Signatures (PAdES) implementation.
+**Standards-compliant PDF digital signing and validation, powered by Majik cryptography.**
 
-The initial architecture and implementation roadmap are being prepared in a documentation-only pull request. No signing or verification implementation is available yet.
+MajikPAdES is the planned PDF interoperability library for the Majik ecosystem. Its purpose is to create and validate PDF signatures conforming to ETSI PAdES and the PDF digital-signature model defined by ISO 32000.
+
+The library is designed to reuse the public low-level signing and verification primitives from [Majik Signature](https://github.com/Majikah/majik-signature) and key custody from [Majik Key](https://github.com/Majikah/majik-key), while maintaining an independent PDF/CMS implementation. Majik's native MJKSIG canonical payload and envelope are not used as the PAdES signing payload.
+
+## Project status
+
+**Architecture and planning only.**
+
+This repository currently contains architecture and planning documentation. Signing, verification, PDF mutation, CMS encoding, and PAdES conformance have not yet been implemented.
+
+See:
+
+- [Master plan](MASTERPLAN.md)
+- [Roadmap](ROADMAP.md)
+- [Implementation checklist](CHECKLIST.md)
+- [Architecture design specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
+- [Standards references](docs/standards/references.md)
+- [Interoperability matrix](docs/architecture/interoperability-matrix.md)
+
+## Design principles
+
+1. **Standards first.** Produce ordinary PDF signatures using the standardized PDF signature dictionary, CMS/CAdES SignedData, and PAdES baseline profiles. Do not invent a proprietary PDF signature encoding.
+2. **Reuse Majik cryptography.** Use public low-level APIs exported by Majik Signature. Do not call its high-level native signing operation for PAdES documents.
+3. **Keep key custody in Majik Key.** PAdES adapters request signing operations; they do not create a parallel private-key store.
+4. **Keep protocols versioned.** Majik's protocol version governs API and policy evolution, not a proprietary payload inside the PDF.
+5. **Be crypto-agile and fail closed.** Resolve algorithms through explicit, registered identifiers. Unsupported algorithms, parameters, and profiles must never trigger silent fallback.
+6. **Separate integrity from trust.** A valid cryptographic signature is not, by itself, proof that the certificate chains to a trusted authority or that the signer was authorized.
+7. **Preserve PDF revisions.** Signing and later validation must respect incremental updates, ByteRange coverage, signature fields, and document permissions.
+
+## Planned package
+
+- Package: `@majikah/majik-pades`
+- Module format: TypeScript / ESM
+- Runtime floor: Node.js 22.12.0 or later
+- Test framework: Vitest
+- Protocol namespace: `protocol/v1`
+
+The initial dependency boundary is documented in the [architecture specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md).
+
+## Scope
+
+The planned baseline is ETSI EN 319 142-1 V1.3.1 (2026-11), with profile support delivered incrementally:
+
+- PAdES B-B: baseline PDF signature.
+- PAdES B-T: trusted signature timestamp.
+- PAdES B-LT: embedded validation material.
+- PAdES B-LTA: archival document timestamps.
+
+The standards roadmap and algorithm-specific support matrix must be consulted before claiming compatibility with a particular PDF validator.
+
+## License
+
+The repository license will be finalized before the first implementation release.
