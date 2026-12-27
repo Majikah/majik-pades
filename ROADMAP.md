@@ -1,0 +1,88 @@
+# MajikPAdES Roadmap
+
+The roadmap is capability-based, not date-based. A stage is complete only when its acceptance evidence is recorded in CHECKLIST.md and the interoperability matrix.
+
+| Stage | Milestone | Outcome | Status |
+|---|---|---|---|
+| 0 | Architecture approval | Approved design, standards map, exact source tree, repository docs | In review |
+| 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters | Not started |
+| 2 | PDF/CMS foundation | Safe PDF parser, incremental writer, ByteRange and DER CMS core | Not started |
+| 3 | PAdES B-B | Baseline PDF signature creation and validation | Not started |
+| 4 | PAdES B-T | RFC 3161 signature timestamp support | Not started |
+| 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Not started |
+| 6 | PAdES B-LTA | Archive document timestamps and renewal | Not started |
+| 7 | Composite hybrid PAdES | RFC 10073/10082 Composite ML-DSA through Majik Key/Signature | Blocked by cross-repo key and handler support |
+| 8 | Interoperability and release | Independent validator matrix, security hardening, package docs | Not started |
+
+## Stage 0 — Architecture approval
+
+- Approve the design specification.
+- Agree that MajikPAdES uses Majik Signature's public low-level primitives, not the high-level native signed-payload API.
+- Confirm the PAdES single-SignerInfo rule and composite algorithm strategy.
+- Approve the exact target folder structure and repository conventions.
+
+## Stage 1 — Protocol and adapter foundation
+
+- Establish package metadata and build/test scripts.
+- Add MajikPAdES facade and protocol-handler registry.
+- Define signer, verifier, certificate, TSA, and PDF backend providers.
+- Map Majik Key identifiers to standards AlgorithmIdentifiers.
+- Establish the supported-algorithm registry and explicit unsupported states.
+
+## Stage 2 — PDF and CMS foundation
+
+- Select and test the PDF incremental-update backend.
+- Select and test the ASN.1 codec.
+- Implement strict ByteRange and signature placeholder handling.
+- Implement CMS structures and DER signed-attribute encoding.
+- Add parsing bounds and malformed-input tests.
+
+## Stage 3 — PAdES B-B
+
+- Implement the B-B attribute/profile requirements from the selected ETSI edition.
+- Create DER CMS SignedData with one SignerInfo.
+- Embed the signature in a PDF signature dictionary.
+- Verify with Majik and independent validators.
+- Record algorithm-specific compatibility evidence.
+
+## Stage 4 — PAdES B-T
+
+- Add RFC 3161 TSA request and response handling.
+- Validate timestamp tokens and TSA certificate paths.
+- Add signature timestamp attributes.
+- Add timeout, retry, nonce, malformed-token, and unavailable-TSA tests.
+
+## Stage 5 — PAdES B-LT
+
+- Resolve signer and TSA certificate chains.
+- Obtain and validate OCSP/CRL evidence.
+- Add the appropriate DSS/VRI information incrementally.
+- Verify that earlier signatures remain valid and profile status is correctly reported.
+
+## Stage 6 — PAdES B-LTA
+
+- Add document timestamp signatures.
+- Implement archival timestamp sequencing and renewal.
+- Validate document revisions and preserved validation evidence.
+- Test certificate expiration and algorithm-obsolescence scenarios.
+
+## Stage 7 — Composite hybrid support
+
+- Coordinate a dedicated composite keypair addition in Majik Key.
+- Coordinate a standardized Composite ML-DSA handler in Majik Signature.
+- Implement OID and parameter mapping from RFC 10073/10082.
+- Integrate the composite handler through the normal provider interface.
+- Prove one SignerInfo, one composite algorithm identifier, and the defined combined signature value.
+- Confirm the composite algorithm is permitted by the applicable ETSI TS 119 312 suite and PAdES profile.\n- Record validator adoption and limitations. Do not silently fall back where a validator lacks composite support.
+
+## Stage 8 — Interoperability and release
+
+- Test generated and third-party PDFs against named validators.
+- Add adversarial corpus and parser fuzzing.
+- Verify large-file behavior and memory limits.
+- Review trust-policy defaults, logs, errors, and private-key handling.
+- Finalize package docs, versioning, and release notes.
+
+## Change control
+
+Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md and CHECKLIST.md. New algorithms require standards references, explicit OIDs, parameter rules, test vectors, and independent validation evidence before they can be marked supported.

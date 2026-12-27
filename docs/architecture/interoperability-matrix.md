@@ -1,0 +1,57 @@
+# MajikPAdES Interoperability Matrix
+
+This is the authoritative record of implemented and independently tested interoperability. At architecture stage, every implementation status is **Not implemented**.
+
+## Profile support
+
+| Capability | Target standard | Planned stage | Implementation status | Independent validator evidence |
+|---|---|---:|---|---|
+| PAdES B-B signing | ETSI EN 319 142-1 V1.3.1 | 3 | Not implemented | None |
+| PAdES B-B verification | ETSI EN 319 142-1 V1.3.1 | 3 | Not implemented | None |
+| PAdES B-T | ETSI EN 319 142-1 V1.3.1 / RFC 3161 | 4 | Not implemented | None |
+| PAdES B-LT | ETSI EN 319 142-1 V1.3.1 | 5 | Not implemented | None |
+| PAdES B-LTA | ETSI EN 319 142-1 V1.3.1 | 6 | Not implemented | None |
+| Sequential signatures | ISO 32000 / ETSI EN 319 142-1 | 3+ | Not implemented | None |
+| CMS/DER validation | RFC 5652 / ETSI EN 319 122-1 | 2+ | Not implemented | None |
+| Composite ML-DSA | RFC 10073 / RFC 10082 | 7 | Blocked by Majik Key/Signature support | None |
+
+## Algorithm support
+
+The rows below are intended targets, not claims of current support.
+
+| Algorithm/profile | Certificate and CMS standard | Planned operation | Key requirement | Status |
+|---|---|---|---|---|
+| Ed25519 | RFC 8410 / RFC 8419 | Sign and verify through Majik Signature | Standalone Ed25519 key and matching certificate | Not implemented |
+| ML-DSA-44 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-44 key and matching certificate | Not implemented |
+| ML-DSA-65 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-65 key and matching certificate | Not implemented |
+| ML-DSA-87 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-87 key and matching certificate | Not implemented |
+| Composite ML-DSA-65 + Ed25519 | RFC 10073 / RFC 10082 | One composite operation and one CMS SignerInfo | Dedicated fresh composite keypair; never reuse standalone components | Not implemented; cross-repo prerequisite |
+| RSA / ECDSA | Applicable PKIX/CMS algorithms | Primarily third-party PDF verification through an additional provider | Certificate public key and compatible verifier provider | Not implemented |
+| SLH-DSA | Applicable PKIX/CMS algorithm identifiers and profile policy | Add only after exact profile/validator requirements are confirmed | Matching standalone key and certificate | Not implemented |
+
+## Composite algorithm constraints
+
+The standardized composite profile id-MLDSA65-Ed25519-SHA512 is defined by RFC 10073 and RFC 10082. Its algorithm identifier is 1.3.6.1.5.5.7.6.48. This does not by itself establish PAdES profile eligibility: the applicable ETSI TS 119 312 cryptographic suite, PAdES edition, and PDF validator implementation must all be checked and recorded.
+
+The standardized ML-DSA-87 profiles include Ed448 and specified RSA/ECDSA combinations. The current Majik Signature default pair Ed25519 + ML-DSA-87 is not a defined Composite ML-DSA profile and must not be represented using the ML-DSA-65 + Ed25519 identifier.
+
+Composite key generation must follow RFC 10073's component-key separation requirements. This capability cannot be enabled by combining the current standalone Majik Key Ed25519 and ML-DSA-87 slots.
+
+## Validator evidence template
+
+Add one row per exact validator version and test environment. Do not write only “Adobe-compatible” or “works in PDF readers”.
+
+| Validator and version | OS/runtime | PDF version | PAdES profile | Signature algorithm OID | Test direction | Result | Notes / evidence |
+|---|---|---|---|---|---|---|---|
+| Not yet tested | — | — | — | — | Majik-generated PDF | — | — |
+| Not yet tested | — | — | — | — | Third-party PDF verified by Majik | — | — |
+
+## Result vocabulary
+
+- **Pass:** The validator accepted the claimed signature/profile and the test case passed.
+- **Partial:** Cryptographic signature accepted but a profile/evidence/trust element was unsupported or incomplete.
+- **Fail:** Signature, ByteRange, CMS, or profile was rejected.
+- **Unsupported:** Validator does not implement the algorithm/profile.
+- **Not tested:** No independent evidence yet.
+
+A Majik-only sign/verify round trip is recorded separately from independent validator evidence.
