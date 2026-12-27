@@ -90,7 +90,7 @@ This checklist tracks implementation and conformance. A checked item must have a
 - [ ] Add standardized Composite ML-DSA handlers to Majik Signature.
 - [ ] Implement RFC 10073 X.509 algorithm identifiers.
 - [ ] Implement RFC 10082 CMS algorithm identifiers and signature semantics.
-- [ ] Add the exact composite OID/parameter mapping.
+- [ ] Add the exact composite OID/parameter mapping.\n- [ ] Confirm composite algorithm eligibility under the applicable ETSI TS 119 312 suite and PAdES profile.
 - [ ] Add test vectors for each supported composite profile.
 - [ ] Ensure each PAdES signature still contains exactly one SignerInfo.
 - [ ] Verify with independent CMS and PDF validators.
