@@ -1,0 +1,71 @@
+# AGENTS.md
+
+Engineering instructions for contributors and automated coding agents working in MajikPAdES.
+
+## Project status and scope
+
+- This repository is architecture-first. Do not claim an implementation exists until source code and conformance tests have been added.
+- The product goal is standards-compliant PDF signing and validation, not a new proprietary PDF signature format.
+- Read MASTERPLAN.md, ROADMAP.md, CHECKLIST.md, and the design specification under docs/superpowers/specs/ before implementing a subsystem.
+- Follow the applicable ETSI, ISO, and IETF references in docs/standards/references.md.
+
+## Cryptographic boundaries
+
+- Use public exports from @majikah/majik-signature; do not import its internal source paths.
+- Use its low-level SignatureHandler, SIGNATURE_HANDLER_REGISTRY, and SignatureValidator APIs where appropriate.
+- Do not use MajikSignature.sign(), MajikSignatureV2.sign(), Majik's canonical payload builders, native MJKSIG envelopes, or custom Majik PDF trailers to create a PAdES signature.
+- The CMS signed-attributes input and PDF ByteRange digest are defined by the applicable CMS/PAdES standards. They are not interchangeable with Majik's native canonical payload.
+- Use @majikah/majik-key for Majik key identity and key lifecycle. Never cache raw private-key bytes in long-lived provider objects.
+- Do not copy, fork, or reimplement algorithms already provided by Majik Signature.
+- Composite algorithms must be implemented as the standardized composite algorithm, not as an ad hoc concatenation of existing signatures.
+- Never reuse standalone component key material in a standardized Composite ML-DSA keypair. Composite key lifecycle must be added to Majik Key and its handler to Majik Signature before PAdES enables it.
+- Unknown algorithm identifiers, unsupported parameters, invalid certificates, unrecognized profile requirements, and malformed ASN.1 must fail closed. Never silently downgrade.
+
+## PAdES and PDF rules
+
+- The primary PAdES signature SubFilter is ETSI.CAdES.detached.
+- A PAdES signature is CMS/CAdES SignedData in the PDF signature dictionary's Contents entry, not an appended custom trailer.
+- Respect the PDF ByteRange and the exact signed document revision. Do not rewrite bytes belonging to earlier signed revisions.
+- Use incremental PDF updates for signing and later DSS or timestamp additions.
+- A PAdES PDF signature contains exactly one CMS SignerInfo under ETSI EN 319 142-1 V1.3.1. Do not use multiple SignerInfo entries to simulate a multi-algorithm hybrid signature.
+- Sequential signatures from multiple people are separate PDF signatures/revisions. They are not multiple algorithm components inside one signer.
+- Hybrid cryptography may be represented by one recognized composite algorithm and one SignerInfo only when its certificate, CMS encoding, algorithm identifier, keys, and validator support are all available.
+- Do not claim B-T, B-LT, or B-LTA from the presence of a timestamp or certificate list alone. Validate all profile requirements.
+
+## Verification and trust
+
+- Report PDF integrity, cryptographic signature validity, certificate/path status, revocation status, timestamp status, profile conformance, and post-signature modifications separately.
+- An embedded certificate is evidence, not a trust anchor.
+- A cryptographically valid signature with an untrusted or indeterminate certificate path must not be reported as fully trusted.
+- Trust anchors and revocation policy must be explicit caller inputs or an injected trust provider. Do not trust system roots implicitly without documenting the policy.
+- Preserve unknown and unsupported signature information in diagnostic reports; do not reinterpret it as valid.
+
+## Code and package conventions
+
+- TypeScript, ESM, explicit .js import suffixes in emitted-module source, strict typing, and JSDoc on public classes, types, interfaces, enums, and methods.
+- Follow the public facade plus versioned handler pattern used by Majik Signature.
+- Keep protocol-specific code in src/protocol/vN/; keep shared PDF, CMS, and validation primitives in src/core/.
+- Public API exports are explicit through src/index.ts.
+- Prefer focused modules with one responsibility. Avoid barrel exports that expose internal implementation details.
+- Preserve backward compatibility for released protocol handlers. Never rewrite historical protocol behavior in place.
+- Use Vitest. Add unit, integration, conformance-vector, and security tests for every new parsing or signing boundary.
+- Tests must include malformed and adversarial input, not only successful round trips.
+- Do not add CI workflows unless explicitly requested.
+
+## Required verification before completion
+
+Before claiming a task is complete, run and report the relevant commands, at minimum:
+
+- npm run typecheck
+- npm test
+- npm run build
+- npm run lint when the security-lint script exists
+
+For standards work, include independent interoperability evidence in addition to internal tests. A self-generated signature verified only by the same implementation is not sufficient evidence of interoperability.
+
+## Documentation
+
+- Keep MASTERPLAN.md, ROADMAP.md, and CHECKLIST.md synchronized with implementation state.
+- Mark unsupported or untested standards as such. Do not convert roadmap items into feature claims.
+- Keep the interoperability matrix tied to named validator versions, algorithm identifiers, PDF versions, and PAdES profiles.
+- Every PR must use the repository pull request template and describe security and standards impact.
