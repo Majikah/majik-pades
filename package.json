@@ -59,7 +59,7 @@
     "check": "npm run type-safety && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
-    "@libpdf/core": "0.5.4",
+    "@libpdf/core": "^0.5.4",
     "@majikah/majik-key": "1.4.0",
     "@majikah/majik-signature": "2.3.0"
   },
