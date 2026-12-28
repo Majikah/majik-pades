@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from "vitest";
 import type { CertificateProvider } from "../../../src/core/certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../../../src/core/certificate/types.js";
-import type { TrustProvider } from "../../../src/core/certificate/trust-provider.js";
+import type { TrustProvider, TrustValidationInput } from "../../../src/core/certificate/trust-provider.js";
 import { DEFAULT_ASN1_LIMITS } from "../../../src/core/asn1/limits.js";
 import type { KeyProvider, SigningKeyReference } from "../../../src/core/crypto/key-provider.js";
 import type { SignatureProvider } from "../../../src/core/crypto/signer-provider.js";
@@ -215,7 +215,7 @@ const signer: PAdESSigner = Object.freeze({
 });
 
 const timestampTrustProvider: TrustProvider = Object.freeze({
-  async validate(input) {
+  async validate(input: TrustValidationInput) {
     return Object.freeze({
       status: "valid" as const,
       chain: Object.freeze([new Uint8Array(input.certificate)]),
@@ -268,7 +268,10 @@ function createTimestampResponse(
     requestFields[3]!, 0, UNIVERSAL.integer, "RFC 3161 request nonce",
   );
   const nonceOffset = encodedNonce.length > 1 && encodedNonce[0] === 0 ? 1 : 0;
-  const nonce = new Uint8Array(encodedNonce.subarray(nonceOffset));
+  const nonceMagnitude = new Uint8Array(encodedNonce.subarray(nonceOffset));
+  const nonce = (nonceMagnitude[0]! & 0x80) !== 0
+    ? Uint8Array.from([0, ...nonceMagnitude])
+    : nonceMagnitude;
   const tstInfo = constructed(UNIVERSAL.sequence, [
     primitive(UNIVERSAL.integer, encodeInteger(1)),
     primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier(policyOid)),
