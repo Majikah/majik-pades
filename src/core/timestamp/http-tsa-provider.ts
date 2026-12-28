@@ -5,6 +5,34 @@ const RFC3161_REQUEST_MEDIA_TYPE = "application/timestamp-query";
 const RFC3161_RESPONSE_MEDIA_TYPE = "application/timestamp-reply";
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 
+function readHttpTsaRecord(input: unknown, allowed: readonly string[], label: string): Readonly<Record<string, unknown>> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new TypeError(label + " must be a plain object.");
+  }
+  let prototype: object | null;
+  let descriptors: PropertyDescriptorMap;
+  try {
+    prototype = Object.getPrototypeOf(input) as object | null;
+    descriptors = Object.getOwnPropertyDescriptors(input);
+  } catch (error: unknown) {
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(label + " must be a plain object.");
+  }
+  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.includes(key)) {
+      throw new TypeError(label + " contains an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError(label + " must not contain accessors.");
+    }
+    values[key] = descriptor.value;
+  }
+  return Object.freeze(values);
+}
 /** Options for the bounded HTTP RFC 3161 transport adapter. */
 export interface HttpTsaProviderOptions {
   /** Explicit TSA endpoint URL. HTTPS is required unless insecure HTTP is explicitly enabled. */
@@ -30,28 +58,32 @@ export class HttpTsaProvider implements TsaProvider {
   readonly #maxResponseBytes: number;
   readonly #fetcher: typeof fetch;
 
-  constructor(options: HttpTsaProviderOptions) {
-    if (!options || typeof options !== "object") {
-      throw new TypeError("HTTP TSA options are required.");
-    }
+  constructor(rawOptions: HttpTsaProviderOptions) {
+    const options = readHttpTsaRecord(
+      rawOptions,
+      ["endpoint", "maxResponseBytes", "allowInsecureHttp", "fetcher"],
+      "HTTP TSA options",
+    );
+    const endpointValue = options.endpoint;
+    const allowInsecureHttp = options.allowInsecureHttp;
     if (
-      typeof options.endpoint !== "string" ||
-      options.endpoint.length === 0 ||
-      options.endpoint.length > SECURITY_LIMITS.maxTsaEndpointLength
+      typeof endpointValue !== "string" ||
+      endpointValue.length === 0 ||
+      endpointValue.length > SECURITY_LIMITS.maxTsaEndpointLength
     ) {
       throw new TypeError("RFC 3161 TSA endpoint must be a bounded non-empty URL string.");
     }
 
     let endpoint: URL;
     try {
-      endpoint = new URL(options.endpoint);
+      endpoint = new URL(endpointValue);
     } catch (error: unknown) {
       throw new TypeError("RFC 3161 TSA endpoint is not a valid absolute URL.", { cause: error });
     }
 
     if (
       endpoint.protocol !== "https:" &&
-      !(options.allowInsecureHttp === true && endpoint.protocol === "http:")
+      !(allowInsecureHttp === true && endpoint.protocol === "http:")
     ) {
       throw new TypeError("RFC 3161 TSA endpoint must use HTTPS.");
     }
@@ -64,13 +96,14 @@ export class HttpTsaProvider implements TsaProvider {
       throw new TypeError("RFC 3161 TSA endpoint must not contain credentials or a fragment.");
     }
     if (
-      options.allowInsecureHttp !== undefined &&
-      typeof options.allowInsecureHttp !== "boolean"
+      allowInsecureHttp !== undefined &&
+      typeof allowInsecureHttp !== "boolean"
     ) {
       throw new TypeError("allowInsecureHttp must be a boolean.");
     }
 
-    const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
+    const maxResponseValue = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
+    const maxResponseBytes = maxResponseValue as number;
     if (
       !Number.isSafeInteger(maxResponseBytes) ||
       maxResponseBytes < 1024 ||
@@ -78,22 +111,27 @@ export class HttpTsaProvider implements TsaProvider {
     ) {
       throw new RangeError("RFC 3161 TSA maxResponseBytes must be between 1024 and the package hard ceiling.");
     }
-    const fetcher = options.fetcher ?? fetch;
-    if (typeof fetcher !== "function") {
+    const fetcherValue = options.fetcher ?? fetch;
+    if (typeof fetcherValue !== "function") {
       throw new TypeError("RFC 3161 TSA fetcher must be a function.");
     }
 
     this.#endpoint = endpoint.toString();
     this.#maxResponseBytes = maxResponseBytes;
-    this.#fetcher = fetcher;
+    this.#fetcher = fetcherValue as typeof fetch;
     Object.freeze(this);
   }
 
   /** Send one bounded timestamp query and collect the bounded timestamp reply. */
   async timestamp(
     requestDer: Uint8Array,
-    options: TsaTransportOptions,
+    rawOptions: TsaTransportOptions,
   ): Promise<Uint8Array> {
+    const options = readHttpTsaRecord(
+      rawOptions,
+      ["timeoutMs", "signal"],
+      "RFC 3161 TSA transport options",
+    );
     if (
       !(requestDer instanceof Uint8Array) ||
       requestDer.length === 0 ||
@@ -105,32 +143,34 @@ export class HttpTsaProvider implements TsaProvider {
       !options ||
       !(options.signal instanceof AbortSignal) ||
       !Number.isSafeInteger(options.timeoutMs) ||
-      options.timeoutMs < 1 ||
-      options.timeoutMs > SECURITY_LIMITS.maxTsaTimeoutMs
+      (options.timeoutMs as number) < 1 ||
+      (options.timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs
     ) {
       throw new RangeError("RFC 3161 TSA transport requires a valid AbortSignal and timeout within the package hard limit.");
     }
-    if (options.signal.aborted) {
-      throw options.signal.reason ?? new DOMException("RFC 3161 TSA request was aborted.", "AbortError");
+    if (externalSignal.aborted) {
+      throw externalSignal.reason ?? new DOMException("RFC 3161 TSA request was aborted.", "AbortError");
     }
 
     const controller = new AbortController();
+    const externalSignal = options.signal as AbortSignal;
+    const timeoutMs = options.timeoutMs as number;
     const relayAbort = (): void => {
       controller.abort(
-        options.signal.reason ??
+        externalSignal.reason ??
           new DOMException("RFC 3161 TSA request was aborted.", "AbortError"),
       );
     };
-    options.signal.addEventListener("abort", relayAbort, { once: true });
+    externalSignal.addEventListener("abort", relayAbort, { once: true });
 
     const timer = setTimeout(() => {
       controller.abort(
         new DOMException(
-          "RFC 3161 TSA request timed out after " + options.timeoutMs + " milliseconds.",
+          "RFC 3161 TSA request timed out after " + timeoutMs + " milliseconds.",
           "TimeoutError",
         ),
       );
-    }, options.timeoutMs);
+    }, timeoutMs);
 
     let rejectOnAbort: ((reason: unknown) => void) | undefined;
     const abortPromise = new Promise<never>((_resolve, reject) => {
@@ -242,7 +282,7 @@ export class HttpTsaProvider implements TsaProvider {
       return output;
     } finally {
       clearTimeout(timer);
-      options.signal.removeEventListener("abort", relayAbort);
+      externalSignal.removeEventListener("abort", relayAbort);
       controller.signal.removeEventListener("abort", onAbort);
       if (reader) {
         if (!completed) {
