@@ -316,7 +316,7 @@ function createTimestampResponse(
     signature: timestampSignature,
   });
   const timestampSignedData: CmsSignedData = Object.freeze({
-    version: 1,
+    version: 3,
     digestAlgorithms: Object.freeze([
       Object.freeze({ oid: "2.16.840.1.101.3.4.2.3" }),
     ]),
