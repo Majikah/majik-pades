@@ -1200,7 +1200,7 @@ function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
       (capacity as number) < 1 ||
       (capacity as number) > SECURITY_LIMITS.maxPdfContentsBytes)
   ) {
-    throw new RangeError("PAdES Contents capacity must be between 1024 and the package hard ceiling.");
+    throw new RangeError("PAdES Contents capacity must be a positive value within the package hard ceiling.");
   }
   if (
     value.allowExperimentalAlgorithms !== undefined &&
