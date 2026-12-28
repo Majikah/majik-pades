@@ -18,7 +18,7 @@ import { decodeCmsSignedData, getDerElementLength } from "../cms/codec.js";
 import { readSigningCertificateV2Hash } from "../cms/attributes.js";
 import { CMS_OIDS } from "../cms/types.js";
 import { parseTimeStampInfo } from "../timestamp/rfc3161.js";
-import { evaluatePAdESBaselineBLT } from "./baseline-blt.js";
+import { evaluatePAdESBaselineBLT, type PAdESRevocationStatus } from "./baseline-blt.js";
 import type { VerificationStatus, PAdESDiagnostic } from "../validation/types.js";
 import type {
   PAdESVerifyOptions,
@@ -177,7 +177,7 @@ export class PAdESLongTermValidationService {
       assertValidBTBase(reportByField.get(item.signature.fieldName), item.signature.fieldName);
     }
 
-    let currentDocument = new Uint8Array(document);
+    let currentDocument: Uint8Array<ArrayBufferLike> = new Uint8Array(document);
     const summaries: PAdESLongTermSignatureResult[] = [];
     for (const item of prepared) {
       const added = combineValidationResults(item.signer, item.timestampAuthorities);
@@ -344,7 +344,9 @@ export class PAdESLongTermValidationService {
         revocationEvidencePresent,
       });
       const certificatePath = combineStatus([signerPath, timestampPath]);
-      const revocation = combineRevocation([signerRevocation, timestampRevocation]);
+      const revocation = revocationToVerificationStatus(
+        combineRevocation([signerRevocation, timestampRevocation]),
+      );
       const profileConformance: VerificationStatus =
         evaluation.status === "conformant"
           ? "valid"
@@ -732,16 +734,23 @@ function combineStatus(
 }
 
 function combineRevocation(
-  values: readonly (TrustValidationResult["revocationStatus"] | "not-evaluated")[],
-): VerificationStatus {
+  values: readonly PAdESRevocationStatus[],
+): PAdESRevocationStatus {
   if (values.length === 0) return "indeterminate";
-  if (values.includes("revoked")) return "invalid";
-  if (values.every((value) => value === "good")) return "valid";
-  if (values.includes("unknown") || values.includes("indeterminate") ||
-      values.includes("not-evaluated") || values.includes(undefined)) {
-    return "indeterminate";
-  }
-  return "unsupported";
+  if (values.includes("revoked")) return "revoked";
+  if (values.every((value) => value === "good")) return "good";
+  if (values.includes("unknown")) return "unknown";
+  if (values.includes("indeterminate")) return "indeterminate";
+  if (values.includes("not-evaluated")) return "not-evaluated";
+  return "indeterminate";
+}
+
+function revocationToVerificationStatus(
+  status: PAdESRevocationStatus,
+): VerificationStatus {
+  if (status === "good") return "valid";
+  if (status === "revoked") return "invalid";
+  return "indeterminate";
 }
 
 function sha256(bytes: Uint8Array): Uint8Array {
