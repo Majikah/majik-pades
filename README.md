@@ -8,11 +8,13 @@ The library reuses the public low-level signing and verification primitives from
 
 ## Project status
 
-**Phase 0 complete. Phase 1 implementation submitted for review; runtime verification and dependency selection remain pending.**
+**Phase 0 complete. Phase 1 source merged in PR #5. Phase 2 PDF/CMS foundation is submitted in PR #6; runtime verification and PDF security/interoperability gates remain pending.**
 
-The repository now contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver, pure utility exports, and initial regression tests.
+The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and a LibPDF parser/writer adapter that is installed as a direct dependency and loaded lazily when used.
 
-The test/build commands have not yet been executed in a Node.js checkout, and the PDF and ASN.1 dependencies remain unselected pending fixture-based spikes. PDF signing and verification, PDF mutation, CMS encoding, X.509 trust validation, TSA integration, PAdES conformance and third-party compatibility have not been implemented.
+LibPDF is used only for PDF parsing, PDF object operations, AcroForm fields/widgets and incremental serialization. MajikPAdES retains ownership of PDF signature semantics, ByteRange and Contents placeholder policy, ASN.1, CMS, algorithm policy and Majik cryptography. The seven support packages used internally by LibPDF are not copied into MajikPAdES direct dependencies. The parser resource-control and real signed/multi-revision fixture gates remain open; strict parsing and an input-byte cap do not provide complete decompression/allocation isolation.
+
+The clean install, typecheck, tests, build and package smoke checks have not yet been executed. Full cryptographic signing/verification, X.509 trust validation, TSA integration, PAdES conformance and third-party compatibility remain future work.
 
 See:
 
@@ -21,8 +23,11 @@ See:
 - [Implementation checklist](CHECKLIST.md)
 - [Phase 0 close-out](docs/architecture/phase-0-closeout.md)
 - [Phase 1 implementation status](docs/architecture/phase-1-implementation-status.md)
+- [Phase 2 implementation status](docs/architecture/phase-2-implementation-status.md)
 - [Dependency decisions and spike gates](docs/architecture/dependency-decisions.md)
+- [PDF engine boundary and dependency policy](docs/architecture/pdf-engine-boundary.md)
 - [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
+- [Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md)
 - [Architecture design specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
 - [Standards references](docs/standards/references.md)
 - [Interoperability matrix](docs/architecture/interoperability-matrix.md)

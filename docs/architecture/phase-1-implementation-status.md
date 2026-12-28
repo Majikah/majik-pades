@@ -1,7 +1,7 @@
 # Phase 1 Implementation Status
 
-**Status:** Source implementation and regression tests authored; runtime verification and dependency selection are pending.
-**Branch:** feat/phase-1-protocol-adapter-foundation
+**Status:** Source implementation merged in PR #5; runtime verification and dependency selection are pending.
+**Merged pull request:** #5 (feat/phase-1-protocol-adapter-foundation)
 **Baseline:** Phase 0 merged to main in PR #4.
 
 ## Implemented in this change
@@ -59,7 +59,7 @@ The authoring environment exposed the repository through GitHub's source-control
     npm run build
     npm run package:smoke
 
-No package lockfile was generated. Direct toolchain and Majik SDK versions are pinned in package.json, but transitive dependency resolution still needs to be captured by the chosen package manager before a release.
+The repository includes package-lock.json. A clean npm ci and runtime verification are still required; the presence of a lockfile alone does not prove that the dependency graph installs or passes the package checks.
 
 ## Explicitly not implemented in Phase 1
 
@@ -79,4 +79,4 @@ No package lockfile was generated. Direct toolchain and Majik SDK versions are p
 3. Execute the ASN.1 DER/BER vector spike with strict resource limits. Select a codec only after the full acceptance matrix passes.
 4. Record exact candidate versions, licenses, test outputs, fixture hashes and rejected alternatives in dependency-decisions.md.
 
-**Stage 1 is not marked Complete in this PR.** The implementation work is submitted for review; the remaining execution and dependency evidence is required before the roadmap can be closed. Later PDF/CMS and PAdES stages remain separate.
+**Stage 1 remains open after PR #5 merged.** The source implementation is in main; the remaining execution and dependency evidence is required before the roadmap can be closed. Later PDF/CMS and PAdES stages remain separate.

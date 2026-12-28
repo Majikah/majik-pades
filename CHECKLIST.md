@@ -25,7 +25,7 @@ This checklist tracks implementation and conformance. A checked item must have a
 
 ## Stage 1 — Protocol and adapter foundation
 
-**Status: Implementation submitted for review in PR #5. Runtime verification and PDF/ASN.1 dependency selection remain open; Stage 1 is not yet Complete.**
+**Status: Source implementation merged in PR #5. Runtime verification and dependency-spike evidence remain open; Stage 1 is not yet Complete.**
 
 - [x] Create ESM TypeScript package scaffold and strict NodeNext build/declaration configuration (PR #5).
 - [x] Define public MajikPAdES facade (PR #5).
@@ -37,18 +37,19 @@ This checklist tracks implementation and conformance. A checked item must have a
 - [x] Define standards AlgorithmIdentifier/OID and digest registries without duplicating Majik Key's key catalogue (PR #5).
 - [x] Add fail-closed unknown-algorithm and exact unsupported-parameter behavior; experimental keys require explicit opt-in (PR #5).
 - [x] Establish mandatory strong typing: reject explicit/inferred any, enforce noImplicitAny, and typecheck source plus tests (PR #5).
-- [ ] Select PDF backend through an executed incremental-update spike proving byte-for-byte prior-revision preservation.
+- [ ] Accept the LibPDF PDF backend through an executed incremental-update spike proving byte-for-byte prior-revision preservation and resource-limit behavior.
 - [ ] Select ASN.1 codec through executed canonical-DER and bounded-BER test vectors.
 
 ### Stage 1 verification gate
 
 The following checks were authored but have not been executed in the source-authoring environment:
 
-- [ ] Install dependencies and capture the package-manager lockfile.
+- [x] Keep the npm lockfile committed and synchronized with package metadata (PR #5; updated for the required LibPDF direct dependency in PR #6).
+- [ ] Run npm ci from a clean checkout and capture the resolved installation output.
 - [ ] Run npm run type-safety and npm run typecheck; both now cover src/ and test/.
 - [ ] Run npm test, including unit and adapter integration tests.
 - [ ] Run npm run build and inspect generated declarations.
-- [ ] Run npm run package:smoke for root, ./profiles, and ./utils exports.
+- [ ] Run npm run package:smoke for root, ./profiles, ./utils, ./asn1, ./pdf, ./cms, and ./adapters/libpdf-core exports.
 - [ ] Run npm run check as the aggregate strong-typing, typecheck, test, and build gate.
 - [ ] Execute the PDF backend spike and record fixture hashes/results.
 - [ ] Execute the ASN.1 codec spike and record vector results/limits.
@@ -57,21 +58,36 @@ The following checks were authored but have not been executed in the source-auth
 
 ## Stage 2 — PDF and CMS core
 
-- [ ] Parse PDF revisions and signature dictionaries safely.
-- [ ] Parse signature fields, field locks, certification signatures, and DocMDP permissions.
-- [ ] Implement incremental PDF writing.
-- [ ] Preserve every prior signed revision byte-for-byte.
-- [ ] Implement signature Contents placeholder reservation.
-- [ ] Implement strict ByteRange creation and validation.
-- [ ] Reject gaps, overlap, out-of-range offsets, and unmapped bytes.
-- [ ] Implement bounded ASN.1 DER encoding/decoding.
-- [ ] Implement CMS ContentInfo and SignedData.
-- [ ] Implement CMS SignerInfo and one-SignerInfo PAdES enforcement.
-- [ ] Implement canonical DER encoding of signed attributes.
-- [ ] Implement message-digest and signing-certificate-v2 attributes.
-- [ ] Validate CMS structure and algorithm parameters.
-- [ ] Test malformed and adversarial PDF/CMS input.
+**Status: Core implementation submitted in PR #6. Runtime, parser-hardening, independent-vector, and interoperability gates remain open; Stage 2 is not Complete.**
 
+### Implemented in source (PR #6)
+
+- [x] Add the first-party bounded DER encoder and bounded DER/BER decoder behind Asn1Codec, with canonical SET ordering and CMS-used primitive checks.
+- [x] Add typed CMS ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and Attribute models with DER encode/decode.
+- [x] Add one-SignerInfo PAdES structural enforcement and the mandatory contentType, messageDigest and signingCertificateV2 attribute structure.
+- [x] Encode the CMS signed-attributes signature input as the universal DER SET while storing SignerInfo signedAttrs as the implicit [0] field.
+- [x] Add strict two-segment ByteRange creation, validation, signed-byte extraction and fixed-size hexadecimal Contents embedding.
+- [x] Add the LibPDF adapter for signature-field inspection/preparation, Contents placeholder reservation, and incremental updates.
+- [x] Check that incremental output preserves the entire original PDF byte prefix and reject placeholder/ByteRange mismatches.
+- [x] Read FieldMDP locks and DocMDP permissions; fail closed when a new signature field would modify a certified document or a locked field.
+- [x] Add unit tests for DER/BER malformed inputs and limits, CMS round trips/attributes/signer-count policy, ByteRange gaps/overlap/empty segments, and prepared signing-input extraction.
+- [x] Export root and dedicated package subpaths for ASN.1, PDF, CMS, and the LibPDF adapter.
+
+### Still required before Stage 2 can be closed
+
+- [ ] Run npm ci, npm run check, and npm run package:smoke on Node.js 22.12.0+; record the actual output.
+- [ ] Add and execute version-pinned PDF fixtures covering unsigned, previously signed and multi-revision PDFs; verify each prior revision hash after append.
+- [ ] Exercise the LibPDF adapter against the exact 0.5.4 peer version, including actual ByteRange token offsets, fixed Contents sizing, xref/trailer correctness and package/runtime exports.
+- [ ] Establish and record an accepted parser resource-risk mitigation: measure memory/time, test compressed-stream expansion and excessive object graphs, and use upstream limits, stronger isolation or a maintained fork where required. Current object-number/page checks occur after parsing; strict mode and the input-size cap do not bound all decompressed-stream or parser allocations.
+- [ ] Test encrypted, malformed xref/trailer, oversized-object, form/widget, DocMDP and FieldMDP fixtures; document unsupported behavior.
+- [ ] Add independent CMS/ASN.1 vectors and verify exact DER output against a second implementation.
+- [ ] Validate algorithm-identifier parameters against the registry; current CMS structure validation preserves parameters but does not decide their algorithm-specific validity.
+- [ ] Exercise malformed/adversarial PDF input and the full parser/write/inspect cycle; current tests cover pure PDF ByteRange helpers but not a real PDF parser/writer integration.
+- [ ] Verify multi-revision signature inspection against PDFs produced by Adobe Acrobat/Reader, LibreOffice, or an independent validator.
+
+### Stage 2 implementation limitations
+
+The adapter is a foundation, not an end-to-end signing or verification workflow. It does not create the CMS signature value, parse/validate X.509 certificates, perform trust/revocation checks, verify the cryptographic signature over the ByteRange digest, or claim PAdES B-B conformance. Encrypted PDF signing is rejected. New fields are conservatively refused on documents carrying DocMDP certification because this adapter does not yet support filling a pre-existing empty signature field. The built-in ASN.1 codec focuses on the CMS/PAdES structures used here and is not a claim of complete semantic validation for every ASN.1 universal type.
 ## Stage 3 — PAdES B-B
 
 - [ ] Implement ETSI.CAdES.detached.

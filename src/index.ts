@@ -24,15 +24,9 @@ export type {
 } from "./core/certificate/trust-provider.js";
 export type { TsaProvider } from "./core/timestamp/tsa-provider.js";
 export type { TimestampOptions } from "./core/timestamp/types.js";
-export type { PdfBackend } from "./core/pdf/pdf-backend.js";
-export type {
-  PdfDocumentSnapshot,
-  PdfSignatureSnapshot,
-  PdfSignatureFieldOptions,
-  PreparedPdfSignature,
-} from "./core/pdf/types.js";
-export type { Asn1Codec } from "./core/asn1/codec.js";
-export type { Asn1Limits, Asn1Value } from "./core/asn1/types.js";
+export * from "./core/pdf/index.js";
+export * from "./core/asn1/index.js";
+export * from "./core/cms/index.js";
 export type {
   PAdESDiagnostic,
   PAdESProfileValidationResult,
@@ -57,3 +51,6 @@ export * from "./core/crypto/algorithm-identifiers.js";
 export * from "./core/crypto/algorithm-registry.js";
 export * from "./core/crypto/digest-registry.js";
 export * from "./core/crypto/capability-resolver.js";
+
+/** Optional PDF parser/writer adapter. The LibPDF peer is loaded only when requested. */
+export * from "./adapters/libpdf-core/index.js";

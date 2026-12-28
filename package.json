@@ -21,6 +21,26 @@
       "types": "./dist/core/utils/index.d.ts",
       "import": "./dist/core/utils/index.js",
       "default": "./dist/core/utils/index.js"
+    },
+    "./asn1": {
+      "types": "./dist/core/asn1/index.d.ts",
+      "import": "./dist/core/asn1/index.js",
+      "default": "./dist/core/asn1/index.js"
+    },
+    "./pdf": {
+      "types": "./dist/core/pdf/index.d.ts",
+      "import": "./dist/core/pdf/index.js",
+      "default": "./dist/core/pdf/index.js"
+    },
+    "./cms": {
+      "types": "./dist/core/cms/index.d.ts",
+      "import": "./dist/core/cms/index.js",
+      "default": "./dist/core/cms/index.js"
+    },
+    "./adapters/libpdf-core": {
+      "types": "./dist/adapters/libpdf-core/index.d.ts",
+      "import": "./dist/adapters/libpdf-core/index.js",
+      "default": "./dist/adapters/libpdf-core/index.js"
     }
   },
   "files": [
@@ -39,6 +59,7 @@
     "check": "npm run type-safety && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
+    "@libpdf/core": "^0.5.4",
     "@majikah/majik-key": "1.4.0",
     "@majikah/majik-signature": "2.3.0"
   },
