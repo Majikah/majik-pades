@@ -1,4 +1,4 @@
-import type { MajikKey, KeyId as MajikKeyId } from "@majikah/majik-key";
+import type { KeyId as MajikKeyId } from "@majikah/majik-key";
 import type { FileLike } from "@majikah/majik-signature";
 export type { FileLike } from "@majikah/majik-signature";
 import type { PAdESProfileId } from "../../core/pades/profiles.js";

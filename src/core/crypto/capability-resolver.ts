@@ -155,8 +155,9 @@ export function createSigningCapabilityResolver(
           candidate.certificate,
         );
         if (
+          metadata.isCa === true ||
           metadata.publicKeyAlgorithm.oid !==
-          mapping.subjectPublicKeyInfoAlgorithm.oid
+            mapping.subjectPublicKeyInfoAlgorithm.oid
         )
           continue;
         if (

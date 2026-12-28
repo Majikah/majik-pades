@@ -37,16 +37,19 @@ export async function normalizeToBytes(
   }
 
   if (typeof Blob !== "undefined" && input instanceof Blob) {
-    if (input.size > maxBytes) {
-      throw new RangeError("Blob input exceeds maxBytes.");
-    }
+    let declaredSize: number;
     let buffer: ArrayBuffer;
     try {
+      declaredSize = input.size;
+      if (!Number.isSafeInteger(declaredSize) || declaredSize < 0 || declaredSize > maxBytes) {
+        throw new RangeError("Blob input exceeds maxBytes.");
+      }
       buffer = await input.arrayBuffer();
     } catch (error: unknown) {
+      if (error instanceof RangeError) throw error;
       throw new TypeError("Blob input could not be materialized safely.", { cause: error });
     }
-    if (buffer.byteLength > maxBytes || buffer.byteLength !== input.size) {
+    if (buffer.byteLength > maxBytes || buffer.byteLength !== declaredSize) {
       throw new RangeError("Blob materialized outside its declared byte limit.");
     }
     return new Uint8Array(buffer);

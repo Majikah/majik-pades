@@ -1,17 +1,27 @@
 /**
  * Descriptor-based readers for untrusted JavaScript records and arrays.
- * These helpers never invoke caller-defined getters.
+ * Accessors are never evaluated; proxy inspection failures become controlled errors.
  */
 
-/** Read a plain data record, rejecting unknown keys, symbols, accessors and proxies. */
+/** Read a plain record's own data properties without invoking getters. */
 export function readPlainDataRecord(
   input: unknown,
   allowedKeys: readonly string[],
   label = "Input",
 ): Readonly<Record<string, unknown>> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+  if (typeof input !== "object" || input === null) {
     throw new TypeError(label + " must be a plain object.");
   }
+  let isArray: boolean;
+  try {
+    isArray = Array.isArray(input);
+  } catch (error: unknown) {
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  if (isArray) {
+    throw new TypeError(label + " must be a plain object.");
+  }
+
   let prototype: object | null;
   let descriptors: PropertyDescriptorMap;
   let keys: readonly PropertyKey[];
@@ -54,6 +64,7 @@ export function readDenseDataArray(
   ) {
     throw new RangeError("Array maximum must be a bounded non-negative integer.");
   }
+
   let isArray: boolean;
   try {
     isArray = Array.isArray(input);
@@ -63,23 +74,26 @@ export function readDenseDataArray(
   if (!isArray) {
     throw new TypeError(label + " must be an array.");
   }
+
   const array = input as readonly unknown[];
-  if (array.length > maximum || (required && array.length === 0)) {
-    throw new RangeError(label + " exceeds its configured item limit.");
-  }
+  let length: number;
   let descriptors: Record<string, PropertyDescriptor>;
   let keys: readonly PropertyKey[];
   try {
+    length = array.length;
     descriptors = Object.getOwnPropertyDescriptors(array);
     keys = Reflect.ownKeys(array);
   } catch (error: unknown) {
     throw new TypeError(label + " could not be inspected safely.", { cause: error });
   }
-  if (keys.length !== array.length + 1 || !keys.includes("length")) {
+  if (length > maximum || (required && length === 0)) {
+    throw new RangeError(label + " exceeds its configured item limit.");
+  }
+  if (keys.length !== length + 1 || !keys.includes("length")) {
     throw new TypeError(label + " must not contain symbol or custom array properties.");
   }
   const values: unknown[] = [];
-  for (let index = 0; index < array.length; index += 1) {
+  for (let index = 0; index < length; index += 1) {
     const descriptor = descriptors[String(index)];
     if (!descriptor || !("value" in descriptor)) {
       throw new TypeError(label + " must not contain holes or accessor elements.");

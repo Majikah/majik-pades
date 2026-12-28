@@ -27,7 +27,6 @@ export function createSigningKeyReference(
   return Object.freeze({ id, keyId });
 }
 
-/** Read only own data properties from a plain input record; never invoke getters. */
 /** Validate a dense four-number rectangle without invoking array accessors. */
 function readPdfSignatureRect(
   value: unknown,

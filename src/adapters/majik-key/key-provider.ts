@@ -43,7 +43,8 @@ export class MajikKeyAdapter implements KeyProvider {
       if (
         !definition || definition.id !== keyId ||
         definition.purpose !== "signature" || !definition.implemented ||
-        (definition.status !== "stable" && !(definition.status === "experimental" && allowExperimentalAlgorithms))
+        (definition.status !== "stable" &&
+          !(definition.status === "experimental" && allowExperimentalAlgorithms))
       ) {
         throw new TypeError(
           "Required PAdES hybrid signing algorithm is unavailable or not opted in for this operation: " + keyId,

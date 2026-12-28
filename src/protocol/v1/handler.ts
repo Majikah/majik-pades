@@ -132,11 +132,21 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     const keyProvider = new MajikKeyAdapter(account);
     const candidates: CapabilityCandidate[] =
       ALGORITHM_IDENTIFIER_REGISTRY.list()
-        .filter((mapping) =>
-          mapping.permittedProfiles.includes(profile) &&
-          account.hasKey(mapping.keyId as KeyId) &&
-          (requestedKeyId === undefined || requestedKeyId === mapping.keyId)
-        )
+        .filter((mapping) => {
+          const definition = KEY_ALGORITHMS[mapping.keyId as KeyId];
+          const lifecycleEligible =
+            definition !== undefined &&
+            definition.id === mapping.keyId &&
+            definition.purpose === "signature" &&
+            definition.implemented &&
+            (definition.status === "stable" ||
+              (definition.status === "experimental" &&
+                options.allowExperimentalAlgorithms === true));
+          return lifecycleEligible &&
+            mapping.permittedProfiles.includes(profile) &&
+            account.hasKey(mapping.keyId as KeyId) &&
+            (requestedKeyId === undefined || requestedKeyId === mapping.keyId);
+        })
         .map((mapping) => ({
           keyReference: keyProvider.reference(mapping.keyId),
           certificate,

@@ -33,38 +33,18 @@ import type {
 
 /** Build a read-only verifier from an already-published Majik Signature handler. */
 function readHybridComponentOptions(input: unknown): PAdESBaselineSignOptions {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new TypeError("Each hybrid component requires a plain PAdES signing options object.");
-  }
-  let prototype: object | null;
-  let descriptors: PropertyDescriptorMap;
-  try {
-    prototype = Object.getPrototypeOf(input) as object | null;
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError("Hybrid component options could not be inspected safely.", { cause: error });
-  }
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError("Hybrid component options must be plain objects.");
-  }
-  const allowed = ["profile", "field", "contentsCapacity", "allowExperimentalAlgorithms", "timestamp"];
-  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (typeof key !== "string" || !allowed.includes(key)) {
-      throw new TypeError("Hybrid component options contain an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Hybrid component options must not contain accessors.");
-    }
-    values[key] = descriptor.value;
-  }
-  if (values.profile !== "B-B" && values.profile !== "B-T") {
+  const values = readPlainDataRecord(
+    input,
+    ["profile", "field", "contentsCapacity", "allowExperimentalAlgorithms", "timestamp"],
+    "Hybrid PAdES component options",
+  );
+  const profile = values.profile;
+  if (profile !== "B-B" && profile !== "B-T") {
     throw new TypeError("Hybrid component profile must be B-B or B-T.");
   }
-  const field = createPdfSignatureFieldOptions(values.field as PAdESBaselineSignOptions["field"]);
-  const timestamp: PAdESBaselineSignOptions["timestamp"] | undefined =
-    values.timestamp as PAdESBaselineSignOptions["timestamp"] | undefined;
+  const field = createPdfSignatureFieldOptions(
+    values.field as PAdESBaselineSignOptions["field"],
+  );
   const capacity = values.contentsCapacity;
   if (
     capacity !== undefined &&
@@ -81,13 +61,15 @@ function readHybridComponentOptions(input: unknown): PAdESBaselineSignOptions {
     throw new TypeError("Hybrid component allowExperimentalAlgorithms must be boolean.");
   }
   return Object.freeze({
-    profile: values.profile,
+    profile,
     field,
     ...(capacity === undefined ? {} : { contentsCapacity: capacity as number }),
     ...(values.allowExperimentalAlgorithms === undefined
       ? {}
-      : { allowExperimentalAlgorithms: values.allowExperimentalAlgorithms as boolean }),
-    ...(timestamp === undefined ? {} : { timestamp }),
+      : { allowExperimentalAlgorithms: values.allowExperimentalAlgorithms }),
+    ...(values.timestamp === undefined
+      ? {}
+      : { timestamp: values.timestamp as PAdESBaselineSignOptions["timestamp"] }),
   });
 }
 
