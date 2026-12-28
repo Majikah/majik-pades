@@ -72,9 +72,14 @@
 
 **Interfaces**
 
-- PAdESProtocolHandler exposes version, sign(document, signer, options), and verify(document, options).
-- ProtocolHandlerRegistry accepts a non-empty readonly handler list and exposes get(version), require(version), and list().
-- MajikPAdES delegates sign and verify through the selected protocol handler. Its current protocol version is MAJIK_PADES_PROTOCOL_VERSION = 1.
+- PAdESSigner is { certificate: Uint8Array; provider: SignatureProvider; keyReference: SigningKeyReference }.
+- PAdESSignOptions is { profile: PAdESProfileId; field?: PdfSignatureFieldOptions; allowExperimentalAlgorithms?: boolean }.
+- PAdESSignResult is { document: Uint8Array; profile: PAdESProfileId; signatureFieldName: string }.
+- PAdESVerifyOptions contains optional explicit TrustProvider, algorithm policy, and validation time.
+- PAdESVerificationReport contains PDF integrity, cryptographic validity, certificate/path status, revocation status, timestamp status, PAdES profile/edition, modification status, overall valid/invalid/indeterminate status, and diagnostics.
+- PAdESProtocolHandler exposes version, sign(document: Uint8Array, signer: PAdESSigner, options: PAdESSignOptions): Promise<PAdESSignResult>, and verify(document: Uint8Array, options?: PAdESVerifyOptions): Promise<readonly PAdESVerificationReport[]>.
+- ProtocolHandlerRegistry accepts a non-empty readonly handler list and exposes get(version: number), require(version: number), and list(): readonly PAdESProtocolHandler[].
+- MajikPAdES exposes sign(document, signer, options) and verify(document, options), delegating through the selected protocol handler. Its current protocol version is MAJIK_PADES_PROTOCOL_VERSION = 1.
 - MajikPAdESV1 implements the V1 contract and is registered once. Not-yet-implemented operations return explicit errors; they must not produce mock or non-standard signatures.
 
 - [ ] Step 1: Write tests for deterministic lookup/list order, duplicate-version rejection, unknown-version errors, immutable snapshots, facade delegation, and unsupported protocol selection.
@@ -89,22 +94,24 @@
 
 **Files**
 
-- Create: src/core/pades/profiles.ts, profile-registry.ts, baseline-requirements.ts, profile-validator.ts, and attribute-builder.ts
+- Create: src/core/pades/profiles.ts and profile-registry.ts
+- Defer: baseline-requirements.ts, profile-validator.ts, and attribute-builder.ts until PDF/CMS validation inputs are implemented in later stages
 - Test: test/unit/pades/profiles.test.ts
 - Modify: src/index.ts and package.json
 
 **Interfaces**
 
-- Export immutable PADES_PROFILE_B_B, PADES_PROFILE_B_T, PADES_PROFILE_B_LT, PADES_PROFILE_B_LTA, and PADES_PROFILES.
-- Export PADES_PROFILE_REGISTRY, getPAdESProfile(id), requirePAdESProfile(id), and listPAdESProfiles().
-- Each descriptor records profile ID, name, ETSI EN 319 142-1 V1.3.1 edition, level, and canonical requirement-set identity.
+- PAdESProfileId is the union of the four stable profile IDs: B-B, B-T, B-LT, and B-LTA.
+- Each immutable descriptor records id, name, standard, standardEdition = V1.3.1 (2026-11), level, and canonical requirementSetId.
+- PADES_PROFILES is a readonly tuple containing the four descriptors; PADES_PROFILE_REGISTRY is immutable and constructed from this tuple.
+- getPAdESProfile(id: string) returns a descriptor or undefined; requirePAdESProfile(id: string) returns a descriptor or throws; listPAdESProfiles() returns a frozen snapshot.
 - Export the ./profiles package subpath from dist/core/pades/profiles.js and dist/core/pades/profiles.d.ts.
 
 - [ ] Step 1: Write tests for the four profile IDs/edition, cumulative ordering, canonical registry lookup, unknown-ID rejection, and mutation protection for descriptors and nested requirement data.
 - [ ] Step 2: Run npm test -- --run test/unit/pades/profiles.test.ts. Expected: FAIL because profile modules do not exist.
 - [ ] Step 3: Implement the four ETSI profile descriptors once in profiles.ts. Do not add algorithm IDs or cryptographic presets to these document-conformance descriptors.
 - [ ] Step 4: Implement the registry as an immutable view over the canonical descriptors; do not maintain a second catalogue.
-- [ ] Step 5: Define edition-scoped baseline requirement metadata and validator findings with conformant, non-conformant, and indeterminate states. Do not claim complete profile conformance until PDF/CMS/evidence stages cover every normative rule.
+- [ ] Step 5: Keep complete baseline requirement evaluation, the profile validator, and attribute builder deferred until the PDF/CMS snapshot contracts exist; do not create placeholder validators.
 - [ ] Step 6: Add ./profiles export and package-smoke coverage for ESM and declaration resolution.
 - [ ] Step 7: Run targeted tests, typecheck, build, and package smoke. Expected: PASS.
 - [ ] Step 8: Commit the profile foundation.
