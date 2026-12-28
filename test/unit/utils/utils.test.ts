@@ -13,8 +13,14 @@ import {
   createPdfSignatureFieldOptions,
   createSigningKeyReference,
 } from "../../../src/core/utils/constructors.js";
-import type { PdfSignatureFieldOptions } from "../../../src/core/pdf/types.js";
-describe("pure utilities", () => {
+import {
+  inspectPAdESDocumentSnapshot,
+  normalizeToBytes,
+  planPAdESUpgrade,
+} from "../../../src/core/utils/index.js";
+import type { PdfDocumentSnapshot, PdfSignatureFieldOptions } from "../../../src/core/pdf/types.js";
+
+describe("pure and input-normalization utilities", () => {
   it("copies, concatenates and compares bytes without mutating inputs", () => {
     const a = new Uint8Array([1, 2]);
     const b = new Uint8Array([3]);
@@ -27,6 +33,7 @@ describe("pure utilities", () => {
     expect(equalBytes(a, b)).toBe(false);
     expect(() => concatBytes([a, b], 2)).toThrow(/maxBytes/);
   });
+
   it("uses canonical RFC 4648 Base64 and enforces size bounds", () => {
     const value = new Uint8Array([0, 1, 2, 253, 254, 255]);
     expect(bytesToBase64(value)).toBe("AAEC/f7/");
@@ -35,6 +42,7 @@ describe("pure utilities", () => {
     expect(() => base64ToBytes("AAEC ")).toThrow();
     expect(() => base64ToBytes("AAEC", 1)).toThrow(/maxBytes/);
   });
+
   it("collects async chunks under an explicit maximum", async () => {
     async function* chunks() {
       yield new Uint8Array([1, 2]);
@@ -43,6 +51,22 @@ describe("pure utilities", () => {
     expect(await collectBytes(chunks(), 3)).toEqual(new Uint8Array([1, 2, 3]));
     await expect(collectBytes(chunks(), 2)).rejects.toThrow(/maxBytes/);
   });
+
+  it("normalizes Majik Signature FileLike inputs into detached, bounded bytes", async () => {
+    const input = new Uint8Array([4, 5, 6]);
+    const normalized = await normalizeToBytes(input);
+    expect(normalized).toEqual(input);
+    expect(normalized).not.toBe(input);
+
+    const arrayBuffer = new Uint8Array([7, 8]).buffer;
+    expect(await normalizeToBytes(arrayBuffer)).toEqual(new Uint8Array([7, 8]));
+
+    const blob = new Blob([new Uint8Array([9, 10]).buffer]);
+    expect(await normalizeToBytes(blob)).toEqual(new Uint8Array([9, 10]));
+    await expect(normalizeToBytes(input, 2)).rejects.toThrow(/maxBytes/);
+    await expect(normalizeToBytes(blob, 1)).rejects.toThrow(/maxBytes/);
+  });
+
   it("creates validated immutable request values", () => {
     const ref = createSigningKeyReference("account", "pq:ml-dsa-87");
     expect(Object.isFrozen(ref)).toBe(true);
@@ -64,6 +88,7 @@ describe("pure utilities", () => {
       }),
     ).toThrow();
   });
+
   it("rejects malformed runtime rectangles without trusting Array.isArray types", () => {
     const invalidCoordinate: unknown = {
       name: "Signature1",
@@ -83,5 +108,43 @@ describe("pure utilities", () => {
     expect(() =>
       createPdfSignatureFieldOptions(invalidLength as PdfSignatureFieldOptions),
     ).toThrow(/four finite coordinates/);
+  });
+
+  it("summarizes an already-parsed snapshot without side effects", () => {
+    const snapshot: PdfDocumentSnapshot = {
+      pdfVersion: "1.7",
+      byteLength: 100,
+      revisionCount: 1,
+      encrypted: false,
+      signatures: [],
+      fields: [{
+        name: "Signature1",
+        page: 0,
+        rect: [0, 0, 100, 40],
+      }],
+    };
+    expect(inspectPAdESDocumentSnapshot(snapshot)).toEqual({
+      pdfVersion: "1.7",
+      byteLength: 100,
+      revisionCount: 1,
+      encrypted: false,
+      signatureCount: 0,
+      documentTimestampCount: 0,
+      signatureFieldNames: [],
+      emptySignatureFieldNames: ["Signature1"],
+    });
+  });
+
+  it("plans profile upgrades but never performs PDF or TSA operations", () => {
+    expect(planPAdESUpgrade("B-B", "B-LTA").steps).toEqual([
+      "request-signature-timestamp",
+      "acquire-validation-material",
+      "append-validation-data",
+      "append-archival-timestamp",
+    ]);
+    expect(planPAdESUpgrade("B-LT", "B-LTA").steps).toEqual([
+      "append-archival-timestamp",
+    ]);
+    expect(() => planPAdESUpgrade("B-LTA", "B-B")).toThrow(/downgrade/);
   });
 });

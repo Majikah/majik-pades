@@ -21,6 +21,7 @@ import type {
   PreparedPdfSignature,
 } from "../../../src/core/pdf/types.js";
 import { PAdESHybridSigningService } from "../../../src/core/pades/hybrid-signing-service.js";
+import { MajikPAdESV1 } from "../../../src/protocol/v1/handler.js";
 
 const TEST_MNEMONIC =
   "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -203,6 +204,87 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
   return difference === 0;
 }
 
+describe("MajikPAdESV1 account-first API", () => {
+  it("accepts a Blob and a direct unlocked MajikKey account for signing", async () => {
+    const account = await MajikKey.create(
+      TEST_MNEMONIC,
+      TEST_PASSPHRASE,
+      "pades-filelike-account-signing",
+      { keys: [KeyId.ED25519] },
+    );
+    const backend = new MultiRevisionMemoryPdfBackend();
+    const certificate = createTestCertificate(
+      9,
+      "1.3.101.112",
+      account.getPublicKey(KeyId.ED25519),
+    );
+    const certificateProvider = new HybridTestCertificateProvider([certificate]);
+    const handler = new MajikPAdESV1({
+      pdfBackend: backend,
+      certificateProvider,
+      now: () => new Date(TEST_NOW.getTime()),
+    });
+    const pdfFile = new Blob([PDF_HEADER.buffer as ArrayBuffer]);
+
+    try {
+      expect(account.isLocked).toBe(false);
+      const signed = await handler.sign(pdfFile, account, {
+        profile: "B-B",
+        certificate: certificate.der,
+        field: {
+          name: "Signature-Account-First",
+          page: 0,
+          rect: [0, 0, 180, 48],
+        },
+      });
+      expect(signed.signatureAlgorithm.oid).toBe("1.3.101.112");
+      expect(signed.signatureFieldName).toBe("Signature-Account-First");
+      expect(signed.document).toBeInstanceOf(Uint8Array);
+      expect((await backend.inspect(signed.document)).signatures).toHaveLength(1);
+    } finally {
+      account.lock();
+    }
+  });
+
+  it("rejects a locked account before normalizing the file or inspecting certificates", async () => {
+    const account = await MajikKey.create(
+      TEST_MNEMONIC,
+      TEST_PASSPHRASE,
+      "pades-locked-normal-account",
+      { keys: [KeyId.ED25519] },
+    );
+    const certificateProvider = {
+      inspect: vi.fn<CertificateProvider["inspect"]>(),
+      matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
+    } as unknown as CertificateProvider;
+    const pdfBackend = {
+      inspect: vi.fn<PdfBackend["inspect"]>(),
+      prepareIncrementalSignature: vi.fn<PdfBackend["prepareIncrementalSignature"]>(),
+      embedSignature: vi.fn<PdfBackend["embedSignature"]>(),
+    } as unknown as PdfBackend;
+    const handler = new MajikPAdESV1({ pdfBackend, certificateProvider });
+    account.lock();
+
+    await expect(
+      handler.sign(
+        {} as Blob,
+        account,
+        {
+          profile: "B-B",
+          certificate: new Uint8Array([0x30]),
+          field: {
+            name: "Signature-Locked",
+            page: 0,
+            rect: [0, 0, 100, 40],
+          },
+        },
+      ),
+    ).rejects.toThrow(/locked/i);
+    expect(certificateProvider.inspect).not.toHaveBeenCalled();
+    expect(pdfBackend.inspect).not.toHaveBeenCalled();
+  });
+});
+
 describe("PAdESHybridSigningService", () => {
   it("signs and verifies both standalone algorithms in successive PDF revisions", async () => {
     const account = await MajikKey.create(
@@ -238,14 +320,12 @@ describe("PAdESHybridSigningService", () => {
 
       const signed = await service.sign(
         new Uint8Array(PDF_HEADER),
+        account,
         {
-          account,
           certificates: {
             ed25519: ed25519Certificate.der,
             mlDsa65: mlDsa65Certificate.der,
           },
-        },
-        {
           ed25519: {
             profile: "B-B",
             field: {
@@ -319,49 +399,57 @@ describe("PAdESHybridSigningService", () => {
       inspect: vi.fn<CertificateProvider["inspect"]>(),
       matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
     } as unknown as CertificateProvider;
-    const account = {
-      fingerprint: "hybrid-test-account",
-      isLocked: false,
-      hasKey: (keyId: KeyId) => keyId === KeyId.ED25519,
-      getPublicKey: vi.fn<MajikKey["getPublicKey"]>(),
-      getPrivateKey: vi.fn<MajikKey["getPrivateKey"]>(),
-    } as unknown as MajikKey;
+    const account = await MajikKey.create(
+      TEST_MNEMONIC,
+      TEST_PASSPHRASE,
+      "pades-missing-hybrid-slot",
+      { keys: [KeyId.ED25519] },
+    );
     const service = new PAdESHybridSigningService(pdf, certificates);
-    const field = { page: 0, rect: [0, 0, 100, 40] as const };
-    const signer = {
-      account,
+    const options = {
       certificates: {
         ed25519: Uint8Array.of(0x30, 0x00),
         mlDsa65: Uint8Array.of(0x30, 0x00),
       },
-    };
-    const options = {
       ed25519: {
         profile: "B-B" as const,
-        field: { ...field, name: "Signer-Ed25519" },
+        field: {
+          name: "Signer-Ed25519",
+          page: 0,
+          rect: [0, 0, 100, 40] as const,
+        },
       },
       mlDsa65: {
         profile: "B-B" as const,
-        field: { ...field, name: "Signer-MLDSA65" },
+        field: {
+          name: "Signer-MLDSA65",
+          page: 0,
+          rect: [0, 50, 100, 90] as const,
+        },
       },
     };
 
-    await expect(
-      service.sign(
-        Uint8Array.of(0x25, 0x50, 0x44, 0x46),
-        signer,
-        options,
-      ),
-    ).rejects.toThrow(KeyId.ML_DSA_65);
+    try {
+      expect(account.isLocked).toBe(false);
+      expect(account.hasKey(KeyId.ML_DSA_65)).toBe(false);
+      await expect(
+        service.sign(
+          Uint8Array.of(0x25, 0x50, 0x44, 0x46),
+          account,
+          options,
+        ),
+      ).rejects.toThrow(KeyId.ML_DSA_65);
 
-    expect(certificates.inspect).not.toHaveBeenCalled();
-    expect(certificates.matchesPublicKey).not.toHaveBeenCalled();
-    expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
-    expect(pdf.embedSignature).not.toHaveBeenCalled();
-    expect(account.getPrivateKey).not.toHaveBeenCalled();
+      expect(certificates.inspect).not.toHaveBeenCalled();
+      expect(certificates.matchesPublicKey).not.toHaveBeenCalled();
+      expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
+      expect(pdf.embedSignature).not.toHaveBeenCalled();
+    } finally {
+      account.lock();
+    }
   });
 
-  it("rejects an otherwise complete account while locked before PDF operations", async () => {
+  it("rejects an otherwise complete account while locked before certificate or PDF work", async () => {
     const pdf = {
       inspect: vi.fn<PdfBackend["inspect"]>(),
       prepareIncrementalSignature: vi.fn<PdfBackend["prepareIncrementalSignature"]>(),
@@ -371,40 +459,47 @@ describe("PAdESHybridSigningService", () => {
       inspect: vi.fn<CertificateProvider["inspect"]>(),
       matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
     } as unknown as CertificateProvider;
-    const account = {
-      fingerprint: "locked-hybrid-test-account",
-      isLocked: true,
-      hasKeys: () => true,
-      hasKey: () => true,
-      getPublicKey: vi.fn<MajikKey["getPublicKey"]>(),
-      getPrivateKey: vi.fn<MajikKey["getPrivateKey"]>(),
-    } as unknown as MajikKey;
+    const account = await MajikKey.create(
+      TEST_MNEMONIC,
+      TEST_PASSPHRASE,
+      "pades-locked-hybrid-account",
+      { keys: [KeyId.ML_DSA_65] },
+    );
+    account.lock();
     const service = new PAdESHybridSigningService(pdf, certificates);
-    const signer = {
-      account,
+    const options = {
       certificates: {
         ed25519: Uint8Array.of(0x30, 0x00),
         mlDsa65: Uint8Array.of(0x30, 0x00),
       },
-    };
-    const options = {
       ed25519: {
         profile: "B-B" as const,
-        field: { name: "Signature-Ed25519", page: 0, rect: [0, 0, 100, 40] as const },
+        field: {
+          name: "Signature-Ed25519",
+          page: 0,
+          rect: [0, 0, 100, 40] as const,
+        },
       },
       mlDsa65: {
         profile: "B-B" as const,
-        field: { name: "Signature-MLDSA65", page: 0, rect: [0, 50, 100, 90] as const },
+        field: {
+          name: "Signature-MLDSA65",
+          page: 0,
+          rect: [0, 50, 100, 90] as const,
+        },
       },
     };
 
     await expect(
-      service.sign(Uint8Array.of(0x25, 0x50, 0x44, 0x46), signer, options),
+      service.sign(
+        Uint8Array.of(0x25, 0x50, 0x44, 0x46),
+        account,
+        options,
+      ),
     ).rejects.toThrow(/locked/i);
 
     expect(certificates.inspect).not.toHaveBeenCalled();
     expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
     expect(pdf.embedSignature).not.toHaveBeenCalled();
-    expect(account.getPrivateKey).not.toHaveBeenCalled();
   });
 });
