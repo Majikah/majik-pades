@@ -10,6 +10,7 @@ import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
 import type { SigningKeyReference } from "../crypto/key-provider.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
 import type { VerificationStatus } from "../validation/types.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 import {
   PADES_HYBRID_SIGNATURE_ALGORITHM_OIDS,
   PADES_HYBRID_SIGNATURE_PROFILE_ID,
@@ -155,6 +156,10 @@ export class PAdESHybridSigningService {
     if (!(document instanceof Uint8Array) || document.length === 0) {
       throw new TypeError("PDF document must be a non-empty Uint8Array.");
     }
+    if (document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
+      throw new RangeError("PDF document exceeds the package hard document byte ceiling.");
+    }
+    document = new Uint8Array(document);
     if (
       !signer?.account ||
       !signer.certificates ||
@@ -186,7 +191,11 @@ export class PAdESHybridSigningService {
       ["Ed25519", signer.certificates.ed25519],
       ["ML-DSA-65", signer.certificates.mlDsa65],
     ] as const) {
-      if (!(certificate instanceof Uint8Array) || certificate.length === 0) {
+      if (
+        !(certificate instanceof Uint8Array) ||
+        certificate.length === 0 ||
+        certificate.length > 1024 * 1024
+      ) {
         throw new TypeError(
           "A non-empty DER X.509 certificate is required for the " +
             label +
@@ -254,6 +263,8 @@ export class PAdESHybridSigningService {
   ): Promise<PAdESHybridVerificationReport> {
     if (
       !(document instanceof Uint8Array) ||
+      document.length === 0 ||
+      document.length > SECURITY_LIMITS.maxPdfDocumentBytes ||
       !options?.ed25519FieldName ||
       !options.mlDsa65FieldName ||
       options.ed25519FieldName === options.mlDsa65FieldName
@@ -262,6 +273,14 @@ export class PAdESHybridSigningService {
         "Hybrid verification requires a PDF and two distinct, non-empty signature field names.",
       );
     }
+    if (
+      options.ed25519FieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+      options.mlDsa65FieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+      (options.signatureProviders?.length ?? 0) > SECURITY_LIMITS.maxCollectionItems
+    ) {
+      throw new RangeError("Hybrid verification field names or provider collection exceed supported limits.");
+    }
+    document = new Uint8Array(document);
     const signatureProviders = Object.freeze([
       ...(options.signatureProviders ?? []),
       createVerificationProvider(KeyId.ED25519),
