@@ -495,4 +495,4 @@ These are implementation choices that do not change the approved architecture:
 - Determine whether common RSA/ECDSA verification should be provided by WebCrypto or a separate vetted provider.
 - Pin compatible package versions and release tooling when package scaffolding is introduced.
 
-No implementation is authorized by this design document until it is reviewed and approved.
+The architecture is approved. Implementation is still gated on review and approval of the Stage 1 implementation plan; no implementation is authorized by this specification alone.
