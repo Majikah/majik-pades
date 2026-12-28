@@ -10,7 +10,7 @@ The library reuses the public low-level signing and verification primitives from
 
 **Phase 0 complete. Phase 1 source merged in PR #5. Phase 2 PDF/CMS foundation is submitted in PR #6; runtime verification and PDF security/interoperability gates remain pending.**
 
-The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and an optional LibPDF parser/writer adapter.
+The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and a LibPDF parser/writer adapter that is installed as a direct dependency and loaded lazily when used.
 
 LibPDF is used only for PDF parsing, PDF object operations, AcroForm fields/widgets and incremental serialization. MajikPAdES retains ownership of PDF signature semantics, ByteRange and Contents placeholder policy, ASN.1, CMS, algorithm policy and Majik cryptography. The seven support packages used internally by LibPDF are not copied into MajikPAdES direct dependencies. The parser resource-control and real signed/multi-revision fixture gates remain open; strict parsing and an input-byte cap do not provide complete decompression/allocation isolation.
 

@@ -44,7 +44,7 @@ This checklist tracks implementation and conformance. A checked item must have a
 
 The following checks were authored but have not been executed in the source-authoring environment:
 
-- [x] Keep the npm lockfile committed and synchronized with package metadata (PR #5; updated for the optional LibPDF peer in PR #6).
+- [x] Keep the npm lockfile committed and synchronized with package metadata (PR #5; updated for the required LibPDF direct dependency in PR #6).
 - [ ] Run npm ci from a clean checkout and capture the resolved installation output.
 - [ ] Run npm run type-safety and npm run typecheck; both now cover src/ and test/.
 - [ ] Run npm test, including unit and adapter integration tests.
@@ -67,11 +67,11 @@ The following checks were authored but have not been executed in the source-auth
 - [x] Add one-SignerInfo PAdES structural enforcement and the mandatory contentType, messageDigest and signingCertificateV2 attribute structure.
 - [x] Encode the CMS signed-attributes signature input as the universal DER SET while storing SignerInfo signedAttrs as the implicit [0] field.
 - [x] Add strict two-segment ByteRange creation, validation, signed-byte extraction and fixed-size hexadecimal Contents embedding.
-- [x] Add an optional LibPDF adapter for signature-field inspection/preparation, Contents placeholder reservation, and incremental updates.
+- [x] Add the LibPDF adapter for signature-field inspection/preparation, Contents placeholder reservation, and incremental updates.
 - [x] Check that incremental output preserves the entire original PDF byte prefix and reject placeholder/ByteRange mismatches.
 - [x] Read FieldMDP locks and DocMDP permissions; fail closed when a new signature field would modify a certified document or a locked field.
 - [x] Add unit tests for DER/BER malformed inputs and limits, CMS round trips/attributes/signer-count policy, ByteRange gaps/overlap/empty segments, and prepared signing-input extraction.
-- [x] Export root and dedicated package subpaths for ASN.1, PDF, CMS, and the optional LibPDF adapter.
+- [x] Export root and dedicated package subpaths for ASN.1, PDF, CMS, and the LibPDF adapter.
 
 ### Still required before Stage 2 can be closed
 

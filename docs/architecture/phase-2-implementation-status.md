@@ -29,7 +29,7 @@
 
 ### PDF engine adapter
 
-- Optional @libpdf/core@0.5.4 peer dependency, isolated behind PdfBackend.
+- Required direct runtime dependency @libpdf/core@0.5.4, isolated behind PdfBackend and dynamically loaded when the adapter is first instantiated.
 - Strict parsing uses PDF.load(bytes, { lenient: false }); documents recovered through brute-force parsing are rejected.
 - Reads signature fields, signature dictionaries, ByteRange, Contents, subFilter, FieldMDP locks and DocMDP permission metadata.
 - Creates an unsigned signature field/widget and a Majik-owned signature dictionary with fixed ByteRange and Contents placeholders. The adapter uses LibPDF `SignatureField.addWidget()` to keep the field widget cache consistent and adds the widget reference to the target page Annots array.
@@ -51,7 +51,7 @@
 - Root, ./asn1, ./pdf, ./cms and ./adapters/libpdf-core exports.
 - Unit tests authored for ASN.1, CMS, ByteRange and prepared signing-input extraction.
 - Package smoke assertions authored for the new exports.
-- Package lockfile root metadata synchronized with optional LibPDF peer metadata.
+- Package lockfile contains the pinned direct LibPDF dependency and its resolved runtime dependency graph.
 
 ## Verification still pending
 

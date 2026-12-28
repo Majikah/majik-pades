@@ -38,7 +38,7 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 
 Use @majikah/majik-signature and @majikah/majik-key through their public exports only. The current package manifest declares them as required runtime dependencies. They remain authoritative for cryptographic signing operations and key custody; MajikPAdES must not duplicate their algorithms or key lifecycle.
 
-PDF parsing/incremental writing are behind the PdfBackend adapter. Stage 2 uses @libpdf/core@0.5.4 as an exact-version optional peer for PDF parsing, object operations, AcroForm fields/widgets and incremental serialization. MajikPAdES owns ByteRange, Contents placeholder semantics, ASN.1, CMS, algorithm policy and all Majik signing operations. LibPDF support dependencies are not copied into MajikPAdES direct dependencies. The adapter remains a candidate until the incremental-update fixtures, parser resource controls and security checks pass. Independent ASN.1/CMS vectors are also pending. See docs/architecture/pdf-engine-boundary.md and docs/architecture/dependency-decisions.md.
+PDF parsing/incremental writing are behind the PdfBackend adapter. Stage 2 uses @libpdf/core@0.5.4 as an exact-version required direct runtime dependency for PDF parsing, object operations, AcroForm fields/widgets and incremental serialization; the adapter loads it lazily on first use. MajikPAdES owns ByteRange, Contents placeholder semantics, ASN.1, CMS, algorithm policy and all Majik signing operations. LibPDF support dependencies are not copied into MajikPAdES direct dependencies. The adapter remains a candidate until the incremental-update fixtures, parser resource controls and security checks pass. Independent ASN.1/CMS vectors are also pending. See docs/architecture/pdf-engine-boundary.md and docs/architecture/dependency-decisions.md.
 
 ## Release architecture
 
@@ -89,7 +89,7 @@ Implemented in source:
 - Typed CMS ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and signed-attribute structures.
 - One-SignerInfo PAdES structural validation.
 - Strict PDF ByteRange creation/validation, signed-byte extraction and fixed Contents embedding.
-- Optional LibPDF adapter for signature fields, signature dictionaries, incremental revision preparation and DocMDP/FieldMDP metadata.
+- LibPDF adapter for signature fields, signature dictionaries, incremental revision preparation and DocMDP/FieldMDP metadata.
 - Original PDF byte-prefix preservation check, resource options, package exports and unit tests.
 
 Remaining:

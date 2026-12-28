@@ -169,7 +169,7 @@ export class LibPdfBackend implements PdfBackend {
     validateLimits(this.limits);
   }
 
-  /** Dynamically load the optional @libpdf/core peer. */
+  /** Dynamically load the pinned @libpdf/core runtime dependency on first use. */
   static async create(
     limits: Partial<PdfBackendLimits> = {},
   ): Promise<LibPdfBackend> {
@@ -180,8 +180,8 @@ export class LibPdfBackend implements PdfBackend {
     } catch (error: unknown) {
       const detail = error instanceof Error ? error.message : "module loading failed";
       throw new Error(
-        "The PDF backend requires the optional @libpdf/core peer at version 0.5.4. " +
-          "Install the peer before constructing this adapter. " + detail,
+        "The required @libpdf/core@0.5.4 runtime dependency could not be loaded. " +
+          "Verify that the package installation and export are intact. " + detail,
         { cause: error },
       );
     }
@@ -553,7 +553,7 @@ export class LibPdfBackend implements PdfBackend {
   }
 }
 
-/** Load the optional LibPDF implementation and construct the MajikPAdES adapter. */
+/** Load the installed LibPDF implementation and construct the MajikPAdES adapter. */
 export async function createLibPdfBackend(
   limits: Partial<PdfBackendLimits> = {},
 ): Promise<LibPdfBackend> {

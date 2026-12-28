@@ -59,7 +59,7 @@ ASN1js may be used later as an independent parser/vector oracle or for certifica
 
 ### PDF engine adapter
 
-@libpdf/core@0.5.4 is integrated as an **optional, exact-version peer** behind PdfBackend. The package is beta; the exact peer pin prevents an unreviewed minor-version API change from changing the adapter. MajikPAdES uses public LibPDF APIs for parsing, object access, form fields/widgets and incremental saves.
+@libpdf/core@0.5.4 is integrated as a **required, exact-version direct runtime dependency** behind PdfBackend. The package is beta; the exact version pin prevents an unreviewed minor-version API change from changing the adapter. The adapter dynamically imports the already-installed dependency when first instantiated. MajikPAdES uses public LibPDF APIs for parsing, object access, form fields/widgets and incremental saves.
 
 MajikPAdES owns the signature dictionary, ByteRange and Contents placeholder semantics. The built-in LibPDF signing/CMS path is not the authoritative PAdES signing path. The adapter uses strict parsing (lenient: false), checks input size before parsing, rejects recovered documents, checks canSaveIncrementally(), and rejects any signing path that would fall back to a full rewrite.
 
@@ -122,7 +122,7 @@ Do not add LibPDF's implementation dependencies as direct MajikPAdES dependencie
 ### Task E — Public package and docs
 
 - [x] Export ./asn1, ./pdf, ./cms, root adapter APIs and ./adapters/libpdf-core.
-- [x] Declare @libpdf/core@0.5.4 as an optional peer and synchronize package-lock metadata.
+- [x] Declare @libpdf/core@0.5.4 as a required direct runtime dependency and synchronize its resolved package graph in package-lock metadata.
 - [x] Add package smoke assertions for the new package subpaths.
 - [x] Add the PDF engine boundary/dependency ownership design record.
 - [x] Update the checklist, roadmap, master plan, README and dependency decision record.

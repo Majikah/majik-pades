@@ -2,7 +2,7 @@
 
 **Status:** Selected integration candidate for Phase 2; runtime and security acceptance remain open.  
 **Current adapter:** src/adapters/libpdf-core  
-**Current optional peer:** @libpdf/core@0.5.4
+**Current required direct dependency:** @libpdf/core@0.5.4
 
 ## 1. Decision
 
@@ -10,7 +10,7 @@ MajikPAdES uses LibPDF as an isolated PDF parser, PDF object-model, AcroForm and
 
 The public PdfBackend contract remains independent of third-party types. The only code allowed to import or understand LibPDF-specific APIs is the adapter under src/adapters/libpdf-core/.
 
-The selected peer is pinned to the exact 0.5.4 version while LibPDF is beta and its API is changing. The version is a candidate integration, not a release approval. Upgrade only through a reviewed version change with compile, runtime, fixture and interoperability evidence.
+The direct runtime dependency is pinned to the exact 0.5.4 version while LibPDF is beta and its API is changing. The version is a selected integration, not a release approval. Upgrade only through a reviewed version change with compile, runtime, fixture and interoperability evidence. The package is installed automatically; the adapter dynamically loads it when first instantiated.
 
 ## 2. Ownership boundaries
 
@@ -114,7 +114,7 @@ Any fork must preserve upstream notices and licensing. The LibPDF project is MIT
 
 Before approving LibPDF as a release-grade PDF backend:
 
-- [ ] Install the exact optional peer version in a clean Node.js 22.12.0+ checkout.
+- [ ] Verify the exact locked @libpdf/core direct dependency installs in a clean Node.js 22.12.0+ checkout.
 - [ ] Pass strict TypeScript, strong-typing, unit, build and package smoke checks.
 - [ ] Exercise real unsigned, signed and multiple-revision PDFs from independent producers.
 - [ ] Verify the xref/trailer /Prev chain and every prior signed revision hash after append.

@@ -6,7 +6,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 |---|---|---|---|
 | 0 | Architecture approval | Approved core/profile designs, Majik capability policy, pure utility boundaries, pinned standards map, source tree, interoperability strategy, repository docs, Stage 1 implementation plan | Complete |
 | 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters, profile registry, capability resolver and pure utility exports | Source merged in PR #5; runtime checks and dependency evidence pending |
-| 2 | PDF/CMS foundation | Bounded ASN.1/CMS core, strict ByteRange helpers and optional incremental PDF adapter | Source in PR #6; runtime, parser-hardening, independent-vector and PDF fixture gates pending |
+| 2 | PDF/CMS foundation | Bounded ASN.1/CMS core, strict ByteRange helpers and LibPDF-backed incremental PDF adapter | Source in PR #6; runtime, parser-hardening, independent-vector and PDF fixture gates pending |
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Not started |
 | 4 | PAdES B-T | RFC 3161 signature timestamp support | Not started |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Not started |
@@ -64,7 +64,7 @@ Implemented in source:
 - Typed CMS ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and signed attributes.
 - One-SignerInfo structural PAdES gate and signed-attribute DER SET encoding.
 - Strict PDF ByteRange helpers and fixed-size Contents embedding.
-- Optional LibPDF incremental PDF adapter with strict parsing, original-prefix equality check, signature field inspection, DocMDP/FieldMDP metadata and fail-closed new-field preflight.
+- LibPDF incremental PDF adapter with strict parsing, original-prefix equality check, signature field inspection, DocMDP/FieldMDP metadata and fail-closed new-field preflight.
 - Unit tests and root/subpath export assertions authored.
 
 Remaining acceptance evidence:

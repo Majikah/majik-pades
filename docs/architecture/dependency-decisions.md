@@ -17,18 +17,18 @@
 |---|---|---|
 | @majikah/majik-key | Required runtime dependency | Existing public SDK integration; no private-key duplication. |
 | @majikah/majik-signature | Required runtime dependency | Existing public low-level cryptographic provider integration. |
-| @libpdf/core | Optional peer, exact version 0.5.4 | Isolated PDF parser/object-model/form/incremental-writer candidate behind PdfBackend. Exact pin is intentional while the library remains beta. |
+| @libpdf/core | Required direct runtime dependency, exact version 0.5.4 | Isolated PDF parser/object-model/form/incremental-writer implementation behind PdfBackend. Exact pin is intentional while the library remains beta; the adapter loads it lazily on first use. |
 | asn1js | Not a MajikPAdES runtime dependency in Phase 2 | Possible independent parser/vector oracle and possible future X.509 structure dependency; evaluate separately. |
 | pkijs | Not a MajikPAdES runtime dependency in Phase 2 | Candidate for later X.509, CRL, OCSP and RFC 3161 data-structure workflows; must preserve Majik Signature as the signing authority. |
 | @noble/ciphers, @noble/hashes, @scure/base, lru-cache, pako | Not direct MajikPAdES dependencies | Leave as LibPDF internals unless first-party source imports them for an owned capability. The ranges in LibPDF 0.5.4 are recorded in the [PDF engine boundary](pdf-engine-boundary.md). |
 
-The package's lockfile records the optional peer metadata. Because the peer is optional, pure ASN.1/CMS consumers do not need to install a PDF engine. Consumers that instantiate LibPdfBackend must install the exact peer version.
+The package installs LibPDF automatically as a required runtime dependency. The adapter still loads the engine lazily when a LibPdfBackend is created, so importing pure ASN.1/CMS utilities does not initialize the PDF parser.
 
 ## 3. PDF backend candidates
 
 | Candidate | Current treatment | Decision / acceptance |
 |---|---|---|
-| @libpdf/core | Integrated through src/adapters/libpdf-core, optional peer 0.5.4 | Preferred Phase 2 candidate. Use public PDF, PdfDict, PdfArray, PdfName, PdfNumber and PdfString APIs only. Verify incremental serialization, signature fields, malformed inputs, decompression limits, licensing and compatibility with actual fixtures. |
+| @libpdf/core | Integrated through src/adapters/libpdf-core, required direct dependency 0.5.4 | Selected Phase 2 PDF engine. Use public PDF, PdfDict, PdfArray, PdfName, PdfNumber and PdfString APIs only. Verify incremental serialization, signature fields, malformed inputs, decompression limits, licensing and compatibility with actual fixtures. |
 | @cantoo/pdf-lib | Previous adapter candidate removed from PR #6 | Not selected for this integration. |
 | First-party PDF engine / Majik-maintained fork | Not implemented | Revisit only if concrete parser resource-control or standards requirements cannot be met through upstream LibPDF and a narrow adapter. |
 
@@ -107,8 +107,8 @@ The codec gate must record:
 
 - [x] Keep PdfBackend and Asn1Codec independent of third-party package types (PR #5).
 - [x] Implement first-party bounded DER/BER codec and first-party CMS structures (PR #6; runtime and independent vectors pending).
-- [x] Add an isolated optional LibPDF adapter and replace the earlier Cantoo adapter (PR #6; fixture validation pending).
-- [x] Keep ASN1js/PKIjs and LibPDF support packages out of MajikPAdES direct dependencies unless source imports them.
+- [x] Add an isolated LibPDF adapter as a required direct runtime dependency and replace the earlier Cantoo adapter (PR #6; fixture validation pending).
+- [x] Keep ASN1js/PKIjs and LibPDF support packages out of MajikPAdES direct dependencies unless source imports them; only @libpdf/core itself is a required direct PDF-engine dependency.
 - [ ] Run clean install, strong typing, typecheck, tests, build and package smoke.
 - [ ] Validate LibPDF incremental output against the full PDF fixture matrix.
 - [ ] Resolve or approve parser allocation/decompression risks.
