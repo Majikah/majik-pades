@@ -146,3 +146,20 @@ A release must not claim a PAdES level unless every applicable normative require
 - [ ] Ensure migration helpers never rewrite signed PDF revisions and upgrade helpers only produce plans.
 - [ ] Add purity, non-mutation, malformed-input consistency, and export-resolution tests.
 - [ ] Export `./profiles` from `dist/core/pades/profiles` and `./utils` from `dist/core/utils/index` with matching declarations.
+
+
+## Cross-platform interoperability — required across Stages 2–8
+
+- [ ] Add a version-pinned test matrix for Adobe Acrobat / Reader desktop.
+- [ ] Add a version-pinned test matrix for LibreOffice PDF signing/export and validation.
+- [ ] Add the European Commission DSS (or equivalent ETSI-focused independent validator) as a reference test target.
+- [ ] For each advertised profile and eligible Majik Key-backed algorithm, test Majik-created PDF → platform validation.
+- [ ] For each supported platform signing workflow, test platform-created PDF → MajikPAdES validation.
+- [ ] Record exact product edition, build, OS, PDF version, PAdES level, SubFilter, signature OID/parameters, digest, certificate profile, and result.
+- [ ] Test B-B, B-T, B-LT, and B-LTA independently; do not infer higher-level platform support from B-B.
+- [ ] Test sequential signatures and incremental saves without corrupting earlier signed revisions.
+- [ ] Test certificate trust, revocation, timestamp, DSS, and post-signature modification status separately.
+- [ ] Test every stable Majik Key algorithm independently where all standards/capability gates pass; test experimental algorithms only with explicit opt-in.
+- [ ] Record applications that recognize the PAdES container but do not support a particular algorithm as algorithm-specific limitations.
+- [ ] Do not claim broad compatibility from SubFilter recognition, one algorithm, one direction, one validator, or a Majik-only round trip.
+- [ ] Publish product/version/OS/profile/algorithm compatibility evidence with release documentation.
