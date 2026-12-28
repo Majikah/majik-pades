@@ -1,4 +1,5 @@
 import type { Asn1Codec } from "../asn1/codec.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 import type { Asn1Value } from "../asn1/types.js";
 import {
   decodeObjectIdentifier,
@@ -67,6 +68,15 @@ export function createSigningCertificateV2Attribute(
 
 /** Convert an attribute to its DER Attribute SEQUENCE representation. */
 export function cmsAttributeToAsn1(attribute: CmsAttribute): Asn1Value {
+  if (
+    !attribute ||
+    typeof attribute.oid !== "string" ||
+    !Array.isArray(attribute.values) ||
+    attribute.values.length === 0 ||
+    attribute.values.length > 256
+  ) {
+    throw new TypeError("CMS Attribute must have a valid OID and a bounded non-empty value array.");
+  }
   if (attribute.values.length === 0) {
     throw new TypeError(
       `CMS attribute ${attribute.oid} must contain at least one value.`,
