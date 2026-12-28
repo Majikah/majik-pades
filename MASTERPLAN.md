@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source merged in PR #6; Phase 3 B-B source submitted in PR #7; runtime/security/interoperability verification pending  
+**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source merged in PR #6; Phase 3 B-B source merged in PR #7; Phase 4 B-T source submitted in PR #8; runtime/security/interoperability verification pending  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -129,7 +129,7 @@ See [Phase 3 implementation status](docs/architecture/phase-3-implementation-sta
 
 ### Stage 4 — Trusted time (B-T)
 
-**Implementation status:** Source implementation and regression tests are submitted in the Phase 4 branch. Stage 4 remains open pending clean runtime checks, live TSA/real credential validation, real PDF fixtures, and independent-validator evidence.
+**Implementation status:** Source implementation and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Stage 4 remains open pending clean runtime checks, live TSA/real credential validation, real PDF fixtures, and independent-validator evidence.
 
 Delivered in source:
 - RFC 3161 DER TimeStampReq construction, TimeStampResp status handling, and TSTInfo parsing.
