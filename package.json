@@ -51,6 +51,18 @@
   "files": [
     "dist"
   ],
+  "homepage": "https://github.com/Majikah/majik-signature#readme",
+  "bugs": {
+    "url": "https://github.com/Majikah/majik-signature/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Majikah/majik-pades.git"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/jedlsf"
+  },
   "engines": {
     "node": ">=22.12.0"
   },
