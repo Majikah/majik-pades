@@ -10,6 +10,7 @@ import {
 } from "../cms/asn1-helpers.js";
 import type { CertificateProvider } from "./certificate-provider.js";
 import type { CertificateMetadata } from "./types.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 
 const MAX_CERTIFICATE_BYTES = 1024 * 1024;
 const CERTIFICATE_LIMITS: Asn1Limits = Object.freeze({
@@ -43,8 +44,8 @@ export class NodeX509CertificateProvider implements CertificateProvider {
     codec: Asn1Codec = strictAsn1Codec,
     limits: Asn1Limits = CERTIFICATE_LIMITS,
   ) {
-    this.#codec = codec;
-    this.#limits = Object.freeze({ ...limits });
+    this.#codec = snapshotCertificateCodec(codec);
+    this.#limits = normalizeCertificateLimits(limits);
     Object.freeze(this);
   }
 
@@ -83,8 +84,13 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       );
     }
 
-    const x509 = new X509Certificate(Buffer.from(certificate));
     const certificateValue = this.#codec.decodeDer(certificate, this.#limits);
+    let x509: X509Certificate;
+    try {
+      x509 = new X509Certificate(Buffer.from(certificate));
+    } catch (error: unknown) {
+      throw new TypeError("X.509 certificate could not be parsed by the platform verifier.", { cause: error });
+    }
     const certificateFields = expectConstructed(
       certificateValue,
       0,
@@ -248,6 +254,10 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       UNIVERSAL.sequence,
       "X.509 Extensions SEQUENCE",
     );
+    if (extensionValues.length > 256) {
+      throw new RangeError("X.509 certificate extension count exceeds the supported limit.");
+    }
+    const seenExtensionOids = new Set<string>();
     const keyUsage: string[] = [];
     let subjectKeyIdentifier: Uint8Array | undefined;
     let isCa: boolean | undefined;
@@ -274,6 +284,10 @@ export class NodeX509CertificateProvider implements CertificateProvider {
           "X.509 extension OID",
         ),
       );
+      if (seenExtensionOids.has(oid)) {
+        throw new TypeError("X.509 certificate contains a duplicate extension OID.");
+      }
+      seenExtensionOids.add(oid);
       const critical =
         fields.length === 3 ? decodeDerBoolean(fields[1]!) : false;
       const extnValue = expectPrimitive(
@@ -454,3 +468,110 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
   }
   return difference === 0;
 }
+
+
+function readCertificateDataMethod<T extends (...args: never[]) => unknown>(
+  input: object,
+  key: string,
+): T {
+  let current: object | null = input;
+  let depth = 0;
+  try {
+    while (current !== null && depth < 16) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, key);
+      if (descriptor) {
+        if (!("value" in descriptor) || typeof descriptor.value !== "function") {
+          throw new TypeError("X.509 ASN.1 codec " + key + " must be a data method.");
+        }
+        return (descriptor.value as T).bind(input) as T;
+      }
+      current = Object.getPrototypeOf(current) as object | null;
+      depth += 1;
+    }
+  } catch (error: unknown) {
+    if (error instanceof TypeError && error.message.includes("data method")) throw error;
+    throw new TypeError("X.509 ASN.1 codec method could not be inspected safely.", { cause: error });
+  }
+  throw new TypeError("X.509 ASN.1 codec is missing method " + key + ".");
+}
+
+function snapshotCertificateCodec(input: Asn1Codec): Asn1Codec {
+  if (typeof input !== "object" || input === null) {
+    throw new TypeError("X.509 parsing requires an ASN.1 codec.");
+  }
+  const encodeRaw = readCertificateDataMethod<Asn1Codec["encodeDer"]>(input, "encodeDer");
+  const decodeDerRaw = readCertificateDataMethod<Asn1Codec["decodeDer"]>(input, "decodeDer");
+  const decodeBerRaw = readCertificateDataMethod<Asn1Codec["decodeBer"]>(input, "decodeBer");
+  return Object.freeze({
+    encodeDer(value: Asn1Value): Uint8Array {
+      const encoded = encodeRaw(value);
+      if (!(encoded instanceof Uint8Array) || encoded.length === 0 || encoded.length > MAX_CERTIFICATE_BYTES) {
+        throw new RangeError("X.509 ASN.1 codec output exceeds the certificate byte limit.");
+      }
+      return new Uint8Array(encoded);
+    },
+    decodeDer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value {
+      if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > MAX_CERTIFICATE_BYTES) {
+        throw new RangeError("X.509 ASN.1 DER input exceeds the certificate byte limit.");
+      }
+      return decodeDerRaw(new Uint8Array(bytes), normalizeCertificateLimits(limits));
+    },
+    decodeBer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value {
+      if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > MAX_CERTIFICATE_BYTES) {
+        throw new RangeError("X.509 ASN.1 BER input exceeds the certificate byte limit.");
+      }
+      return decodeBerRaw(new Uint8Array(bytes), normalizeCertificateLimits(limits));
+    },
+  });
+}
+
+function normalizeCertificateLimits(input: Asn1Limits): Asn1Limits {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new TypeError("X.509 parsing limits must be a plain data record.");
+  }
+  let prototype: object | null;
+  let descriptors: PropertyDescriptorMap;
+  try {
+    prototype = Object.getPrototypeOf(input) as object | null;
+    descriptors = Object.getOwnPropertyDescriptors(input);
+  } catch (error: unknown) {
+    throw new TypeError("X.509 parsing limits could not be inspected safely.", { cause: error });
+  }
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("X.509 parsing limits must be a plain object.");
+  }
+  const allowed = ["maxBytes", "maxDepth", "maxNodes", "maxValueLength"] as const;
+  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.includes(key as (typeof allowed)[number])) {
+      throw new TypeError("X.509 parsing limits contain an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError("X.509 parsing limits must not contain accessors.");
+    }
+    values[key] = descriptor.value;
+  }
+  const hardMaximums: Readonly<Record<keyof Asn1Limits, number>> = Object.freeze({
+    maxBytes: MAX_CERTIFICATE_BYTES,
+    maxDepth: SECURITY_LIMITS.maxAsn1Depth,
+    maxNodes: SECURITY_LIMITS.maxAsn1Nodes,
+    maxValueLength: MAX_CERTIFICATE_BYTES,
+  });
+  const result: Asn1Limits = {
+    maxBytes: values.maxBytes as number,
+    maxDepth: values.maxDepth as number,
+    maxNodes: values.maxNodes as number,
+    maxValueLength: values.maxValueLength as number,
+  };
+  for (const key of allowed) {
+    const value = result[key];
+    if (!Number.isSafeInteger(value) || value <= 0 || value > hardMaximums[key]) {
+      throw new RangeError("X.509 parsing limit " + key + " must be positive and not exceed " + hardMaximums[key] + ".");
+    }
+  }
+  return Object.freeze(result);
+}
+// Prevent runtime replacement of X.509 parsing and key-matching methods.
+Object.freeze(NodeX509CertificateProvider.prototype);
+Object.freeze(NodeX509CertificateProvider);

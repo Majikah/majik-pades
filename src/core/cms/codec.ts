@@ -1,4 +1,5 @@
 import type { Asn1Codec } from "../asn1/codec.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 import type { Asn1Limits, Asn1Value } from "../asn1/types.js";
 import {
   constructed,
@@ -27,11 +28,47 @@ import type {
 
 /** Conservative limits applied to all decoded CMS SignedData structures by default. */
 export const DEFAULT_CMS_DECODE_LIMITS: Asn1Limits = Object.freeze({
-  maxBytes: 16 * 1024 * 1024,
-  maxDepth: 64,
-  maxNodes: 100_000,
-  maxValueLength: 16 * 1024 * 1024,
+  maxBytes: SECURITY_LIMITS.maxAsn1Bytes,
+  maxDepth: SECURITY_LIMITS.maxAsn1Depth,
+  maxNodes: SECURITY_LIMITS.maxAsn1Nodes,
+  maxValueLength: SECURITY_LIMITS.maxAsn1Bytes,
 });
+
+function assertBoundedArray(
+  value: unknown,
+  name: string,
+  maximum: number = SECURITY_LIMITS.maxCollectionItems,
+): asserts value is readonly unknown[] {
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new RangeError("CMS " + name + " must be an array within the configured item limit.");
+  }
+}
+
+function assertBoundedBytes(value: unknown, name: string): asserts value is Uint8Array {
+  if (
+    !(value instanceof Uint8Array) ||
+    value.length === 0 ||
+    value.length > SECURITY_LIMITS.maxAsn1Bytes
+  ) {
+    throw new RangeError("CMS " + name + " must be non-empty bytes within the ASN.1 byte ceiling.");
+  }
+}
+
+function assertBoundedSigner(signer: CmsSignerInfo): void {
+  assertBoundedBytes(signer.signature, "signature");
+  if (signer.signedAttributes !== undefined) {
+    assertBoundedArray(signer.signedAttributes, "signed attributes", 128);
+    for (const attribute of signer.signedAttributes) {
+      assertBoundedArray(attribute.values, "attribute values", 256);
+    }
+  }
+  if (signer.unsignedAttributes !== undefined) {
+    assertBoundedArray(signer.unsignedAttributes, "unsigned attributes", 128);
+    for (const attribute of signer.unsignedAttributes) {
+      assertBoundedArray(attribute.values, "attribute values", 256);
+    }
+  }
+}
 
 /** Encode one CMS AlgorithmIdentifier while preserving caller-supplied parameters. */
 export function algorithmIdentifierToAsn1(
@@ -52,11 +89,13 @@ export function signerIdentifierToAsn1(
   identifier: CmsSignerIdentifier,
 ): Asn1Value {
   if (identifier.kind === "subject-key-identifier") {
+    assertBoundedBytes(identifier.subjectKeyIdentifier, "subjectKeyIdentifier");
     if (identifier.subjectKeyIdentifier.length === 0) {
       throw new TypeError("CMS subjectKeyIdentifier cannot be empty.");
     }
     return contextPrimitive(0, identifier.subjectKeyIdentifier);
   }
+  assertBoundedBytes(identifier.serialNumber, "signer serial number");
   if (identifier.serialNumber.length === 0) {
     throw new TypeError(
       "CMS issuerAndSerialNumber serial number cannot be empty.",
@@ -115,6 +154,21 @@ export function encodeCmsSignedData(
   data: CmsSignedData,
   codec: Asn1Codec,
 ): Uint8Array {
+  if (!data || typeof data !== "object") {
+    throw new TypeError("CMS SignedData must be an object.");
+  }
+  assertBoundedArray(data.digestAlgorithms, "digestAlgorithms", 32);
+  assertBoundedArray(data.signerInfos, "signerInfos", 256);
+  assertBoundedArray(data.certificates ?? [], "certificates");
+  assertBoundedArray(data.revocationLists ?? [], "revocationLists");
+  if (
+    data.encapContentInfo.content !== undefined &&
+    (!(data.encapContentInfo.content instanceof Uint8Array) ||
+      data.encapContentInfo.content.length > SECURITY_LIMITS.maxAsn1Bytes)
+  ) {
+    throw new RangeError("CMS encapsulated content exceeds the ASN.1 byte ceiling.");
+  }
+  for (const signer of data.signerInfos) assertBoundedSigner(signer);
   if (data.signerInfos.length === 0)
     throw new TypeError("CMS SignedData must contain at least one SignerInfo.");
   const digestAlgorithms = data.digestAlgorithms
@@ -183,6 +237,9 @@ export function decodeCmsSignedData(
   codec: Asn1Codec,
   limits: Asn1Limits = DEFAULT_CMS_DECODE_LIMITS,
 ): CmsSignedData {
+  if (!(bytes instanceof Uint8Array)) {
+    throw new TypeError("CMS SignedData input must be a Uint8Array.");
+  }
   if (bytes.length > limits.maxBytes) {
     throw new RangeError("CMS SignedData exceeds maxBytes.");
   }
@@ -306,6 +363,9 @@ export function countCmsSignerInfos(
 
 /** Locate the full DER length of the first TLV; trailing PDF zero-padding is excluded. */
 export function getDerElementLength(bytes: Uint8Array): number {
+  if (!(bytes instanceof Uint8Array) || bytes.length > SECURITY_LIMITS.maxAsn1Bytes) {
+    throw new RangeError("CMS DER input must be Uint8Array data within the ASN.1 byte ceiling.");
+  }
   if (bytes.length < 2) throw new TypeError("CMS DER value is truncated.");
   let offset = 1;
   const firstLength = bytes[offset++]!;

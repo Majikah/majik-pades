@@ -213,3 +213,7 @@ export class AlgorithmIdentifierRegistry {
 
 /** Default immutable CMS/X.509 mapping registry. */
 export const ALGORITHM_IDENTIFIER_REGISTRY = new AlgorithmIdentifierRegistry();
+
+
+Object.freeze(AlgorithmIdentifierRegistry.prototype);
+Object.freeze(AlgorithmIdentifierRegistry);

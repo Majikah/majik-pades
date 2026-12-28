@@ -106,3 +106,10 @@ export class MajikSignatureAdapter {
     return Object.freeze(providers.sort((a, b) => a.id.localeCompare(b.id)));
   }
 }
+
+
+// Freeze adapter prototypes so methods cannot be replaced through shared instances.
+Object.freeze(MajikHandlerProvider.prototype);
+Object.freeze(MajikHandlerProvider);
+Object.freeze(MajikSignatureAdapter.prototype);
+Object.freeze(MajikSignatureAdapter);

@@ -81,3 +81,7 @@ export class MajikPAdES {
     return verifyHybrid.call(this.#handler, document, options);
   }
 }
+
+
+Object.freeze(MajikPAdES.prototype);
+Object.freeze(MajikPAdES);

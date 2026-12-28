@@ -190,15 +190,27 @@ export class PAdESLongTermValidationService {
     }
 
     const baselineOptions: PAdESVerifyOptions = {
-      ...options,
+      trustProvider: options.trustProvider,
+      trustAnchors: options.trustAnchors,
       intermediates: mergeBytes(
         options.intermediates ?? [],
         acquiredCertificates,
       ),
+      signatureProviders: options.signatureProviders,
+      timestampSignatureProviders: options.timestampSignatureProviders,
+      timestampTrustProvider: options.timestampTrustProvider,
+      timestampTrustAnchors: options.timestampTrustAnchors,
       timestampIntermediates: mergeBytes(
         options.timestampIntermediates ?? [],
         acquiredCertificates,
       ),
+      ...(options.validationTime === undefined ? {} : { validationTime: options.validationTime }),
+      ...(options.additionalPermittedAlgorithms === undefined
+        ? {}
+        : { additionalPermittedAlgorithms: options.additionalPermittedAlgorithms }),
+      ...(options.allowExperimentalAlgorithms === undefined
+        ? {}
+        : { allowExperimentalAlgorithms: options.allowExperimentalAlgorithms }),
     };
     const baseReports = await this.#baseline.verify(document, baselineOptions);
     const reportByField = indexReports(baseReports);
@@ -295,9 +307,16 @@ export class PAdESLongTermValidationService {
     for (const signature of snapshot.signatures) {
       const targets = this.#extractTargets(signature);
       const baselineOptions: PAdESVerifyOptions = {
-        ...options,
-        validationTime: new Date(targets.signerValidationTime),
+        trustProvider: options.trustProvider,
+        trustAnchors: options.trustAnchors,
         intermediates: embeddedIntermediates,
+        validationTime: new Date(targets.signerValidationTime),
+        signatureProviders: options.signatureProviders,
+        additionalPermittedAlgorithms: options.additionalPermittedAlgorithms,
+        allowExperimentalAlgorithms: options.allowExperimentalAlgorithms,
+        timestampSignatureProviders: options.timestampSignatureProviders,
+        timestampTrustProvider: options.timestampTrustProvider,
+        timestampTrustAnchors: options.timestampTrustAnchors,
         timestampIntermediates: embeddedIntermediates,
       };
       const baseReports = await this.#baseline.verify(

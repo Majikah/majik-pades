@@ -1,4 +1,5 @@
 import type { PreparedPdfSignature } from "./types.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 
 /** A PDF signature ByteRange represented as two covered byte intervals. */
 export type PdfByteRange = readonly [number, number, number, number];
@@ -15,6 +16,9 @@ export function createPdfByteRange(
   contentsGap: PdfContentsGap,
 ): PdfByteRange {
   assertSafeOffset(revisionLength, "revisionLength");
+  if (revisionLength > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF revision exceeds the hard document byte ceiling.");
+  }
   assertSafeOffset(contentsGap.start, "contentsGap.start");
   assertSafeOffset(contentsGap.end, "contentsGap.end");
   if (contentsGap.start <= 0 || contentsGap.end <= contentsGap.start ||
@@ -39,10 +43,13 @@ export function validatePdfByteRange(
   expectedGap?: PdfContentsGap,
 ): void {
   assertSafeOffset(revisionLength, "revisionLength");
-  if (byteRange.length !== 4 || byteRange.some((value) => !Number.isSafeInteger(value) || value < 0)) {
+  if (revisionLength > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF revision exceeds the hard document byte ceiling.");
+  }
+  if (!Array.isArray(byteRange) || byteRange.length !== 4 || byteRange.some((value: unknown) => typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)) {
     throw new TypeError("PDF ByteRange must contain four non-negative safe integers.");
   }
-  const [firstOffset, firstLength, secondOffset, secondLength] = byteRange;
+  const [firstOffset, firstLength, secondOffset, secondLength]: PdfByteRange = byteRange as PdfByteRange;
   if (firstOffset !== 0) throw new TypeError("PDF ByteRange must begin at byte zero.");
   if (firstLength === 0 || secondLength <= 0 || secondOffset <= firstLength) {
     throw new TypeError("PDF ByteRange contains an empty, overlapping, or gap-free segment.");
@@ -71,6 +78,9 @@ export function extractPdfSignedBytes(
   revisionLength: number,
   expectedGap?: PdfContentsGap,
 ): Uint8Array {
+  if (!(document instanceof Uint8Array) || document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF document must be a Uint8Array within the hard document byte ceiling.");
+  }
   validatePdfByteRange(byteRange, revisionLength, expectedGap);
   if (revisionLength > document.length) {
     throw new RangeError("Signed PDF revision extends beyond the supplied document.");
@@ -88,6 +98,14 @@ export function embedPdfContents(
   gap: PdfContentsGap,
   encodedSignature: Uint8Array,
 ): Uint8Array {
+  if (!(document instanceof Uint8Array) || document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF document must be a Uint8Array within the hard document byte ceiling.");
+  }
+  if (!(encodedSignature instanceof Uint8Array) ||
+      encodedSignature.length === 0 ||
+      encodedSignature.length > SECURITY_LIMITS.maxPdfContentsBytes) {
+    throw new RangeError("Encoded signature must be non-empty Uint8Array data within the Contents limit.");
+  }
   assertSafeOffset(gap.start, "gap.start");
   assertSafeOffset(gap.end, "gap.end");
   if (gap.start < 1 || gap.end > document.length || gap.end <= gap.start) {
@@ -112,10 +130,104 @@ export function embedPdfContents(
 export function snapshotPreparedPdfSignature(
   prepared: PreparedPdfSignature,
 ): PreparedPdfSignature {
+  if (typeof prepared !== "object" || prepared === null) {
+    throw new TypeError("Prepared PDF signature must be a data object.");
+  }
+  let descriptors: PropertyDescriptorMap;
+  let keys: readonly PropertyKey[];
+  try {
+    descriptors = Object.getOwnPropertyDescriptors(prepared);
+    keys = Reflect.ownKeys(prepared);
+  } catch (error: unknown) {
+    throw new TypeError("Prepared PDF signature could not be inspected safely.", { cause: error });
+  }
+  const allowed = [
+    "document",
+    "byteRange",
+    "contentsOffset",
+    "contentsCapacity",
+    "fieldName",
+    "revision",
+  ];
+  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of keys) {
+    if (typeof key !== "string" || !allowed.includes(key)) {
+      throw new TypeError("Prepared PDF signature contains an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError("Prepared PDF signature must not contain accessors.");
+    }
+    values[key] = descriptor.value;
+  }
+
+  const sourceDocument = values.document;
+  const offset = values.contentsOffset;
+  const capacity = values.contentsCapacity;
+  const fieldName = values.fieldName;
+  const revision = values.revision;
+  const sourceRange = values.byteRange;
+  if (
+    !(sourceDocument instanceof Uint8Array) ||
+    sourceDocument.length === 0 ||
+    sourceDocument.length > SECURITY_LIMITS.maxPdfDocumentBytes
+  ) {
+    throw new TypeError("Prepared PDF signature must contain a bounded, non-empty document.");
+  }
+  if (
+    !Number.isSafeInteger(offset) ||
+    (offset as number) < 1 ||
+    !Number.isSafeInteger(capacity) ||
+    (capacity as number) < 1 ||
+    (capacity as number) > SECURITY_LIMITS.maxPdfContentsBytes ||
+    !Number.isSafeInteger((capacity as number) * 2) ||
+    typeof fieldName !== "string" ||
+    fieldName.trim().length === 0 ||
+    fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+    !Number.isSafeInteger(revision) ||
+    (revision as number) < 1 ||
+    !Array.isArray(sourceRange) ||
+    sourceRange.length !== 4
+  ) {
+    throw new TypeError("Prepared PDF signature metadata is invalid or exceeds configured limits.");
+  }
+  const rangeDescriptors: Record<string, PropertyDescriptor> = Object.getOwnPropertyDescriptors(sourceRange);
+  const rangeKeys = Reflect.ownKeys(sourceRange);
+  if (rangeKeys.length !== 5 || !rangeKeys.includes("length")) {
+    throw new TypeError("Prepared PDF ByteRange contains unsupported properties.");
+  }
+  const rangeValues: number[] = [];
+  for (let index = 0; index < 4; index += 1) {
+    const descriptor = rangeDescriptors[String(index)];
+    const value: unknown = descriptor && "value" in descriptor
+      ? descriptor.value
+      : undefined;
+    if (!Number.isSafeInteger(value) || (value as number) < 0) {
+      throw new TypeError("Prepared PDF ByteRange must contain four safe integer offsets.");
+    }
+    rangeValues.push(value as number);
+  }
+  const document = new Uint8Array(sourceDocument);
+  const byteRange = Object.freeze([
+    rangeValues[0]!,
+    rangeValues[1]!,
+    rangeValues[2]!,
+    rangeValues[3]!,
+  ]) as PdfByteRange;
+  const contentsOffset = offset as number;
+  const contentsCapacity = capacity as number;
+  const gap: PdfContentsGap = {
+    start: contentsOffset,
+    end: contentsOffset + contentsCapacity * 2 + 2,
+  };
+  validatePdfByteRange(byteRange, document.length, gap);
   return Object.freeze({
-    ...prepared,
-    document: new Uint8Array(prepared.document),
-    byteRange: Object.freeze([...prepared.byteRange]) as PdfByteRange,
+    document,
+    byteRange,
+    contentsOffset,
+    contentsCapacity,
+    fieldName,
+    revision: revision as number,
   });
 }
 

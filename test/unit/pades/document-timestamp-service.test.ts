@@ -52,8 +52,11 @@ const snapshot: PdfDocumentSnapshot = Object.freeze({
 });
 
 const backend: PdfBackend = Object.freeze({
-  async inspect(): Promise<PdfDocumentSnapshot> {
-    return snapshot;
+  async inspect(document: Uint8Array): Promise<PdfDocumentSnapshot> {
+    return Object.freeze({
+      ...snapshot,
+      byteLength: document.length,
+    });
   },
   async prepareIncrementalSignature(
     _document: Uint8Array,

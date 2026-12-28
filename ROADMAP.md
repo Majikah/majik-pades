@@ -11,8 +11,8 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 4 | PAdES B-T | RFC 3161 signature timestamp support | Source merged in PR #8; clean runtime, live-TSA, real-PDF, and independent-validator evidence pending |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Source implemented in PR #9; clean runtime, real-PKI/PDF, and independent-validator evidence pending |
 | 6 | PAdES B-LTA | Archive document timestamps and renewal | Source implementation submitted for review; runtime, real-PKI/PDF, and independent-validator gates pending |
-| 7 | Majik Key-backed Ed25519 + ML-DSA-65 hybrid PAdES | One account with both existing standalone key IDs; two serial, single-SignerInfo PAdES signatures | Source implemented in [PAdES-only PR #12](https://github.com/Majikah/majik-pades/pull/12); runtime checks and independent validation pending |
-| 8 | Interoperability and release | Bidirectional Adobe/LibreOffice/reference-validator matrix, per-algorithm and per-profile evidence, security hardening, package docs | Not started |
+| 7 | Majik Key-backed Ed25519 + ML-DSA-65 hybrid PAdES | One account with both existing standalone key IDs; two serial, single-SignerInfo PAdES signatures | Source merged in PR #12; additional hybrid integration and verification changes merged in PR #13; runtime checks and independent validation pending |
+| 8 | Security hardening and release | Bounded inputs, adversarial tests, parser/resource controls, immutable implementation surfaces, bidirectional interoperability evidence, and release review | Security-hardening source and targeted adversarial tests authored in the consolidated Phase 8 branch; runtime, parser-isolation, PKI/TSA, and independent-validator gates remain open |
 
 ## Stage 0 — Architecture approval
 
@@ -217,3 +217,13 @@ Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md a
 - [Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md)
 
 Stage 0 is the approved architecture baseline. Phase 1 source merged in PR #5; verification remains pending. Stage 2 source merged in PR #6; its runtime, parser-hardening and independent-vector evidence remain pending. No conformance claim is implied.
+
+## Phase 8 — Security hardening and release status
+
+The consolidated Phase 8 work introduces package-owned ceilings for PDF, ASN.1, CMS, utility, stream, DSS, certificate, field metadata, and TSA inputs; strict option/data-record snapshots; bounded collections; prepared-PDF backend-output validation; X.509 extension limits; transport deadlines; service-level document timestamp timeouts; and prototype/constructor freezing for library-owned implementation classes.
+
+Targeted adversarial regression tests are authored for oversized and malformed inputs, accessor/property injection, sparse and empty-chunk streams, PDF metadata/limit escalation, X.509 limit escalation, stalled TSA fetch/body streams, and frozen prototypes. These tests have not yet been executed.
+
+**Known limitation:** The currently used public LibPDF API exposes no pre-allocation object, decompression-ratio, decoded-stream allocation, or parser-memory quotas. A PDF input-byte ceiling plus post-parse page/object checks reduces exposure but does not guarantee resistance to every decompression/allocation bomb. Do not claim complete parser isolation until an upstream quota API or approved process/worker isolation strategy exists.
+
+Phase 8 remains open until clean Node.js 22.12+ checks and package smoke, fuzz/property testing, real PDF/PKI/TSA fixtures, RFC 9882 vector validation, bidirectional application tests, independent PAdES validator evidence, and final package/security review are recorded.

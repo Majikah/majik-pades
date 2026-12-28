@@ -65,3 +65,7 @@ export class SignatureProviderRegistry {
     );
   }
 }
+
+
+Object.freeze(SignatureProviderRegistry.prototype);
+Object.freeze(SignatureProviderRegistry);
