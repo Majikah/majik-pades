@@ -1337,7 +1337,7 @@ function snapshotPdfByteRange(input: unknown, expectedByteLength: number, label:
   const firstLength = offsets[1] as number;
   const secondOffset = offsets[2] as number;
   const secondLength = offsets[3] as number;
-  if (start !== 0 || firstLength < 1 || secondOffset - firstLength < 2 || secondLength < 1 || !Number.isSafeInteger(secondOffset + secondLength) || secondOffset + secondLength !== expectedByteLength) {
+  if (start !== 0 || firstLength < 1 || secondOffset - firstLength < 2 || secondLength < 1 || !Number.isSafeInteger(secondOffset + secondLength) || secondOffset + secondLength > expectedByteLength) {
     throw new RangeError(label + " does not describe a valid bounded PDF signed-byte range.");
   }
   return Object.freeze([start, firstLength, secondOffset, secondLength]) as PdfSignatureSnapshot["byteRange"];
