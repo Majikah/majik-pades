@@ -52,5 +52,5 @@ export * from "./core/crypto/algorithm-registry.js";
 export * from "./core/crypto/digest-registry.js";
 export * from "./core/crypto/capability-resolver.js";
 
-/** Optional third-party PDF backend adapter. Its peer is loaded only when requested. */
-export * from "./adapters/cantoo-pdf-lib/index.js";
+/** Optional PDF parser/writer adapter. The LibPDF peer is loaded only when requested. */
+export * from "./adapters/libpdf-core/index.js";

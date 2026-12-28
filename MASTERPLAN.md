@@ -38,7 +38,7 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 
 Use @majikah/majik-signature and @majikah/majik-key as peer dependencies. Use public exports only. The SDK must not duplicate cryptographic algorithms already provided by Majik Signature.
 
-PDF parsing/incremental writing and ASN.1 DER/BER processing are behind adapters. Stage 2 adds a first-party bounded DER/BER codec and an optional @cantoo/pdf-lib adapter at ^2.11.1. The PDF adapter is a candidate integration, not an approved release dependency, until its incremental-update fixtures, parser resource controls and security checks pass. Independent ASN.1/CMS vectors are also pending. Current evidence and acceptance criteria are recorded in docs/architecture/dependency-decisions.md.
+PDF parsing/incremental writing are behind the PdfBackend adapter. Stage 2 uses @libpdf/core@0.5.4 as an exact-version optional peer for PDF parsing, object operations, AcroForm fields/widgets and incremental serialization. MajikPAdES owns ByteRange, Contents placeholder semantics, ASN.1, CMS, algorithm policy and all Majik signing operations. LibPDF support dependencies are not copied into MajikPAdES direct dependencies. The adapter remains a candidate until the incremental-update fixtures, parser resource controls and security checks pass. Independent ASN.1/CMS vectors are also pending. See docs/architecture/pdf-engine-boundary.md and docs/architecture/dependency-decisions.md.
 
 ## Release architecture
 
@@ -89,7 +89,7 @@ Implemented in source:
 - Typed CMS ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and signed-attribute structures.
 - One-SignerInfo PAdES structural validation.
 - Strict PDF ByteRange creation/validation, signed-byte extraction and fixed Contents embedding.
-- Optional Cantoo PDF adapter for signature fields, signature dictionaries, incremental revision preparation and DocMDP/FieldMDP metadata.
+- Optional LibPDF adapter for signature fields, signature dictionaries, incremental revision preparation and DocMDP/FieldMDP metadata.
 - Original PDF byte-prefix preservation check, resource options, package exports and unit tests.
 
 Remaining:

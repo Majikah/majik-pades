@@ -1,71 +1,118 @@
-# PDF and ASN.1 Dependency Decisions
+# Dependency Decisions and Acceptance Gates
 
-**Status:** A first-party ASN.1 codec and an optional PDF adapter are implemented in PR #6; runtime/fixture validation remains open, so no release-grade dependency selection is claimed.  
-**Review date:** 2026-12-28  
-**Applies to:** Stage 1 dependency gates and Stage 2 PDF/CMS foundation.
+**Status:** Phase 2 has a first-party ASN.1/CMS implementation and a LibPDF adapter submitted in PR #6. Runtime, fixture, parser-hardening and independent-vector validation remain open. No release-grade PDF backend approval or PAdES conformance claim is made.
 
-## Decision summary
+## 1. Principles
 
-The public core contracts remain independent of third-party PDF/ASN.1 types. Stage 2 adds a first-party StrictAsn1Codec and an optional Cantoo PDF adapter.
+- Keep public MajikPAdES contracts independent of third-party PDF, ASN.1 and PKI types.
+- Add direct dependencies only for packages imported directly by MajikPAdES source.
+- Do not mirror a dependency tree merely because another package uses it.
+- Majik Key owns key custody and the key/algorithm namespace; Majik Signature owns cryptographic signing handlers.
+- MajikPAdES owns PAdES policy, CMS structure, ByteRange semantics, algorithm eligibility and trust-provider orchestration.
+- A dependency score is supply-chain evidence, not a correctness, PAdES-conformance or parser-security certificate.
 
-- The ASN.1 codec has no third-party runtime dependency. Its canonical DER and bounded BER behavior is subject to independent vector validation before release use.
-- @cantoo/pdf-lib is declared as an optional peer dependency at ^2.11.1 and used by the new adapter. The range is an integration candidate, not a validated release pin.
-- No PDF dependency is considered selected until the actual package is installed and fixture evidence proves its incremental writer, parser behavior, signature-field handling and resource-limit story.
+## 2. Current package decisions
 
-## PDF backend candidates
-
-| Candidate | Current treatment | Required validation before selection |
+| Package | Relationship | Decision |
 |---|---|---|
-| [@cantoo/pdf-lib](https://www.npmjs.com/package/@cantoo/pdf-lib) | Optional peer integration in PR #6 at ^2.11.1. Its incremental-update load/save path is used; MajikPAdES creates the signature dictionary and ByteRange itself. The upstream API does not supply a complete specialized PAdES signer/verifier. | Install and exercise the exact package; verify prior revision bytes and xref/trailer state; validate signature field/widget handling, Contents offsets, DocMDP/FieldMDP, encryption, malformed PDFs and parser allocation limits. |
-| [@libpdf/core](https://www.npmjs.com/package/@libpdf/core) | Alternative candidate; not integrated or selected. | Verify whether it offers stronger parser resource controls and whether its incremental writer can be used without delegating signature policy; inspect API stability, license, dependencies and fixture behavior. |
-| [ts-pdf-edit](https://www.npmjs.com/package/ts-pdf-edit) | Earlier discovery candidate; not integrated or selected. | Establish maintenance maturity, security history, supported PDF features, Node compatibility, license and signed-revision preservation. |
+| @majikah/majik-key | Required runtime dependency | Existing public SDK integration; no private-key duplication. |
+| @majikah/majik-signature | Required runtime dependency | Existing public low-level cryptographic provider integration. |
+| @libpdf/core | Optional peer, exact version 0.5.4 | Isolated PDF parser/object-model/form/incremental-writer candidate behind PdfBackend. Exact pin is intentional while the library remains beta. |
+| asn1js | Not a MajikPAdES runtime dependency in Phase 2 | Possible independent parser/vector oracle and possible future X.509 structure dependency; evaluate separately. |
+| pkijs | Not a MajikPAdES runtime dependency in Phase 2 | Candidate for later X.509, CRL, OCSP and RFC 3161 data-structure workflows; must preserve Majik Signature as the signing authority. |
+| @noble/ciphers, @noble/hashes, @scure/base, lru-cache, pako | Not direct MajikPAdES dependencies | Leave as LibPDF internals unless first-party source imports them for an owned capability. |
 
-The Cantoo adapter checks the input byte limit before invoking the parser. Its configured indirect-object and page-count limits are applied after parsing and therefore do not prevent parser-internal allocations. The current integration is not accepted as a hardened hostile-PDF parser until this gap is resolved or an explicit mitigation is approved.
+The package's lockfile records the optional peer metadata. Because the peer is optional, pure ASN.1/CMS consumers do not need to install a PDF engine. Consumers that instantiate LibPdfBackend must install the exact peer version.
 
-## ASN.1 codec strategy
+## 3. PDF backend candidates
 
-| Candidate | Current treatment | Required validation |
+| Candidate | Current treatment | Decision / acceptance |
 |---|---|---|
-| StrictAsn1Codec | First-party implementation behind Asn1Codec; no external runtime package. Implements bounded DER encoding, bounded DER/BER decoding, canonical SET OF handling and CMS-used primitive checks. | Execute tests; cross-check output against independent DER/CMS vectors and another implementation; test malformed values, limits, indefinite BER and OID edge cases. |
-| [asn1-ts](https://www.npmjs.com/package/asn1-ts), discovery snapshot 11.5.5 | Potential independent comparison/oracle; not a MajikPAdES runtime dependency. | Re-check current version, license, ESM/Node/browser support and maintenance; compare canonical bytes and malformed-input behavior. |
-| [asn1js](https://www.npmjs.com/package/asn1js), discovery snapshot 4.1.0 | Potential independent comparison/oracle; not a MajikPAdES runtime dependency. | Re-check current version, license, parser resource controls, Node support, dependencies and security history before use. |
+| @libpdf/core | Integrated through src/adapters/libpdf-core, optional peer 0.5.4 | Preferred Phase 2 candidate. Use public PDF, PdfDict, PdfArray, PdfName, PdfNumber and PdfString APIs only. Verify incremental serialization, signature fields, malformed inputs, decompression limits, licensing and compatibility with actual fixtures. |
+| @cantoo/pdf-lib | Previous adapter candidate removed from PR #6 | Not selected for this integration. |
+| First-party PDF engine / Majik-maintained fork | Not implemented | Revisit only if concrete parser resource-control or standards requirements cannot be met through upstream LibPDF and a narrow adapter. |
 
-StrictAsn1Codec validates the ASN.1 forms currently needed by CMS/PAdES. It is not presented as complete semantic validation for every ASN.1 universal type. Its independent-vector and broader semantic review gates remain open.
+LibPDF is currently beta software, and its public API may change between minor versions. It provides a high-level PDF API and low-level PDF object APIs; the adapter pins the candidate version and protects the rest of the package from LibPDF-specific types. See [LibPDF's package and API overview](https://www.npmjs.com/package/@libpdf/core).
 
-## Mandatory PDF fixture evidence
+## 4. PDF engine boundary
 
-The PDF spike must use the PdfBackend contract and a version-pinned candidate. Record:
+The responsibilities and security constraints are specified in [PDF Engine Boundary and Dependency Policy](pdf-engine-boundary.md).
 
-1. Exact package version, license, runtime support, transitive dependencies, maintenance activity and security advisories.
-2. Unsigned PDFs; previously signed PDFs; multiple incremental revisions; forms and annotations; DocMDP/FieldMDP; malformed xref/trailer inputs; encrypted inputs; and oversized objects/streams.
-3. Original file hash and hashes of every prior revision byte range before and after each append.
-4. Signature dictionary creation, fixed Contents reservation, exact ByteRange, placeholder overflow behavior, xref/trailer update and incremental save behavior.
-5. Explicit outcomes for unsupported encryption/features and malformed inputs.
-6. Parser memory/allocation limits and whether each limit is enforced before or after allocation.
-7. Browser support separately from Node support.
+In summary:
 
-A candidate fails if it rewrites a prior signed revision, silently drops document structures, produces incorrect ByteRange offsets, or cannot be operated within an acceptable resource-risk boundary.
+- LibPDF parses PDF syntax, resolves objects, handles AcroForm fields/widgets and serializes incremental revisions.
+- MajikPAdES creates the signature dictionary and fixed placeholders, validates and patches ByteRange, owns CMS/ASN.1 policy, and embeds CMS DER.
+- Majik Signature and Majik Key remain authoritative for signature operations and key custody.
+- The built-in LibPDF signing path is not used as the authoritative signer.
+- The original input must remain an exact byte prefix after incremental serialization.
+- An incremental-save blocker is fatal; a full rewrite is never accepted for a signing preparation operation.
 
-## Mandatory ASN.1 vector evidence
+## 5. ASN.1 and CMS decision
 
-The codec spike must record:
+StrictAsn1Codec is a first-party implementation behind Asn1Codec. It provides bounded DER encoding, bounded DER/BER decoding for the structures used by CMS/PAdES, canonical SET ordering and CMS-focused primitive/tag/length validation.
 
-1. Exact codec implementation/version, license and runtime requirements.
-2. Canonical DER vectors for CMS ContentInfo, SignedData, SignerInfo, signed attributes, AlgorithmIdentifiers and OIDs.
-3. Rejection of non-canonical DER, truncated/overflowing lengths, invalid OIDs, malformed tags, excess nesting, excess node counts and oversized values.
-4. Explicit, bounded behavior for supported BER forms, including indefinite-length constructed encodings.
-5. Deterministic output bytes and vector interoperability with an independent ASN.1 implementation.
+The first-party typed CMS model and codec own:
 
-A codec fails if limits cannot be applied before unsafe allocation, canonical DER cannot be guaranteed for supported structures, or malformed inputs can bypass error handling.
+- ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and Attribute structures;
+- detached id-data policy;
+- one SignerInfo per PAdES PDF signature;
+- canonical signed-attribute signature-input encoding;
+- contentType, messageDigest and signingCertificateV2 attributes;
+- structural PAdES checks and algorithm-parameter policy.
 
-## Current outcome and follow-up
+Do not replace these with LibPDF's built-in CMS builder. Do not add asn1js or pkijs simply because they appear in LibPDF's package dependencies.
 
-- [x] Keep PdfBackend and Asn1Codec interfaces independent of third-party package types (PR #5).
-- [x] Implement a first-party bounded DER/BER codec behind Asn1Codec (PR #6; execution pending).
-- [x] Integrate an optional @cantoo/pdf-lib adapter behind PdfBackend (PR #6; runtime fixture validation pending).
-- [ ] Run the pinned PDF fixture spike and select a PDF backend only if all mandatory gates pass.
-- [ ] Run independent ASN.1/CMS vector checks and approve StrictAsn1Codec for release use.
-- [ ] Record clean install/typecheck/test/build/package smoke results, fixture hashes, reports, limitations and rejected alternatives.
-- [ ] Resolve parser-internal allocation risk or approve a mitigation based on measured evidence.
+Potential uses are separately staged:
 
-PR #6 records implementation progress, not proof of dependency suitability or PAdES conformance. Stage 1 and Stage 2 remain open until their verification and dependency gates have reproducible results.
+- asn1js: independent ASN.1 parsing/encoding oracle for exact DER and malformed-input comparisons; potentially a future certificate parser.
+- pkijs: potential X.509 certificate, chain, CRL, OCSP, CMS timestamp and TSP object model for future certificate/trust work. Its cryptographic operations use Web Crypto; the Majik provider architecture remains authoritative for signing and key custody.
+- If PKIjs is adopted, install and test the matching asn1js peer copy as required by PKIjs. Avoid duplicate ASN.1 class identities.
+
+## 6. PDF parser resource limits
+
+The adapter enforces maxDocumentBytes before parsing. It uses LibPDF with lenient: false and rejects brute-force recovered documents. Object-number high-water mark and page count are checked after parsing; signature count and Contents size are checked during inspection.
+
+The public parser options do not expose the full resource budget needed for hostile-PDF isolation. In particular, a pre-parse file-size limit does not bound decompressed stream expansion, cumulative decoded bytes, object graph allocation, nesting or parser CPU time. This remains an open security gate. Do not describe the adapter as fully hardened for arbitrary hostile PDFs.
+
+Required additional mitigations/evidence:
+1. Fixture tests for compressed-stream expansion, oversized streams, deeply nested objects, huge object-number high-water marks, malformed xref/object streams and cyclic references.
+2. Memory and execution-time measurements under the documented maximum input size.
+3. Evaluate an upstream resource-limit enhancement, a bounded preflight strategy or a maintained fork if risks cannot be accepted.
+4. Do not release or advertise hostile-input parser safety until limits are enforced or an explicit, evidence-backed threat-model mitigation is approved.
+
+## 7. Mandatory PDF fixture evidence
+
+The PDF integration gate must record:
+1. Exact package version, license notices, runtime support and resolved transitive graph.
+2. Unsigned, previously signed and multi-revision PDFs produced by multiple independent producers.
+3. Original file hash and hashes of every prior signed revision before and after an append.
+4. Signature dictionary, field/widget, ByteRange and fixed Contents placeholder offsets.
+5. Correct xref/trailer updates and a validated /Prev chain.
+6. DocMDP/FieldMDP, encrypted inputs, forms, annotations, malformed xref and unsupported feature behavior.
+7. Parser object/stream allocation, decompression and execution-time risk.
+8. Independent parser/viewer and bidirectional application validation.
+
+A candidate fails if it rewrites a prior signed revision, silently drops document structures, creates incorrect offsets, uses a full rewrite fallback, or cannot be operated within an accepted resource-risk boundary.
+
+## 8. Mandatory ASN.1/CMS vectors
+
+The codec gate must record:
+- canonical DER vectors for ContentInfo, SignedData, SignerInfo, signed attributes, AlgorithmIdentifiers and OIDs;
+- rejection of non-canonical DER, truncated/overflowing lengths, malformed tags, invalid OIDs, excessive depth/node count and oversized values;
+- bounded behavior for supported BER forms, including constructed indefinite-length encodings;
+- byte-for-byte comparison with an independent ASN.1/CMS implementation;
+- algorithm-specific AlgorithmIdentifier parameter validation.
+
+## 9. Current outcome and follow-up
+
+- [x] Keep PdfBackend and Asn1Codec independent of third-party package types (PR #5).
+- [x] Implement first-party bounded DER/BER codec and first-party CMS structures (PR #6; runtime and independent vectors pending).
+- [x] Add an isolated optional LibPDF adapter and replace the earlier Cantoo adapter (PR #6; fixture validation pending).
+- [x] Keep ASN1js/PKIjs and LibPDF support packages out of MajikPAdES direct dependencies unless source imports them.
+- [ ] Run clean install, strong typing, typecheck, tests, build and package smoke.
+- [ ] Validate LibPDF incremental output against the full PDF fixture matrix.
+- [ ] Resolve or approve parser allocation/decompression risks.
+- [ ] Cross-check ASN.1/CMS outputs against independent vectors and approve algorithm-parameter handling.
+- [ ] Record reproducible test output, fixture hashes, measured limits and rejected alternatives.
+
+PR #6 records source implementation progress, not proof of dependency suitability, parser security, PAdES conformance or Adobe/LibreOffice interoperability.

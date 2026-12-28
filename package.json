@@ -37,10 +37,10 @@
       "import": "./dist/core/cms/index.js",
       "default": "./dist/core/cms/index.js"
     },
-    "./adapters/cantoo-pdf-lib": {
-      "types": "./dist/adapters/cantoo-pdf-lib/index.d.ts",
-      "import": "./dist/adapters/cantoo-pdf-lib/index.js",
-      "default": "./dist/adapters/cantoo-pdf-lib/index.js"
+    "./adapters/libpdf-core": {
+      "types": "./dist/adapters/libpdf-core/index.d.ts",
+      "import": "./dist/adapters/libpdf-core/index.js",
+      "default": "./dist/adapters/libpdf-core/index.js"
     }
   },
   "files": [
@@ -68,10 +68,10 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@cantoo/pdf-lib": "^2.11.1"
+    "@libpdf/core": "0.5.4"
   },
   "peerDependenciesMeta": {
-    "@cantoo/pdf-lib": {
+    "@libpdf/core": {
       "optional": true
     }
   }

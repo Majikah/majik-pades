@@ -37,19 +37,19 @@ This checklist tracks implementation and conformance. A checked item must have a
 - [x] Define standards AlgorithmIdentifier/OID and digest registries without duplicating Majik Key's key catalogue (PR #5).
 - [x] Add fail-closed unknown-algorithm and exact unsupported-parameter behavior; experimental keys require explicit opt-in (PR #5).
 - [x] Establish mandatory strong typing: reject explicit/inferred any, enforce noImplicitAny, and typecheck source plus tests (PR #5).
-- [ ] Select PDF backend through an executed incremental-update spike proving byte-for-byte prior-revision preservation.
+- [ ] Accept the LibPDF PDF backend through an executed incremental-update spike proving byte-for-byte prior-revision preservation and resource-limit behavior.
 - [ ] Select ASN.1 codec through executed canonical-DER and bounded-BER test vectors.
 
 ### Stage 1 verification gate
 
 The following checks were authored but have not been executed in the source-authoring environment:
 
-- [x] Keep the npm lockfile committed and synchronized with package metadata (PR #5; updated for the optional PDF peer in PR #6).
+- [x] Keep the npm lockfile committed and synchronized with package metadata (PR #5; updated for the optional LibPDF peer in PR #6).
 - [ ] Run npm ci from a clean checkout and capture the resolved installation output.
 - [ ] Run npm run type-safety and npm run typecheck; both now cover src/ and test/.
 - [ ] Run npm test, including unit and adapter integration tests.
 - [ ] Run npm run build and inspect generated declarations.
-- [ ] Run npm run package:smoke for root, ./profiles, ./utils, ./asn1, ./pdf, ./cms, and ./adapters/cantoo-pdf-lib exports.
+- [ ] Run npm run package:smoke for root, ./profiles, ./utils, ./asn1, ./pdf, ./cms, and ./adapters/libpdf-core exports.
 - [ ] Run npm run check as the aggregate strong-typing, typecheck, test, and build gate.
 - [ ] Execute the PDF backend spike and record fixture hashes/results.
 - [ ] Execute the ASN.1 codec spike and record vector results/limits.
@@ -67,18 +67,18 @@ The following checks were authored but have not been executed in the source-auth
 - [x] Add one-SignerInfo PAdES structural enforcement and the mandatory contentType, messageDigest and signingCertificateV2 attribute structure.
 - [x] Encode the CMS signed-attributes signature input as the universal DER SET while storing SignerInfo signedAttrs as the implicit [0] field.
 - [x] Add strict two-segment ByteRange creation, validation, signed-byte extraction and fixed-size hexadecimal Contents embedding.
-- [x] Add an optional Cantoo PDF backend adapter for signature-field inspection/preparation, Contents placeholder reservation, and incremental updates.
+- [x] Add an optional LibPDF adapter for signature-field inspection/preparation, Contents placeholder reservation, and incremental updates.
 - [x] Check that incremental output preserves the entire original PDF byte prefix and reject placeholder/ByteRange mismatches.
 - [x] Read FieldMDP locks and DocMDP permissions; fail closed when a new signature field would modify a certified document or a locked field.
 - [x] Add unit tests for DER/BER malformed inputs and limits, CMS round trips/attributes/signer-count policy, ByteRange gaps/overlap/empty segments, and prepared signing-input extraction.
-- [x] Export root and dedicated package subpaths for ASN.1, PDF, CMS, and the optional Cantoo adapter.
+- [x] Export root and dedicated package subpaths for ASN.1, PDF, CMS, and the optional LibPDF adapter.
 
 ### Still required before Stage 2 can be closed
 
 - [ ] Run npm ci, npm run check, and npm run package:smoke on Node.js 22.12.0+; record the actual output.
 - [ ] Add and execute version-pinned PDF fixtures covering unsigned, previously signed and multi-revision PDFs; verify each prior revision hash after append.
-- [ ] Exercise the Cantoo adapter against the pinned peer version, including actual ByteRange token offsets, fixed Contents sizing, xref/trailer correctness and package/runtime exports.
-- [ ] Demonstrate that PDF parser allocation/resource limits are enforced before unsafe parsing allocations; current object/page checks occur after Cantoo has parsed the document, and the input-size limit is the only pre-parse bound.
+- [ ] Exercise the LibPDF adapter against the exact 0.5.4 peer version, including actual ByteRange token offsets, fixed Contents sizing, xref/trailer correctness and package/runtime exports.
+- [ ] Demonstrate that PDF parser allocation/resource limits are enforced before unsafe parsing allocations; current object-number/page checks occur after LibPDF has parsed the document; strict parsing and the input-size limit do not bound all decompressed-stream or parser allocations.
 - [ ] Test encrypted, malformed xref/trailer, oversized-object, form/widget, DocMDP and FieldMDP fixtures; document unsupported behavior.
 - [ ] Add independent CMS/ASN.1 vectors and verify exact DER output against a second implementation.
 - [ ] Validate algorithm-identifier parameters against the registry; current CMS structure validation preserves parameters but does not decide their algorithm-specific validity.

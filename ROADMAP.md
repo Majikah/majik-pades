@@ -64,17 +64,17 @@ Implemented in source:
 - Typed CMS ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and signed attributes.
 - One-SignerInfo structural PAdES gate and signed-attribute DER SET encoding.
 - Strict PDF ByteRange helpers and fixed-size Contents embedding.
-- Optional Cantoo incremental PDF adapter with original-prefix equality check, signature field inspection, DocMDP/FieldMDP metadata and fail-closed new-field preflight.
+- Optional LibPDF incremental PDF adapter with strict parsing, original-prefix equality check, signature field inspection, DocMDP/FieldMDP metadata and fail-closed new-field preflight.
 - Unit tests and root/subpath export assertions authored.
 
 Remaining acceptance evidence:
 - Run npm ci, npm run check and npm run package:smoke on Node.js 22.12.0+.
-- Validate the pinned Cantoo peer with real unsigned, signed and multi-revision fixtures; hash every pre-existing revision before/after append.
-- Resolve pre-allocation PDF parser resource controls; object/page caps are currently checked after parse.
+- Validate the pinned LibPDF 0.5.4 peer with real unsigned, signed and multi-revision fixtures; hash every pre-existing revision before/after append.
+- Resolve or mitigate LibPDF parser resource controls; object/page caps are currently checked after parse and decompressed-stream budgets are not exposed by the public parser API.
 - Test malformed, encrypted, form, DocMDP and FieldMDP PDF cases.
 - Cross-check CMS/ASN.1 bytes against independent vectors and validate algorithm-identifier parameters.
 
-See [Phase 2 implementation status](docs/architecture/phase-2-implementation-status.md), [Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md), and [dependency decisions](docs/architecture/dependency-decisions.md). PR #6 is not an end-to-end signer/verifier or a PAdES conformance claim.
+See [Phase 2 implementation status](docs/architecture/phase-2-implementation-status.md), [Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md), [dependency decisions](docs/architecture/dependency-decisions.md), and [PDF engine boundary](docs/architecture/pdf-engine-boundary.md). PR #6 is not an end-to-end signer/verifier or a PAdES conformance claim.
 
 ## Cross-platform compatibility workstream
 

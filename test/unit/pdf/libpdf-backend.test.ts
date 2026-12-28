@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPreparedPdfSignatureInput } from "../../../src/adapters/cantoo-pdf-lib/pdf-backend.js";
+import { getPreparedPdfSignatureInput } from "../../../src/adapters/libpdf-core/pdf-backend.js";
 import type { PreparedPdfSignature } from "../../../src/core/pdf/types.js";
 
 const encoder = new TextEncoder();
@@ -15,7 +15,7 @@ function join(parts: readonly Uint8Array[]): Uint8Array {
   return output;
 }
 
-describe("CantooPdfBackend prepared signing input", () => {
+describe("LibPdfBackend prepared signing input", () => {
   it("extracts exactly the bytes covered by the prepared ByteRange", () => {
     const before = encoder.encode("%PDF-1.7\n");
     const token = encoder.encode("<A5A5A5A5>");
