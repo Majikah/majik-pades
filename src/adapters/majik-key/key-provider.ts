@@ -81,37 +81,40 @@ export class MajikKeyAdapter implements KeyProvider {
   }
 
   /** Create an opaque reference bound to this account and a public signature KeyId. */
-  reference(keyId: string): SigningKeyReference {
+  /** Resolve one account-owned key only when its registry entry is enabled. */
+  #requireAvailableKey(keyId: string): KeyId {
     const definition = KEY_ALGORITHMS[keyId as KeyId];
     if (
       !definition ||
+      definition.id !== keyId ||
       definition.purpose !== "signature" ||
       !definition.implemented ||
       (definition.status !== "stable" && definition.status !== "experimental")
-    )
+    ) {
       throw new TypeError("Not an enabled signature KeyId: " + keyId);
-    if (!this.#account.hasKey(keyId as KeyId))
+    }
+    if (!this.#account.hasKey(keyId as KeyId)) {
       throw new TypeError("Majik Key account does not contain the requested key: " + keyId);
-    return Object.freeze({ id: this.#account.fingerprint, keyId });
+    }
+    return keyId as KeyId;
   }
+
+  /** Create an opaque reference bound to this account and an enabled signature KeyId. */
+  reference(keyId: string): SigningKeyReference {
+    const availableKeyId = this.#requireAvailableKey(keyId);
+    return Object.freeze({
+      id: this.#account.fingerprint,
+      keyId: availableKeyId,
+    });
+  }
+
   #assertReference(reference: SigningKeyReference): KeyId {
-    if (reference.id !== this.#account.fingerprint)
+    if (reference.id !== this.#account.fingerprint) {
       throw new TypeError(
         "Signing key reference belongs to a different Majik Key account.",
       );
-    const definition = KEY_ALGORITHMS[reference.keyId as KeyId];
-    if (
-      !definition ||
-      definition.purpose !== "signature" ||
-      !definition.implemented ||
-      (definition.status !== "stable" && definition.status !== "experimental")
-    )
-      throw new TypeError(
-        "Key is not an enabled signature key: " + reference.keyId,
-      );
-    if (!this.#account.hasKey(reference.keyId as KeyId))
-      throw new TypeError("Majik Key account does not contain the requested key: " + reference.keyId);
-    return reference.keyId as KeyId;
+    }
+    return this.#requireAvailableKey(reference.keyId);
   }
   /** Return a detached public-key copy. */
   async getPublicKey(reference: SigningKeyReference): Promise<Uint8Array> {

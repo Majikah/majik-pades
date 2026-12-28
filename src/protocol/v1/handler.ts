@@ -7,6 +7,7 @@ import { ALGORITHM_IDENTIFIER_REGISTRY } from "../../core/crypto/algorithm-regis
 import {
   createSigningCapabilityResolver,
   type CapabilityCandidate,
+  isEligiblePAdESKeyAlgorithm,
 } from "../../core/crypto/capability-resolver.js";
 import {
   PADES_CRYPTOGRAPHIC_POLICY_EDITION,
@@ -89,14 +90,11 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     const keyProvider = new MajikKeyAdapter(account);
     const eligibleMappings = ALGORITHM_IDENTIFIER_REGISTRY.list().filter((mapping) => {
       const definition = KEY_ALGORITHMS[mapping.keyId as KeyId];
-      const lifecycleEligible =
-        definition !== undefined &&
-        definition.id === mapping.keyId &&
-        definition.purpose === "signature" &&
-        definition.implemented &&
-        (definition.status === "stable" ||
-          (definition.status === "experimental" &&
-            options.allowExperimentalAlgorithms === true));
+      const lifecycleEligible = isEligiblePAdESKeyAlgorithm(
+        mapping.keyId,
+        definition,
+        options.allowExperimentalAlgorithms === true,
+      );
       return lifecycleEligible &&
         mapping.permittedProfiles.includes(profile) &&
         account.hasKey(mapping.keyId as KeyId) &&

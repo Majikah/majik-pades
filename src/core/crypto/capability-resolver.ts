@@ -69,6 +69,23 @@ function isEligibleStatus(
   );
 }
 
+/** One canonical check for PAdES-eligible Majik Key lifecycle definitions. */
+export function isEligiblePAdESKeyAlgorithm(
+  keyId: string,
+  definition:
+    | (typeof KEY_ALGORITHMS)[keyof typeof KEY_ALGORITHMS]
+    | undefined,
+  allowExperimental: boolean,
+): boolean {
+  return (
+    definition !== undefined &&
+    definition.id === keyId &&
+    definition.purpose === "signature" &&
+    definition.implemented &&
+    isEligibleStatus(definition.status, allowExperimental)
+  );
+}
+
 /** Validate the exact pinned standards context; never substitute another edition silently. */
 function isSupportedPolicy(policy: AlgorithmPolicy): boolean {
   return (
@@ -108,13 +125,7 @@ export function createSigningCapabilityResolver(
         continue;
       seen.add(keyId);
       const definition = keyAlgorithms[keyId as keyof typeof keyAlgorithms];
-      if (
-        !definition ||
-        definition.id !== keyId ||
-        definition.purpose !== "signature" ||
-        !definition.implemented ||
-        !isEligibleStatus(definition.status, allowExperimental)
-      )
+      if (!isEligiblePAdESKeyAlgorithm(keyId, definition, allowExperimental))
         continue;
 
       // EdDSA is a supported baseline option outside a quantum-resistant context.
