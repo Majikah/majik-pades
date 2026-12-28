@@ -24,7 +24,7 @@ export interface MajikPAdESV1Dependencies {
   readonly now?: () => Date;
 }
 
-/** PAdES V1 protocol handler implementing Baseline B-B signing and verification. */
+/** PAdES V1 protocol handler implementing Baseline B-B and B-T signing and verification. */
 export class MajikPAdESV1 implements PAdESProtocolHandler {
   readonly version = MAJIK_PADES_V1;
   readonly profileEdition = PADES_STANDARD_EDITION;
@@ -39,7 +39,7 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     Object.freeze(this);
   }
 
-  /** Create a PAdES Baseline B-B PDF signature using the selected Majik provider. */
+  /** Create a PAdES Baseline B-B or B-T PDF signature using the selected Majik provider. */
   async sign(
     document: Uint8Array,
     signer: PAdESSigner,
@@ -48,7 +48,7 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     return (await this.#service()).sign(document, signer, options);
   }
 
-  /** Verify PAdES B-B signatures with explicitly supplied cryptographic and trust providers. */
+  /** Verify PAdES B-B/B-T signatures with explicitly supplied signer and TSA cryptographic/trust providers. */
   async verify(
     document: Uint8Array,
     options?: PAdESVerifyOptions,
