@@ -144,7 +144,7 @@ function readSubject(input: unknown): PAdESCertificateRequestSubject {
     result[field.key] = normalized;
   }
 
-  return Object.freeze(result) as PAdESCertificateRequestSubject;
+  return Object.freeze({ ...result }) as PAdESCertificateRequestSubject;
 }
 
 function encodeAlgorithmIdentifier(identifier: AlgorithmIdentifier) {

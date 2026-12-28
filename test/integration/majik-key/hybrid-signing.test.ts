@@ -314,7 +314,7 @@ describe("Majik Key PKCS#10 certificate requests", () => {
         ).require(keyId);
         expect(
           await provider.verify(
-            strictAsn1Codec.encodeDer(requestInfoFields[0] as never),
+            strictAsn1Codec.encodeDer(requestFields[0]!),
             signatureBits.subarray(1),
             account.getPublicKey(keyId),
           ),
