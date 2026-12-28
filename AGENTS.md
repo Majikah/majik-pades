@@ -110,3 +110,18 @@ For standards work, include independent interoperability evidence in addition to
 - Type inference is acceptable only when it produces a specific, non-\`any\` type. Empty arrays, maps, sets, unresolved JSON, and callback arguments must not silently become \`any\`; provide generic arguments, annotations, or runtime narrowing.
 - Never silence type errors with `as any`, `@ts-ignore`, or disabled compiler options. At untrusted runtime boundaries, accept `unknown` and validate before narrowing. Test doubles may use a narrowly scoped `as unknown as Contract` only when needed to model a dependency; the fake must implement every member used by the subject under test.
 - \`npm run type-safety\` must reject explicit and inferred \`any\` in both \`src/\` and \`test/\`; \`npm run typecheck\` must typecheck both trees under strict compiler settings. \`npm run check\` runs these gates before tests and build.
+
+
+## Phase 8 security hardening requirements
+
+- Treat all PDF, CMS, ASN.1, X.509, timestamp, provider-option, and utility inputs as untrusted. Validate type, shape, numeric ranges, string lengths, collection counts, and aggregate byte budgets before parsing, copying, awaiting providers, or mutating a PDF.
+- Enforce package-owned hard ceilings. Caller-supplied limits may narrow a package limit but must never raise it.
+- Snapshot mutable caller-owned byte arrays and plain option records before asynchronous work. Reject accessors, unexpected properties, symbol keys, sparse arrays, and malformed records at security-sensitive boundaries. Catch descriptor/proxy inspection failures and convert them to controlled errors.
+- Apply both byte budgets and item/chunk-count budgets. Repeated empty chunks and empty collection entries must not create unbounded CPU or allocation work.
+- Bound CMS attributes, SignerInfo collections, X.509 inputs/extensions, certificate and revocation material, DSS data, PDF field metadata, timestamp options, and TSA request/response bodies.
+- Enforce transport deadlines across the entire operation, including response-body reads. Do not rely solely on a third-party provider honouring AbortSignal.
+- Freeze library-owned service, adapter, registry, protocol, and parser prototypes/constructors when runtime method replacement is not an extension point. Do not freeze caller-supplied providers or third-party library objects.
+- Treat dependency injection as a trust boundary, not a sandbox. Snapshot/bind external provider methods where appropriate and validate their returned data.
+- A PDF input byte cap and post-parse page/object checks do not prove resistance to every parser allocation or decompression bomb. Do not make that claim without pre-allocation quotas from the PDF engine or an approved isolation strategy.
+- Add adversarial tests for malformed, oversized, sparse, accessor-backed, tampered, hanging, and failing inputs. Assert that invalid inputs fail before certificate work, private-key access, provider calls, or PDF mutation where that ordering is required.
+- Do not mark Phase 8 or the library release-ready until `npm run check`, package smoke, parser fuzzing, real PDF/PKI/TSA evidence, and bidirectional independent-validator checks have been run and recorded.
