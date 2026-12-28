@@ -130,7 +130,7 @@ export function createTimeStampRequest(
     encodeObjectIdentifier(input.policyOid);
   }
   const nonce = input.nonce === undefined
-    ? new Uint8Array(randomBytes(16))
+    ? normalizeUnsignedInteger(new Uint8Array(randomBytes(16)), "RFC 3161 nonce")
     : normalizeUnsignedInteger(input.nonce, "RFC 3161 nonce");
   if (nonce.length < 8 || nonce.length > 20) {
     throw new RangeError("RFC 3161 nonce must contain between 8 and 20 significant octets.");
