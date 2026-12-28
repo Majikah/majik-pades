@@ -5,6 +5,7 @@ import { strictAsn1Codec } from "../asn1/strict-codec.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../certificate/types.js";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
+import type { AlgorithmIdentifierRegistry } from "../crypto/algorithm-registry.js";
 import { algorithmIdentifierMatches, type AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
@@ -29,9 +30,11 @@ import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js
 
 const DEFAULT_CONTENTS_CAPACITY = 16 * 1024;
 
-interface PAdESBaselineServiceOptions {
+export interface PAdESBaselineServiceOptions {
   readonly codec?: Asn1Codec;
   readonly now?: () => Date;
+  /** Internal algorithm-policy injection for approved multi-key workflows. */
+  readonly algorithmIdentifiers?: AlgorithmIdentifierRegistry;
 }
 
 /**
@@ -45,6 +48,7 @@ export class PAdESBaselineService {
   readonly #certificates: CertificateProvider;
   readonly #codec: Asn1Codec;
   readonly #now: () => Date;
+  readonly #algorithmIdentifiers: AlgorithmIdentifierRegistry;
 
   /** @param pdf PDF parsing and incremental serialization boundary. @param certificates X.509 parsing and key matching. @param options Codec and clock injection for deterministic tests. */
   constructor(
@@ -56,6 +60,7 @@ export class PAdESBaselineService {
     this.#certificates = certificates;
     this.#codec = options.codec ?? strictAsn1Codec;
     this.#now = options.now ?? (() => new Date());
+    this.#algorithmIdentifiers = options.algorithmIdentifiers ?? ALGORITHM_IDENTIFIER_REGISTRY;
     Object.freeze(this);
   }
 
@@ -120,7 +125,7 @@ export class PAdESBaselineService {
       throw new TypeError("PAdES signing requires the matching registered Majik Signature low-level handler.");
     }
 
-    const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(keyId);
+    const mapping = this.#algorithmIdentifiers.resolveForKey(keyId);
     if (
       !mapping ||
       !mapping.permittedProfiles.includes(options.profile) ||
@@ -412,7 +417,7 @@ export class PAdESBaselineService {
         const provider = (options.signatureProviders ?? []).find((candidate) =>
           cmsAlgorithmMatchesProvider(signer.signatureAlgorithm, candidate, this.#codec),
         );
-        const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveIdentifier(
+        const mapping = this.#algorithmIdentifiers.resolveIdentifier(
           fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec),
         );
         const mappedKeyDefinition = mapping === undefined
