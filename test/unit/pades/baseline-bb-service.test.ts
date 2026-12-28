@@ -416,4 +416,66 @@ describe("PAdES Baseline B-B service", () => {
       { ...signOptions, profile: "B-T" },
     )).rejects.toThrow(/requires an explicit RFC 3161 TSA/);
   });
+
+  it("embeds and verifies a trusted RFC 3161 signature timestamp for B-T", async () => {
+    let capturedSignature: Uint8Array | undefined;
+    const capturingSignerProvider: SignatureProvider = Object.freeze({
+      ...signatureProvider,
+      async sign(message: Uint8Array): Promise<Uint8Array> {
+        capturedSignature = await signatureProvider.sign(message);
+        return new Uint8Array(capturedSignature);
+      },
+    });
+    const timestampedSigner: PAdESSigner = Object.freeze({
+      ...signer,
+      provider: capturingSignerProvider,
+    });
+    const tsaProvider: TsaProvider = Object.freeze({
+      async timestamp(requestDer: Uint8Array): Promise<Uint8Array> {
+        if (!capturedSignature) {
+          throw new TypeError("The PDF signature value must exist before the TSA request.");
+        }
+        return createTimestampResponse(requestDer, capturedSignature);
+      },
+    });
+    const service = new PAdESBaselineService(
+      new MemoryPdfBackend(),
+      new MemoryCertificateProvider(),
+      { now: () => new Date("2026-12-28T00:00:00.000Z") },
+    );
+    const timestampOptions = Object.freeze({
+      tsaProvider,
+      signatureProviders: Object.freeze([signatureProvider]),
+      trustProvider: timestampTrustProvider,
+      trustAnchors: Object.freeze([new Uint8Array(CERTIFICATE)]),
+      policyOid: "1.2.3.4.5",
+      timeoutMs: 5000,
+      maxAttempts: 1,
+    });
+    const options: PAdESSignOptions = Object.freeze({
+      ...signOptions,
+      profile: "B-T",
+      timestamp: timestampOptions,
+    });
+
+    const signed = await service.sign(
+      new TextEncoder().encode("%PDF-1.7\\n"),
+      timestampedSigner,
+      options,
+    );
+    expect(signed.profile).toBe("B-T");
+
+    const reports = await service.verify(signed.document, {
+      signatureProviders: [capturingSignerProvider],
+      timestampSignatureProviders: [signatureProvider],
+      timestampTrustProvider,
+      timestampTrustAnchors: [CERTIFICATE],
+    });
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.profileId).toBe("B-T");
+    expect(reports[0]?.timestamp).toBe("valid");
+    expect(reports[0]?.profileConformance).toBe("valid");
+    expect(reports[0]?.overall).toBe("valid");
+  });
+
 });
