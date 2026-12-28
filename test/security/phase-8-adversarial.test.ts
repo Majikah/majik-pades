@@ -1,0 +1,219 @@
+import { describe, expect, it } from "vitest";
+import { LibPdfBackend, type LibPdfLibrary } from "../../src/adapters/libpdf-core/pdf-backend.js";
+import { MajikKeyAdapter } from "../../src/adapters/majik-key/key-provider.js";
+import { MajikSignatureAdapter } from "../../src/adapters/majik-signature/signer-provider.js";
+import { SignatureProviderRegistry } from "../../src/core/crypto/provider-registry.js";
+import { AlgorithmIdentifierRegistry } from "../../src/core/crypto/algorithm-registry.js";
+import { StrictAsn1Codec } from "../../src/core/asn1/strict-codec.js";
+import {
+  createPdfByteRange,
+  snapshotPreparedPdfSignature,
+} from "../../src/core/pdf/byte-range.js";
+import type { PreparedPdfSignature, PdfSignatureFieldOptions } from "../../src/core/pdf/types.js";
+import { createPdfSignatureFieldOptions } from "../../src/core/utils/constructors.js";
+import { base64ToBytes, bytesToBase64 } from "../../src/core/utils/base64.js";
+import { collectBytes } from "../../src/core/utils/stream.js";
+import { SECURITY_LIMITS } from "../../src/core/security/limits.js";
+import { HttpTsaProvider } from "../../src/core/timestamp/http-tsa-provider.js";
+import { ProtocolHandlerRegistry } from "../../src/protocol/protocol-registry.js";
+import { MajikPAdESV1 } from "../../src/protocol/v1/handler.js";
+import { PAdESBaselineService } from "../../src/core/pades/baseline-bb-service.js";
+import { PAdESHybridSigningService } from "../../src/core/pades/hybrid-signing-service.js";
+import { PAdESDocumentTimeStampService } from "../../src/core/pades/document-timestamp-service.js";
+import { MajikPAdES } from "../../src/majik-pades.js";
+
+describe("Phase 8 adversarial resource boundaries", () => {
+  it("rejects utility byte limits above the package ceiling", () => {
+    expect(() =>
+      base64ToBytes("", SECURITY_LIMITS.maxUtilityBytes + 1),
+    ).toThrow(/hard|ceiling|utility/i);
+    expect(() =>
+      bytesToBase64(new Uint8Array([1, 2, 3]), 2),
+    ).toThrow(/maxBytes/);
+  });
+
+  it("rejects oversized Base64 before decoding and rejects non-canonical padding", () => {
+    expect(() => base64ToBytes("AAAA", 2)).toThrow(/maxBytes/);
+    expect(() => base64ToBytes("AA=A", 8)).toThrow(/canonical/);
+    expect(() => base64ToBytes("A".repeat(64), 8)).toThrow(/maxBytes/);
+  });
+
+  it("bounds stream chunk count even when chunks contain no bytes", async () => {
+    async function* emptyChunks(): AsyncGenerator<Uint8Array> {
+      yield new Uint8Array();
+      yield new Uint8Array();
+      yield new Uint8Array();
+    }
+    await expect(collectBytes(emptyChunks(), 8, 2)).rejects.toThrow(/maxChunks/);
+  });
+
+  it("bounds streamed bytes before concatenating", async () => {
+    async function* oversized(): AsyncGenerator<Uint8Array> {
+      yield Uint8Array.of(1, 2);
+      yield Uint8Array.of(3);
+    }
+    await expect(collectBytes(oversized(), 2, 4)).rejects.toThrow(/maxBytes/);
+  });
+
+  it("rejects PDF field accessors without invoking them", () => {
+    let invoked = false;
+    const input = {
+      page: 0,
+      rect: [0, 0, 10, 10],
+    };
+    Object.defineProperty(input, "name", {
+      enumerable: true,
+      get(): string {
+        invoked = true;
+        return "Signature1";
+      },
+    });
+    expect(() =>
+      createPdfSignatureFieldOptions(input as unknown as PdfSignatureFieldOptions),
+    ).toThrow(/accessor/);
+    expect(invoked).toBe(false);
+  });
+
+  it("rejects unknown and symbol properties on field options", () => {
+    const input = {
+      name: "Signature1",
+      page: 0,
+      rect: [0, 0, 10, 10],
+      unexpected: true,
+    };
+    expect(() =>
+      createPdfSignatureFieldOptions(input as unknown as PdfSignatureFieldOptions),
+    ).toThrow(/unsupported property/);
+
+    const withSymbol = {
+      name: "Signature1",
+      page: 0,
+      rect: [0, 0, 10, 10],
+      [Symbol("inject")]: true,
+    };
+    expect(() =>
+      createPdfSignatureFieldOptions(withSymbol as unknown as PdfSignatureFieldOptions),
+    ).toThrow(/unsupported property/);
+  });
+
+  it("rejects oversized field names and unreasonable rectangle coordinates", () => {
+    expect(() =>
+      createPdfSignatureFieldOptions({
+        name: "S".repeat(SECURITY_LIMITS.maxPdfFieldNameLength + 1),
+        page: 0,
+        rect: [0, 0, 10, 10],
+      }),
+    ).toThrow(/bounded/);
+    expect(() =>
+      createPdfSignatureFieldOptions({
+        name: "Signature1",
+        page: 0,
+        rect: [0, 0, SECURITY_LIMITS.maxPdfCoordinateMagnitude + 1, 10],
+      }),
+    ).toThrow(/bounded coordinates/);
+    expect(() =>
+      createPdfSignatureFieldOptions({
+        name: "Signature1",
+        page: SECURITY_LIMITS.maxPdfPages,
+        rect: [0, 0, 10, 10],
+      }),
+    ).toThrow(/page-index/);
+  });
+
+  it("rejects PDF ByteRange operations above the hard document limit", () => {
+    expect(() =>
+      createPdfByteRange(
+        SECURITY_LIMITS.maxPdfDocumentBytes + 1,
+        { start: 8, end: 16 },
+      ),
+    ).toThrow(/hard document byte ceiling/);
+  });
+
+  it("rejects an untrusted prepared PDF signature snapshot", () => {
+    const document = new Uint8Array(64);
+    const invalid: PreparedPdfSignature = {
+      document,
+      byteRange: [0, 8, 16, 48],
+      contentsOffset: 8,
+      contentsCapacity: SECURITY_LIMITS.maxPdfContentsBytes + 1,
+      fieldName: "Signature1",
+      revision: 1,
+    };
+    expect(() => snapshotPreparedPdfSignature(invalid)).toThrow(/metadata/);
+  });
+
+  it("does not allow caller PDF limits to raise hard parser ceilings", () => {
+    expect(() =>
+      new LibPdfBackend(
+        {} as unknown as LibPdfLibrary,
+        { maxDocumentBytes: SECURITY_LIMITS.maxPdfDocumentBytes + 1 },
+      ),
+    ).toThrow(/not exceeding/);
+    expect(() =>
+      new LibPdfBackend(
+        {} as unknown as LibPdfLibrary,
+        { maxPages: SECURITY_LIMITS.maxPdfPages + 1 },
+      ),
+    ).toThrow(/not exceeding/);
+  });
+
+  it("enforces HTTP TSA deadlines when fetch never resolves", async () => {
+    const provider = new HttpTsaProvider({
+      endpoint: "https://tsa.example.test/timestamp",
+      fetcher: async () => new Promise<Response>(() => undefined),
+    });
+    await expect(
+      provider.timestamp(Uint8Array.of(0x30, 0x00), {
+        timeoutMs: 15,
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow(/timed out/i);
+  });
+
+  it("enforces HTTP TSA deadlines while reading a stalled response body", async () => {
+    const provider = new HttpTsaProvider({
+      endpoint: "https://tsa.example.test/timestamp",
+      fetcher: async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(): Promise<void> {
+              return new Promise<void>(() => undefined);
+            },
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/timestamp-reply" },
+          },
+        ),
+    });
+    await expect(
+      provider.timestamp(Uint8Array.of(0x30, 0x00), {
+        timeoutMs: 20,
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow(/timed out/i);
+  });
+});
+
+describe("Phase 8 runtime hardening", () => {
+  it("freezes security-sensitive implementation prototypes", () => {
+    const prototypes: readonly object[] = [
+      LibPdfBackend.prototype,
+      MajikKeyAdapter.prototype,
+      MajikSignatureAdapter.prototype,
+      SignatureProviderRegistry.prototype,
+      AlgorithmIdentifierRegistry.prototype,
+      StrictAsn1Codec.prototype,
+      HttpTsaProvider.prototype,
+      ProtocolHandlerRegistry.prototype,
+      MajikPAdESV1.prototype,
+      PAdESBaselineService.prototype,
+      PAdESHybridSigningService.prototype,
+      PAdESDocumentTimeStampService.prototype,
+      MajikPAdES.prototype,
+    ];
+    for (const prototype of prototypes) {
+      expect(Object.isFrozen(prototype)).toBe(true);
+    }
+  });
+});
