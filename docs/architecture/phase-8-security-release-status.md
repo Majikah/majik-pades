@@ -40,6 +40,15 @@ On 2026-12-28, the maintainer reported a Vitest run with 4 failed tests and 126 
 
 These corrections are committed but **have not yet been rerun in Vitest or through `npm run check`**. Existing targeted tests cover the affected paths; a passing result is not claimed.
 
+## Fourth local check attempt and follow-up correction
+
+On 2026-12-28, the maintainer reported the next `npm run check` run: 24 of 25 test files passed, with 129 of 130 tests passing. The remaining findings were:
+
+- **Strong-typing policy:** two conditional projections attempted to read hybrid field-name properties that are not part of `PAdESVerifyOptions`. Those unsupported reads have been removed from the B-LT baseline projection.
+- **B-LT verification:** `PAdESLongTermValidationService.verify()` still spread the complete LTV trust-options object into the strict baseline verifier. That spread could forward the LTV-only `validationMaterialProvider`; the code now explicitly projects only the supported verification options and supplies the per-signature timestamp and embedded DSS intermediates.
+
+The correction is committed to the Phase 8 branch. **It has not yet been rerun locally; neither the strong-typing result nor the affected B-LT test is claimed as passing.**
+
 ## Implemented source controls
 
 - Package-owned hard ceilings for PDF, ASN.1, CMS, utility buffers, streams, X.509, DSS, PDF fields, and TSA transport.
