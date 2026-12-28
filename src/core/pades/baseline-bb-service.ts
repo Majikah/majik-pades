@@ -777,7 +777,10 @@ async function requestTsaWithTimeout(
 ): Promise<Uint8Array> {
   const controller = new AbortController();
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
+  const timeout = new Promise<never>((
+    _resolve: (value: never | PromiseLike<never>) => void,
+    reject: (reason: unknown) => void,
+  ) => {
     timeoutHandle = setTimeout(() => {
       controller.abort();
       reject(new Error("RFC 3161 TSA request timed out after " + timeoutMs + " milliseconds."));
