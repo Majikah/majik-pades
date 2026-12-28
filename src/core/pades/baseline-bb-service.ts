@@ -1211,6 +1211,36 @@ function readStableDataProperty(input: object, key: string, label: string): unkn
   throw new TypeError(label + " is missing a required property.");
 }
 
+/**
+ * Snapshot the readonly SignatureProvider.algorithm contract.
+ *
+ * Some provider classes expose this readonly property through a prototype
+ * getter. Own accessors remain rejected; an inherited getter is evaluated
+ * once and its result is validated/copied before any cryptographic operation.
+ */
+function readSignatureProviderAlgorithm(input: object, label: string): unknown {
+  let current: object | null = input;
+  let depth = 0;
+  try {
+    while (current !== null && current !== Object.prototype && depth < 16) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, "algorithm");
+      if (descriptor) {
+        if ("value" in descriptor) return descriptor.value;
+        if (current === input || typeof descriptor.get !== "function") {
+          throw new TypeError(label + " must not be an own accessor property.");
+        }
+        return Reflect.apply(descriptor.get, input, []) as unknown;
+      }
+      current = Object.getPrototypeOf(current) as object | null;
+      depth += 1;
+    }
+  } catch (error: unknown) {
+    if (error instanceof TypeError && error.message.includes("accessor")) throw error;
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  throw new TypeError(label + " is missing a required property.");
+}
+
 function readBoundMethod<T extends (...args: never[]) => unknown>(
   input: object,
   key: string,
@@ -1266,9 +1296,9 @@ function snapshotAsn1Codec(input: Asn1Codec): Asn1Codec {
     return new Uint8Array(bytes);
   };
   return Object.freeze({
-    encodeDer(value) { return boundedOutput(encode(value)); },
-    decodeDer(bytes, limits) { return decodeDer(boundedInput(bytes), snapshotAsn1Limits(limits)); },
-    decodeBer(bytes, limits) { return decodeBer(boundedInput(bytes), snapshotAsn1Limits(limits)); },
+    encodeDer(value: import("../asn1/types.js").Asn1Value): Uint8Array { return boundedOutput(encode(value)); },
+    decodeDer(bytes: Uint8Array, limits: Asn1Limits): import("../asn1/types.js").Asn1Value { return decodeDer(boundedInput(bytes), snapshotAsn1Limits(limits)); },
+    decodeBer(bytes: Uint8Array, limits: Asn1Limits): import("../asn1/types.js").Asn1Value { return decodeBer(boundedInput(bytes), snapshotAsn1Limits(limits)); },
   });
 }
 
@@ -1644,7 +1674,7 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
   if (!Number.isSafeInteger(timeoutMs) || (timeoutMs as number) < 100 || (timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs || !Number.isSafeInteger(maxAttempts) || (maxAttempts as number) < 1 || (maxAttempts as number) > 3) {
     throw new RangeError("PAdES B-T timeout and retry settings exceed supported bounds.");
   }
-  if (value.policyOid !== undefined && (typeof value.policyOid !== "string" || value.policyOid.length > 256 || !/^(?:0|1|2)(?:\\.(?:0|[1-9][0-9]*))+$/.test(value.policyOid))) {
+  if (value.policyOid !== undefined && (typeof value.policyOid !== "string" || value.policyOid.length > 256 || !/^(?:0|1|2)(?:\.(?:0|[1-9][0-9]*))+$/.test(value.policyOid))) {
     throw new TypeError("TSA policy OID must be a bounded dotted-decimal object identifier.");
   }
   if (value.nonce !== undefined && (!(value.nonce instanceof Uint8Array) || value.nonce.length === 0 || value.nonce.length > 32)) {
@@ -1655,7 +1685,7 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
       throw new TypeError("TSA signature provider has an invalid contract.");
     }
     const id = readStableDataProperty(candidate, "id", "TSA SignatureProvider.id");
-    const algorithm = readStableDataProperty(candidate, "algorithm", "TSA SignatureProvider.algorithm");
+    const algorithm = readSignatureProviderAlgorithm(candidate, "TSA SignatureProvider.algorithm");
     const sign = readBoundMethod<SignatureProvider["sign"]>(candidate, "sign", "TSA SignatureProvider.sign");
     const verify = readBoundMethod<SignatureProvider["verify"]>(candidate, "verify", "TSA SignatureProvider.verify");
     if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
@@ -1745,7 +1775,7 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
         throw new TypeError(label + " contains an invalid SignatureProvider.");
       }
       const id = readStableDataProperty(provider, "id", label + ".id");
-      const algorithm = readStableDataProperty(provider, "algorithm", label + ".algorithm");
+      const algorithm = readSignatureProviderAlgorithm(provider, label + ".algorithm");
       const sign = readBoundMethod<SignatureProvider["sign"]>(provider, "sign", label + ".sign");
       const verify = readBoundMethod<SignatureProvider["verify"]>(provider, "verify", label + ".verify");
       if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
@@ -1893,7 +1923,7 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
     throw new TypeError("PAdES signer requires a KeyProvider object.");
   }
   const providerId = readStableDataProperty(providerValue, "id", "SignatureProvider.id");
-  const algorithmValue = readStableDataProperty(providerValue, "algorithm", "SignatureProvider.algorithm");
+  const algorithmValue = readSignatureProviderAlgorithm(providerValue, "SignatureProvider.algorithm");
   if (typeof algorithmValue !== "object" || algorithmValue === null) {
     throw new TypeError("SignatureProvider.algorithm must be an AlgorithmIdentifier object.");
   }
@@ -1923,7 +1953,7 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
   const safeProvider: SignatureProvider = Object.freeze({
     id: providerId,
     algorithm: providerAlgorithm,
-    async sign(message, reference): Promise<Uint8Array> {
+    async sign(message: Uint8Array, reference: PAdESSigner["keyReference"]): Promise<Uint8Array> {
       if (!(message instanceof Uint8Array) || message.length > SECURITY_LIMITS.maxAsn1Bytes) {
         throw new RangeError("SignatureProvider message exceeds the package ASN.1 byte ceiling.");
       }
@@ -1933,7 +1963,7 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
       }
       return new Uint8Array(result);
     },
-    async verify(message, signature, publicKey): Promise<boolean> {
+    async verify(message: Uint8Array, signature: Uint8Array, publicKey: Uint8Array): Promise<boolean> {
       if (!(message instanceof Uint8Array) || message.length > SECURITY_LIMITS.maxAsn1Bytes ||
           !(signature instanceof Uint8Array) || signature.length === 0 || signature.length > SECURITY_LIMITS.maxPdfContentsBytes ||
           !(publicKey instanceof Uint8Array) || publicKey.length === 0 || publicKey.length > SECURITY_LIMITS.maxAsn1Bytes) {
@@ -1947,14 +1977,17 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
     },
   });
   const safeKeyProvider: PAdESSigner["keyProvider"] = Object.freeze({
-    async getPublicKey(reference): Promise<Uint8Array> {
+    async getPublicKey(reference: PAdESSigner["keyReference"]): Promise<Uint8Array> {
       const result = await getPublicKey(reference);
       if (!(result instanceof Uint8Array) || result.length === 0 || result.length > SECURITY_LIMITS.maxAsn1Bytes) {
         throw new RangeError("KeyProvider returned invalid or oversized public-key bytes.");
       }
       return new Uint8Array(result);
     },
-    async withPrivateKey<T>(reference, use): Promise<T> {
+    async withPrivateKey<T>(
+      reference: PAdESSigner["keyReference"],
+      use: (privateKey: Uint8Array) => Promise<T>,
+    ): Promise<T> {
       if (typeof use !== "function") {
         throw new TypeError("KeyProvider private-key callback must be a function.");
       }
