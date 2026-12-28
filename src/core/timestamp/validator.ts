@@ -497,7 +497,6 @@ export async function validateTimeStampToken(
       });
     }
     const embeddedIntermediates = (signedData.certificates ?? [])
-      .filter((certificate) => codec.encodeDer(certificate).toString() !== "")
       .map((certificate) => codec.encodeDer(certificate))
       .filter((certificate) => !equalBytes(certificate, tsaCertificate.der));
     const trust = await trustProvider.validate({
