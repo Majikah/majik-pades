@@ -35,6 +35,8 @@ import { MajikPAdESV1 } from "../../../src/protocol/v1/handler.js";
 
 const TEST_MNEMONIC =
   "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const OTHER_TEST_MNEMONIC =
+  "legal winner thank year wave sausage worth useful legal winner thank yellow";
 const TEST_PASSPHRASE = "PAdES-Hybrid-Integration-Test-2026!";
 const TEST_NOW = new Date("2026-12-28T00:00:00.000Z");
 const TEST_ISSUER_DER = strictAsn1Codec.encodeDer(
@@ -535,11 +537,17 @@ describe("MajikPAdESV1.signerFromKey", () => {
       { keys: [KeyId.ML_DSA_65] },
     );
     const other = await MajikKey.create(
-      TEST_MNEMONIC,
-      TEST_PASSPHRASE + "other",
+      OTHER_TEST_MNEMONIC,
+      TEST_PASSPHRASE,
       "pades-hybrid-signer-mismatch-other",
       { keys: [KeyId.ML_DSA_65] },
     );
+    expect(
+      equalBytes(
+        account.getPublicKey(KeyId.ED25519),
+        other.getPublicKey(KeyId.ED25519),
+      ),
+    ).toBe(false);
     const ed25519Certificate = createTestCertificate(
       41,
       "1.3.101.112",
