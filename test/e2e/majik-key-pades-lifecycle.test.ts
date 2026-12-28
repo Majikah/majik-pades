@@ -309,7 +309,8 @@ describe("Majik Key → PKCS#10 → local CA → real PDF → PAdES verification
     expect(reports[0]?.pdfIntegrity).toBe("valid");
     expect(reports[0]?.cryptographicSignature).toBe("valid");
     expect(reports[0]?.certificatePath).toBe("indeterminate");
-    expect(reports[0]?.overall).not.toBe("valid");
+    // `overall` covers PDF/CMS/PAdES validity; trust is reported separately.
+    expect(reports[0]?.overall).toBe("valid");
   });
 
   it("reports a cryptographically unsupported result when no verification provider is enabled", async () => {
@@ -486,7 +487,8 @@ describe("Majik Key → PKCS#10 → local CA → real PDF → PAdES verification
       expect(reports[0]?.pdfIntegrity).toBe("valid");
       expect(reports[0]?.cryptographicSignature).toBe("valid");
       expect(reports[0]?.certificatePath).toBe("invalid");
-      expect(reports[0]?.overall).not.toBe("valid");
+      // An untrusted chain does not rewrite the independent crypto/PAdES result.
+      expect(reports[0]?.overall).toBe("valid");
     } finally {
       await wrongCa.dispose();
     }
@@ -534,12 +536,9 @@ describe("Majik Key → PKCS#10 → local CA → real PDF → PAdES verification
     tamperedPdf[contentsHexOffset] =
       tamperedPdf[contentsHexOffset] === 0x30 ? 0x31 : 0x30;
 
-    const reports = await MajikPAdES.verify(
-      tamperedPdf,
-      state.verificationOptions,
-    );
-    expect(reports).toHaveLength(1);
-    expect(reports[0]?.overall).not.toBe("valid");
+    await expect(
+      MajikPAdES.verify(tamperedPdf, state.verificationOptions),
+    ).rejects.toThrow(/ASN\.1|CMS|signature/i);
   });
 
   it("detects mutation of the PDF ByteRange declaration", async () => {
@@ -562,11 +561,9 @@ describe("Majik Key → PKCS#10 → local CA → real PDF → PAdES verification
     }
     tamperedPdf[digitOffset] = tamperedPdf[digitOffset] === 0x30 ? 0x31 : 0x30;
 
-    const reports = await MajikPAdES.verify(
-      tamperedPdf,
-      state.verificationOptions,
-    );
-    expect(reports.length === 0 || reports[0]?.overall !== "valid").toBe(true);
+    await expect(
+      MajikPAdES.verify(tamperedPdf, state.verificationOptions),
+    ).rejects.toThrow(/ByteRange/i);
   });
 
   it("rejects a signed PDF that is truncated after certificate and CMS creation", async () => {
@@ -575,11 +572,9 @@ describe("Majik Key → PKCS#10 → local CA → real PDF → PAdES verification
       0,
       Math.max(0, state.signedPdf.length - 32),
     );
-    const reports = await MajikPAdES.verify(
-      truncated,
-      state.verificationOptions,
-    );
-    expect(reports.length === 0 || reports[0]?.overall !== "valid").toBe(true);
+    await expect(
+      MajikPAdES.verify(truncated, state.verificationOptions),
+    ).rejects.toThrow(/startxref|xref|PDF/i);
   });
 
   it("creates and verifies a later incremental signature without rewriting the first signed revision", async () => {

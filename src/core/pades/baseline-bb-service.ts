@@ -590,10 +590,9 @@ export class PAdESBaselineService {
       const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.get(
         signer.digestAlgorithm.oid,
       );
-      if (
-        !digestDescriptor ||
-        signer.digestAlgorithm.parameters !== undefined
-      ) {
+      const digestParametersSupported =
+        supportsCmsDigestAlgorithmParameters(signer.digestAlgorithm);
+      if (!digestDescriptor || !digestParametersSupported) {
         addDiagnostic(
           "DIGEST_UNSUPPORTED",
           "The CMS digest algorithm is not registered or has unsupported parameters.",
@@ -696,7 +695,7 @@ export class PAdESBaselineService {
             hasTimestampAttributes ? "B-T" : "B-B",
           ) &&
           mapping.digestAlgorithms.includes(signer.digestAlgorithm.oid) &&
-          signer.digestAlgorithm.parameters === undefined &&
+          digestParametersSupported &&
           mappedCertificateKeyMatch;
         const externallyAllowed =
           mapping === undefined &&
@@ -1055,6 +1054,21 @@ function fromCmsAlgorithmIdentifier(
   });
 }
 
+/**
+ * RFC 5754 requires CMS implementations to accept SHA-2 AlgorithmIdentifiers
+ * with either absent parameters or an ASN.1 NULL value.
+ */
+function supportsCmsDigestAlgorithmParameters(
+  algorithm: CmsAlgorithmIdentifier,
+): boolean {
+  if (algorithm.parameters === undefined) return true;
+  const parameters = algorithm.parameters;
+  return parameters.tagClass === 0 &&
+    parameters.tagNumber === UNIVERSAL.null &&
+    !parameters.constructed &&
+    parameters.value instanceof Uint8Array &&
+    parameters.value.length === 0;
+}
 function cmsAlgorithmMatchesProvider(
   actual: CmsAlgorithmIdentifier,
   provider: SignatureProvider,

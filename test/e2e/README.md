@@ -90,6 +90,13 @@ The suite includes:
   On older OpenSSL builds, only this optional hybrid case is skipped.
 - Independent PDF integrity, CMS signature validity, certificate path, and profile
   conformance checks; embedded certificates are not implicitly trusted.
+- The aggregate `overall` field reflects PDF integrity, CMS cryptographic validity,
+  and PAdES profile conformance; certificate path and revocation remain separate
+  reported dimensions. A valid signature with an untrusted or indeterminate chain
+  can therefore have `overall: valid` while `certificatePath` is not valid.
+- Malformed signature Contents, invalid ByteRange declarations, and truncated PDFs
+  are rejected by the strict PDF/CMS parsing boundary rather than treated as
+  well-formed signatures with a status report.
 - Missing verification provider, CSR signature and subject tampering, malformed
   certificate DER, structurally readable certificates with a tampered issuer signature,
   foreign-key certificates, CA certificate used as signer, missing signing KeyUsage,
