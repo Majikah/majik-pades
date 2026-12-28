@@ -8,6 +8,11 @@ import type {
   PAdESSignResult,
   PAdESVerifyOptions,
   PAdESVerificationReport,
+  PAdESHybridSigner,
+  PAdESHybridSignOptions,
+  PAdESHybridSignResult,
+  PAdESHybridVerifyOptions,
+  PAdESHybridVerificationReport,
 } from "./protocol/v1/types.js";
 /** Default immutable protocol registry; V1 currently returns unsupported-operation errors. */
 export const PADES_PROTOCOL_REGISTRY = new ProtocolHandlerRegistry([
@@ -43,5 +48,20 @@ export class MajikPAdES {
     options?: PAdESVerifyOptions,
   ): Promise<readonly PAdESVerificationReport[]> {
     return this.#handler.verify(document, options);
+  }
+  /** Delegate serial Ed25519 + ML-DSA-65 hybrid signing to the selected protocol handler. */
+  signHybrid(
+    document: Uint8Array,
+    signer: PAdESHybridSigner,
+    options: PAdESHybridSignOptions,
+  ): Promise<PAdESHybridSignResult> {
+    return this.#handler.signHybrid(document, signer, options);
+  }
+  /** Delegate verification of both required hybrid component signatures. */
+  verifyHybrid(
+    document: Uint8Array,
+    options: PAdESHybridVerifyOptions,
+  ): Promise<PAdESHybridVerificationReport> {
+    return this.#handler.verifyHybrid(document, options);
   }
 }
