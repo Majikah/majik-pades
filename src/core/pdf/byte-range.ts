@@ -191,7 +191,7 @@ export function snapshotPreparedPdfSignature(
   ) {
     throw new TypeError("Prepared PDF signature metadata is invalid or exceeds configured limits.");
   }
-  const rangeDescriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(sourceRange);
+  const rangeDescriptors: Record<string, PropertyDescriptor> = Object.getOwnPropertyDescriptors(sourceRange);
   const rangeKeys = Reflect.ownKeys(sourceRange);
   if (rangeKeys.length !== 5 || !rangeKeys.includes("length")) {
     throw new TypeError("Prepared PDF ByteRange contains unsupported properties.");
