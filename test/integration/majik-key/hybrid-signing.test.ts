@@ -7,20 +7,20 @@ import { PAdESHybridSigningService } from "../../../src/core/pades/hybrid-signin
 describe("PAdESHybridSigningService key preflight", () => {
   it("rejects an account missing ML-DSA-65 before certificate or PDF operations", async () => {
     const pdf = {
-      inspect: vi.fn(),
-      prepareIncrementalSignature: vi.fn(),
-      embedSignature: vi.fn(),
+      inspect: vi.fn<PdfBackend["inspect"]>(),
+      prepareIncrementalSignature: vi.fn<PdfBackend["prepareIncrementalSignature"]>(),
+      embedSignature: vi.fn<PdfBackend["embedSignature"]>(),
     } as unknown as PdfBackend;
     const certificates = {
-      inspect: vi.fn(),
-      matchesPublicKey: vi.fn(),
+      inspect: vi.fn<CertificateProvider["inspect"]>(),
+      matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
     } as unknown as CertificateProvider;
     const account = {
       fingerprint: "hybrid-test-account",
       isLocked: false,
       hasKey: (keyId: KeyId) => keyId === KeyId.ED25519,
-      getPublicKey: vi.fn(),
-      getPrivateKey: vi.fn(),
+      getPublicKey: vi.fn<MajikKey["getPublicKey"]>(),
+      getPrivateKey: vi.fn<MajikKey["getPrivateKey"]>(),
     } as unknown as MajikKey;
     const service = new PAdESHybridSigningService(pdf, certificates);
     const field = { page: 0, rect: [0, 0, 0, 0] as const };
