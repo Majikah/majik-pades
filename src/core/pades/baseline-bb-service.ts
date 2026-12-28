@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Asn1Codec } from "../asn1/codec.js";
+import type { Asn1Limits } from "../asn1/types.js";
 import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
 import { strictAsn1Codec } from "../asn1/strict-codec.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
@@ -110,12 +111,12 @@ export class PAdESBaselineService {
     certificates: CertificateProvider,
     options: PAdESBaselineServiceOptions = {},
   ) {
+    const safeOptions = snapshotBaselineServiceOptions(options);
     this.#pdf = snapshotPdfBackend(pdf);
     this.#certificates = snapshotCertificateProvider(certificates);
-    this.#codec = options.codec ?? strictAsn1Codec;
-    this.#now = options.now ?? (() => new Date());
-    this.#algorithmIdentifiers =
-      options[ALGORITHM_REGISTRY_OVERRIDE] ?? ALGORITHM_IDENTIFIER_REGISTRY;
+    this.#codec = safeOptions.codec;
+    this.#now = safeOptions.now;
+    this.#algorithmIdentifiers = safeOptions.algorithmIdentifiers;
     Object.freeze(this);
   }
 
@@ -1222,6 +1223,111 @@ function readBoundMethod<T extends (...args: never[]) => unknown>(
   return (value as T).bind(input) as T;
 }
 
+function snapshotAsn1Limits(input: Asn1Limits): Asn1Limits {
+  const value = readPlainDataProperties(input, ["maxBytes", "maxDepth", "maxNodes", "maxValueLength"], "ASN.1 codec limits");
+  const limits: Asn1Limits = {
+    maxBytes: value.maxBytes as number,
+    maxDepth: value.maxDepth as number,
+    maxNodes: value.maxNodes as number,
+    maxValueLength: value.maxValueLength as number,
+  };
+  const ceilings: Readonly<Record<keyof Asn1Limits, number>> = Object.freeze({
+    maxBytes: SECURITY_LIMITS.maxAsn1Bytes,
+    maxDepth: SECURITY_LIMITS.maxAsn1Depth,
+    maxNodes: SECURITY_LIMITS.maxAsn1Nodes,
+    maxValueLength: SECURITY_LIMITS.maxAsn1Bytes,
+  });
+  for (const key of Object.keys(ceilings) as (keyof Asn1Limits)[]) {
+    const candidate = limits[key];
+    if (!Number.isSafeInteger(candidate) || candidate <= 0 || candidate > ceilings[key]) {
+      throw new RangeError("ASN.1 codec limit " + key + " must be positive and not exceed " + ceilings[key] + ".");
+    }
+  }
+  return Object.freeze(limits);
+}
+
+function snapshotAsn1Codec(input: Asn1Codec): Asn1Codec {
+  if (typeof input !== "object" || input === null) {
+    throw new TypeError("An Asn1Codec implementation is required.");
+  }
+  const encode = readBoundMethod<Asn1Codec["encodeDer"]>(input, "encodeDer", "Asn1Codec.encodeDer");
+  const decodeDer = readBoundMethod<Asn1Codec["decodeDer"]>(input, "decodeDer", "Asn1Codec.decodeDer");
+  const decodeBer = readBoundMethod<Asn1Codec["decodeBer"]>(input, "decodeBer", "Asn1Codec.decodeBer");
+  const boundedInput = (bytes: Uint8Array): Uint8Array => {
+    if (!(bytes instanceof Uint8Array) || bytes.length > SECURITY_LIMITS.maxAsn1Bytes) {
+      throw new RangeError("ASN.1 codec input exceeds the package byte ceiling.");
+    }
+    return new Uint8Array(bytes);
+  };
+  const boundedOutput = (bytes: Uint8Array): Uint8Array => {
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > SECURITY_LIMITS.maxAsn1Bytes) {
+      throw new RangeError("ASN.1 codec output is invalid or exceeds the package byte ceiling.");
+    }
+    return new Uint8Array(bytes);
+  };
+  return Object.freeze({
+    encodeDer(value) { return boundedOutput(encode(value)); },
+    decodeDer(bytes, limits) { return decodeDer(boundedInput(bytes), snapshotAsn1Limits(limits)); },
+    decodeBer(bytes, limits) { return decodeBer(boundedInput(bytes), snapshotAsn1Limits(limits)); },
+  });
+}
+
+function snapshotBaselineServiceOptions(input: PAdESBaselineServiceOptions): Readonly<{
+  codec: Asn1Codec;
+  now: () => Date;
+  algorithmIdentifiers: AlgorithmIdentifierRegistry;
+}> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new TypeError("PAdES baseline service options must be a plain object.");
+  }
+  let prototype: object | null;
+  let descriptors: PropertyDescriptorMap;
+  try {
+    prototype = Object.getPrototypeOf(input) as object | null;
+    descriptors = Object.getOwnPropertyDescriptors(input);
+  } catch (error: unknown) {
+    throw new TypeError("PAdES baseline service options could not be inspected safely.", { cause: error });
+  }
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("PAdES baseline service options must be a plain object.");
+  }
+  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  let registry: unknown;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key as string];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError("PAdES baseline service options must not contain accessors.");
+    }
+    if (key === ALGORITHM_REGISTRY_OVERRIDE) {
+      registry = descriptor.value;
+    } else if (key === "codec" || key === "now") {
+      values[key] = descriptor.value;
+    } else {
+      throw new TypeError("PAdES baseline service options contain an unsupported property.");
+    }
+  }
+  const codec = values.codec === undefined ? strictAsn1Codec : snapshotAsn1Codec(values.codec as Asn1Codec);
+  const clockValue = values.now;
+  if (clockValue !== undefined && typeof clockValue !== "function") {
+    throw new TypeError("PAdES baseline clock must be a function.");
+  }
+  const clock = clockValue as (() => Date) | undefined;
+  const now = (): Date => {
+    const value = clock === undefined ? new Date() : clock();
+    if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {
+      throw new TypeError("PAdES baseline clock must return a valid Date.");
+    }
+    return new Date(value.getTime());
+  };
+  if (registry !== undefined && !(registry instanceof AlgorithmIdentifierRegistry)) {
+    throw new TypeError("Internal PAdES algorithm-registry override is invalid.");
+  }
+  return Object.freeze({
+    codec,
+    now,
+    algorithmIdentifiers: (registry as AlgorithmIdentifierRegistry | undefined) ?? ALGORITHM_IDENTIFIER_REGISTRY,
+  });
+}
 function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLength: number): PdfDocumentSnapshot {
   const value = readPlainDataProperties(
     input,
