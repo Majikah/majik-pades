@@ -244,12 +244,10 @@ export class PAdESBaselineService {
       );
     }
 
-    const prepared = snapshotPreparedPdfSignature(
-      await this.#pdf.prepareIncrementalSignature(
-        stableDocument,
-        options.field,
-        options.contentsCapacity ?? DEFAULT_CONTENTS_CAPACITY,
-      ),
+    const prepared = await this.#pdf.prepareIncrementalSignature(
+      stableDocument,
+      options.field,
+      options.contentsCapacity ?? DEFAULT_CONTENTS_CAPACITY,
     );
     const signedBytes = getPreparedSignedBytes(prepared);
     const digest = createDigest(digestAlgorithmOid, signedBytes);
@@ -1475,6 +1473,23 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
     fields,
   });
 }
+function assertPreparedPdfSignatureUnchanged(
+  expected: PreparedPdfSignature,
+  candidate: PreparedPdfSignature,
+): void {
+  const actual = snapshotPreparedPdfSignature(candidate);
+  if (
+    actual.fieldName !== expected.fieldName ||
+    actual.contentsOffset !== expected.contentsOffset ||
+    actual.contentsCapacity !== expected.contentsCapacity ||
+    actual.revision !== expected.revision ||
+    actual.byteRange.some((offset, index) => offset !== expected.byteRange[index]) ||
+    !equalBytes(actual.document, expected.document)
+  ) {
+    throw new TypeError("Prepared PDF signature changed after the backend returned it.");
+  }
+}
+
 function snapshotPdfBackend(input: PdfBackend): PdfBackend {
   if (typeof input !== "object" || input === null) {
     throw new TypeError("A PdfBackend instance is required.");
@@ -1482,6 +1497,7 @@ function snapshotPdfBackend(input: PdfBackend): PdfBackend {
   const inspectRaw = readBoundMethod<PdfBackend["inspect"]>(input, "inspect", "PdfBackend.inspect");
   const prepareRaw = readBoundMethod<PdfBackend["prepareIncrementalSignature"]>(input, "prepareIncrementalSignature", "PdfBackend.prepareIncrementalSignature");
   const embedRaw = readBoundMethod<PdfBackend["embedSignature"]>(input, "embedSignature", "PdfBackend.embedSignature");
+  const preparedBySnapshot = new WeakMap<PreparedPdfSignature, PreparedPdfSignature>();
   const inspect: PdfBackend["inspect"] = async (document) => {
     assertPdfDocument(document);
     const stable = new Uint8Array(document);
@@ -1492,16 +1508,26 @@ function snapshotPdfBackend(input: PdfBackend): PdfBackend {
     if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > SECURITY_LIMITS.maxPdfContentsBytes) {
       throw new RangeError("PDF signature Contents capacity exceeds the package hard ceiling.");
     }
-    return snapshotPreparedPdfSignature(
-      await prepareRaw(new Uint8Array(document), createPdfSignatureFieldOptions(field), capacity),
+    const rawPrepared = await prepareRaw(
+      new Uint8Array(document),
+      createPdfSignatureFieldOptions(field),
+      capacity,
     );
+    const safePrepared = snapshotPreparedPdfSignature(rawPrepared);
+    preparedBySnapshot.set(safePrepared, rawPrepared);
+    return safePrepared;
   };
   const embedSignature: PdfBackend["embedSignature"] = async (prepared, cms) => {
-    const safePrepared = snapshotPreparedPdfSignature(prepared);
+    const rawPrepared = preparedBySnapshot.get(prepared);
+    if (!rawPrepared) {
+      throw new TypeError("PDF signature revision was not prepared by this backend instance.");
+    }
+    assertPreparedPdfSignatureUnchanged(prepared, rawPrepared);
     if (!(cms instanceof Uint8Array) || cms.length === 0 || cms.length > SECURITY_LIMITS.maxAsn1Bytes) {
       throw new RangeError("CMS SignedData must be non-empty DER bytes within the package ASN.1 ceiling.");
     }
-    const result = await embedRaw(safePrepared, new Uint8Array(cms));
+    preparedBySnapshot.delete(prepared);
+    const result = await embedRaw(rawPrepared, new Uint8Array(cms));
     assertPdfDocument(result);
     return new Uint8Array(result);
   };
