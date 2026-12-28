@@ -1,16 +1,21 @@
 import {MajikPAdESError,ProtocolNotFoundError} from "../core/errors.js";
 import type {PAdESProtocolHandler} from "./protocol-handler.js";
-/** Immutable registry of protocol handlers. */
+/** Immutable registry of protocol handler snapshots. */
 export class ProtocolHandlerRegistry {
  readonly #handlers:ReadonlyMap<number,PAdESProtocolHandler>;
  /** @param handlers Non-empty collection of unique positive protocol versions. */
  constructor(handlers:readonly PAdESProtocolHandler[]){
-  if(handlers.length===0) throw new MajikPAdESError("ERR_INVALID_ARGUMENT","At least one protocol handler is required.");
+  if(handlers.length===0)throw new MajikPAdESError("ERR_INVALID_ARGUMENT","At least one protocol handler is required.");
   const map=new Map<number,PAdESProtocolHandler>();
   for(const handler of handlers){
-   if(!Number.isSafeInteger(handler.version)||handler.version<1) throw new MajikPAdESError("ERR_INVALID_ARGUMENT","Protocol versions must be positive safe integers.");
-   if(map.has(handler.version)) throw new MajikPAdESError("ERR_DUPLICATE_PROTOCOL","Duplicate PAdES protocol version: "+handler.version);
-   map.set(handler.version,handler);
+   if(!handler||!Number.isSafeInteger(handler.version)||handler.version<1)throw new MajikPAdESError("ERR_INVALID_ARGUMENT","Protocol versions must be positive safe integers.");
+   if(map.has(handler.version))throw new MajikPAdESError("ERR_DUPLICATE_PROTOCOL","Duplicate PAdES protocol version: "+handler.version);
+   const snapshot:PAdESProtocolHandler=Object.freeze({
+    version:handler.version,
+    sign:(document,signer,options)=>handler.sign(document,signer,options),
+    verify:(document,options)=>handler.verify(document,options)
+   });
+   map.set(handler.version,snapshot);
   }
   this.#handlers=map;Object.freeze(this);
  }

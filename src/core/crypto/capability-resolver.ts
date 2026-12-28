@@ -5,8 +5,8 @@ import type {CertificateProvider} from "../certificate/certificate-provider.js";
 import type {KeyProvider,SigningKeyReference} from "./key-provider.js";
 import type {AlgorithmIdentifier} from "./algorithm-identifiers.js";
 import {AlgorithmIdentifierRegistry,type AlgorithmMapping} from "./algorithm-registry.js";
+import {DIGEST_ALGORITHM_REGISTRY} from "./digest-registry.js";
 import type {PAdESProfileId} from "../pades/profiles.js";
-
 /** Exact ETSI/PAdES policy context for one capability resolution. */
 export interface AlgorithmPolicy {
  readonly etsiStandard:"ETSI TS 119 312";
@@ -17,40 +17,35 @@ export interface AlgorithmPolicy {
  readonly operation:"sign"|"verify";
  readonly allowExperimental?:boolean;
 }
-/** One derived capability after all metadata, certificate, and policy gates pass. */
+/** Derived capability after all registry, handler, certificate, and policy gates pass. */
 export interface SigningCapability {
- readonly keyId:string;
- readonly standard:string;
- readonly lifecycleStatus:"stable"|"experimental";
+ readonly keyId:string;readonly standard:string;readonly lifecycleStatus:"stable"|"experimental";
  readonly supportedOperations:readonly ("sign"|"verify")[];
- readonly signatureAlgorithm:AlgorithmIdentifier;
- readonly subjectPublicKeyInfoAlgorithm:AlgorithmIdentifier;
- readonly digestRequirements:readonly string[];
- readonly permittedProfiles:readonly PAdESProfileId[];
+ readonly signatureAlgorithm:AlgorithmIdentifier;readonly subjectPublicKeyInfoAlgorithm:AlgorithmIdentifier;
+ readonly digestRequirements:readonly string[];readonly permittedProfiles:readonly PAdESProfileId[];
  readonly policyEdition:typeof PADES_CRYPTOGRAPHIC_POLICY_EDITION;
 }
-/** Per-candidate key and certificate pair to evaluate. */
+/** One key/certificate pair to evaluate. */
 export interface CapabilityCandidate {readonly keyReference:SigningKeyReference;readonly certificate:Uint8Array;}
-type MajikKeyAlgorithmDefinition=(typeof KEY_ALGORITHMS)[keyof typeof KEY_ALGORITHMS];
-/** Dependencies are the public Majik registries plus injected key/certificate boundaries. */
+/** Dependencies are the public Majik registries plus injected custody/certificate boundaries. */
 export interface CapabilityResolverDependencies {
- readonly keyAlgorithms:Readonly<Record<string,MajikKeyAlgorithmDefinition>>;
+ readonly keyAlgorithms:typeof KEY_ALGORITHMS;
  readonly signatureHandlers:Pick<SignatureHandlerRegistry,"get">;
  readonly algorithmIdentifiers:AlgorithmIdentifierRegistry;
  readonly keyProvider:KeyProvider;
  readonly certificateProvider:CertificateProvider;
 }
-/** Type guard for an accepted algorithm lifecycle state. */
+/** Return whether a Majik Key lifecycle state is usable under the explicit opt-in policy. */
 function isEligibleStatus(status:string,allowExperimental:boolean):status is "stable"|"experimental"{
  return status==="stable"||(status==="experimental"&&allowExperimental);
 }
-/** Validate the pinned policy identifiers; do not silently substitute a newer/different edition. */
+/** Validate the exact pinned standards context; never silently substitute another edition. */
 function isSupportedPolicy(policy:AlgorithmPolicy):boolean{
  return policy.etsiStandard==="ETSI TS 119 312"&&policy.etsiStandardEdition===PADES_CRYPTOGRAPHIC_POLICY_EDITION&&policy.padesStandard==="ETSI EN 319 142-1"&&policy.padesEdition===PADES_STANDARD_EDITION;
 }
 /**
- * Build a fail-closed resolver. Candidates missing any registry, handler,
- * standards, certificate/key, key-usage, or profile gate are excluded.
+ * Build a fail-closed capability resolver. Any missing, unsupported, malformed,
+ * or indeterminate evidence excludes that candidate from the returned set.
  */
 export function createSigningCapabilityResolver(dependencies:CapabilityResolverDependencies):
  (input:{readonly candidates:readonly CapabilityCandidate[];readonly algorithmPolicy:AlgorithmPolicy})=>Promise<readonly SigningCapability[]>{
@@ -64,12 +59,12 @@ export function createSigningCapabilityResolver(dependencies:CapabilityResolverD
    const keyId=candidate.keyReference.keyId;
    if(seen.has(keyId)||!keyId||candidate.keyReference.id.length===0)continue;
    seen.add(keyId);
-   const definition=keyAlgorithms[keyId];
+   const definition=keyAlgorithms[keyId as keyof typeof keyAlgorithms];
    if(!definition||definition.id!==keyId||definition.purpose!=="signature"||!definition.implemented||!isEligibleStatus(definition.status,allowExperimental))continue;
    const handler:SignatureHandler|undefined=signatureHandlers.get(keyId);
    if(!handler||handler.keyId!==keyId||handler.standard!==definition.standard||handler.status!==definition.status)continue;
    const mapping:AlgorithmMapping|undefined=algorithmIdentifiers.resolveForKey(keyId);
-   if(!mapping||mapping.keyId!==keyId||!mapping.digestAlgorithms.length||!mapping.permittedProfiles.includes(policy.profile))continue;
+   if(!mapping||mapping.keyId!==keyId||!mapping.digestAlgorithms.length||!mapping.digestAlgorithms.every(oid=>DIGEST_ALGORITHM_REGISTRY.get(oid)!==undefined)||!mapping.permittedProfiles.includes(policy.profile))continue;
    try{
     const publicKey=await keyProvider.getPublicKey(candidate.keyReference);
     if(!(publicKey instanceof Uint8Array)||publicKey.length===0)continue;
@@ -77,19 +72,14 @@ export function createSigningCapabilityResolver(dependencies:CapabilityResolverD
     if(metadata.publicKeyAlgorithm.oid!==mapping.subjectPublicKeyInfoAlgorithm.oid)continue;
     if(!metadata.keyUsage.includes("digitalSignature"))continue;
     if(!await certificateProvider.matchesPublicKey(candidate.certificate,publicKey))continue;
-    const supportedOperations=Object.freeze([policy.operation]);
     capabilities.push(Object.freeze({
      keyId,standard:definition.standard,lifecycleStatus:definition.status as "stable"|"experimental",
-     supportedOperations,signatureAlgorithm:mapping.signatureAlgorithm,
-     subjectPublicKeyInfoAlgorithm:mapping.subjectPublicKeyInfoAlgorithm,
-     digestRequirements:Object.freeze([...mapping.digestAlgorithms]),
-     permittedProfiles:Object.freeze([...mapping.permittedProfiles]),
+     supportedOperations:Object.freeze([policy.operation]),
+     signatureAlgorithm:mapping.signatureAlgorithm,subjectPublicKeyInfoAlgorithm:mapping.subjectPublicKeyInfoAlgorithm,
+     digestRequirements:Object.freeze([...mapping.digestAlgorithms]),permittedProfiles:Object.freeze([...mapping.permittedProfiles]),
      policyEdition:PADES_CRYPTOGRAPHIC_POLICY_EDITION
     }));
-   }catch{
-    // Malformed/unavailable provider or certificate evidence is indeterminate: never enable.
-    continue;
-   }
+   }catch{continue;}
   }
   return Object.freeze(capabilities.sort((a,b)=>a.keyId.localeCompare(b.keyId)));
  };
