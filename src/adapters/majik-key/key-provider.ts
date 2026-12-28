@@ -1,4 +1,4 @@
-import { KEY_ALGORITHMS, KeyId } from "@majikah/majik-key";
+import { KEY_ALGORITHMS } from "@majikah/majik-key";
 import type { MajikKey } from "@majikah/majik-key";
 import { SIGNATURE_HANDLER_REGISTRY, MajikKeySignatureAdapter } from "@majikah/majik-signature";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../../core/crypto/algorithm-registry.js";
