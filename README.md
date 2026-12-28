@@ -1,10 +1,18 @@
 # MajikPAdES
 
+[![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
+
+![npm](https://img.shields.io/npm/v/@majikah/majik-pades) ![npm downloads](https://img.shields.io/npm/dm/@majikah/majik-pades) [![Socket Badge](https://badge.socket.dev/npm/package/@majikah/majik-pades)](https://badge.socket.dev/npm/package/@majikah/majik-pades) [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) ![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)
+
 **Standards-based PDF signing and verification for the Majik ecosystem.**
 
 MajikPAdES is a TypeScript library for creating and validating PDF digital signatures using the PAdES model defined by ETSI and ISO 32000. It combines Majik Key for key custody, Majik Signature for cryptographic signing operations, and a dedicated PDF/CMS implementation for PAdES.
 
 It creates standard PDF signatures. It does not place Majik's native MJKSIG envelope inside a PDF or replace the PDF/CMS signature format.
+
+[![Click here for the full API reference](https://img.shields.io/badge/Click_here_for_the_full_API_reference-EA7F05?style=for-the-badge)](./API_REFERENCE.md)
+
+---
 
 ## What it provides
 
@@ -94,6 +102,9 @@ For a complete setup, CSR enrollment, signing, verification, hybrid signing, and
 
 See the [API Reference](API_REFERENCE.md) for method signatures, options, result types, provider contracts, and package subpaths.
 
+[![Click here for the full API reference](https://img.shields.io/badge/Click_here_for_the_full_API_reference-EA7F05?style=for-the-badge)](./API_REFERENCE.md)
+
+
 ## Documentation
 
 | Guide | Purpose |
@@ -124,3 +135,31 @@ Do not treat a combination of separate key slots as a composite key.
 The repository contains implementations for the documented signing, verification, certificate-request, timestamp, long-term-validation, and archival workflows. External conformance and application interoperability must still be established against the exact standards edition, algorithm, PDF version, validator version, and test direction. The project does not claim universal compatibility with PDF readers or certificate authorities.
 
 The package metadata currently identifies the package as version `0.1.0`. Review the release prerequisites and residual risks in [Security](SECURITY.md) and [Architecture](docs/ARCHITECTURE.md) before using it for regulated or production signing workflows.
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](./CONTRIBUTING.md) for the development setup and pull-request process. Please report security vulnerabilities using the private process in [SECURITY.md](./SECURITY.md), not a public issue.
+
+---
+
+## License
+
+[Apache-2.0](LICENSE) — free for personal and commercial use.
+
+---
+
+## Author
+
+Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https://majikah.solutions/about)
+
+- **Developer**: [Josef Elijah Fabian](https://github.com/jedlsf)
+- **GitHub**: [https://github.com/Majikah](https://github.com/Majikah)
+- **Project Repository**: [https://github.com/Majikah/majik-pades](https://github.com/Majikah/majik-pades)
+
+---
+
+## Contact
+
+- **Business Email**: [business@majikah.solutions](mailto:business@majikah.solutions)
+- **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
+- **Majikah Ecosystem**: [https://majikah.solutions](https://majikah.solutions)
