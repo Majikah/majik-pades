@@ -1,3 +1,5 @@
+import { SECURITY_LIMITS } from "../security/limits.js";
+
 /** ASN.1 AlgorithmIdentifier represented at the CMS/X.509 boundary. */
 export interface AlgorithmIdentifier {
   /** Dotted-decimal object identifier. */ readonly oid: string;
@@ -34,6 +36,8 @@ export function algorithmIdentifierMatches(
   if (
     !(a instanceof Uint8Array) ||
     !(b instanceof Uint8Array) ||
+    a.length > SECURITY_LIMITS.maxAsn1Bytes ||
+    b.length > SECURITY_LIMITS.maxAsn1Bytes ||
     a.length !== b.length
   )
     return false;
@@ -52,8 +56,15 @@ export function copyAlgorithmIdentifier(
   if (
     value.parameters !== undefined &&
     !(value.parameters instanceof Uint8Array)
-  )
+  ) {
     throw new TypeError("AlgorithmIdentifier parameters must be a Uint8Array.");
+  }
+  if (
+    value.parameters !== undefined &&
+    value.parameters.length > SECURITY_LIMITS.maxAsn1Bytes
+  ) {
+    throw new RangeError("AlgorithmIdentifier parameters exceed the package ASN.1 byte ceiling.");
+  }
   return Object.freeze({
     oid: value.oid,
     ...(value.parameters !== undefined
