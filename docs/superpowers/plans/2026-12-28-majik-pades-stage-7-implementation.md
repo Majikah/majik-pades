@@ -35,7 +35,8 @@ Each signature has its own signature field, certificate, AlgorithmIdentifier, CM
 - RFC 9882 requires SHA-512 support for ML-DSA in CMS. ML-DSA-65's allowed digest set excludes SHA-256. The profile selects SHA-512.
 - Both certificates must pass the existing certificate SubjectPublicKeyInfo and public-key binding checks.
 - ML-DSA-65 must remain blocked for ordinary standalone PAdES signing. Its B-B/B-T permission is available only to this internal paired workflow.
-- RFC 10073 composite OIDs .39, .45 and .48 are not used by this workflow. Their existing parsing recognition does not confer PAdES signing eligibility.
+- RFC 10073 composite OIDs .39, .45 and .48 are not used by this workflow. The separate .45 ML-DSA-65 + ECDSA P-256 composite retains PAdES profile eligibility under ETSI TS 119 312 V2.2.1 Table 3.3, but remains blocked from end-to-end signing until dedicated upstream key and handler support is released. OIDs .39 and .48 remain recognition-only as algorithm-level PAdES signers.
+- ETSI TS 119 312 V2.2.1 clause 6.4.1, Note 1, permits the selected Ed25519 + ML-DSA-65 protocol-level PAdES hybrid as two PDF signatures in separate fields, where the later signature's ByteRange covers the earlier one.
 
 ## API and implementation layers
 
