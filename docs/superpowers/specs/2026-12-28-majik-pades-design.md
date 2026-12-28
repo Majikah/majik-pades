@@ -476,6 +476,14 @@ The project is ready for its first implementation release only when:
 - Verification reports distinguish cryptographic integrity from certificate trust and profile conformance.
 - Every claimed algorithm is recorded in the interoperability matrix with sign/verify support and external test evidence.
 
+## Cross-platform interoperability requirement
+
+MajikPAdES must interoperate with major PDF signing and validation applications, not merely pass internal round trips. The initial end-user targets are Adobe Acrobat/Reader desktop and LibreOffice; the European Commission DSS is the independent ETSI-oriented reference validator. See [the platform interoperability strategy](../../architecture/platform-interoperability.md).
+
+For every advertised profile and eligible Majik Key-backed algorithm, test both directions: Majik-generated PDFs in the target application, and target-generated PDFs in MajikPAdES. Record product edition, exact version/build, OS, PDF version, SubFilter, CMS/X.509 algorithm OID/parameters, PAdES level, trust policy, direction, and result. Test sequential signatures, incremental saves, timestamp/DSS evidence, and post-signature modification handling.
+
+Container/SubFilter support does not prove that an application supports every cryptographic algorithm. Algorithm and profile support must be independently established. Never add an algorithm outside the Majik Key capability policy to improve compatibility. If no eligible Majik Key-backed algorithm is accepted by an application, record the precise limitation and do not make a broad compatibility claim. Release claims must be limited to exact tested product/version/OS/profile/algorithm combinations.
+
 ## 18. Builder decisions intentionally left open
 
 These are implementation choices that do not change the approved architecture:

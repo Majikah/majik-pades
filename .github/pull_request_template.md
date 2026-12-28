@@ -49,6 +49,18 @@
 - [ ] DocMDP / FieldMDP and field-lock behavior is considered.
 - [ ] Placeholder overflow is handled before signing; signatures are never truncated.
 
+## Platform interoperability
+
+- [ ] Tested Majik-created PDFs in Adobe Acrobat/Reader where applicable.
+- [ ] Tested Majik-created PDFs in LibreOffice where applicable.
+- [ ] Tested against the independent ETSI-focused reference validator where applicable.
+- [ ] Tested platform-created signatures with MajikPAdES where applicable.
+- [ ] Recorded exact application version/build, OS, PDF version, profile, algorithm OID/parameters, and direction.
+- [ ] Tested incremental updates and sequential-signature preservation where applicable.
+- [ ] Did not infer algorithm support from PAdES SubFilter recognition.
+
+Results / evidence:
+
 ## Verification and trust
 
 - [ ] Cryptographic validity is reported separately from certificate trust.
@@ -66,6 +78,7 @@
 - [ ] Standards test vectors
 - [ ] Independent validator testing
 - [ ] Interoperability matrix updated
+- [ ] Platform interoperability strategy and product/version matrix updated
 - [ ] Pure utility changes delegate to canonical `src/core` modules and do not duplicate domain logic.
 - [ ] Utility functions introduce no filesystem/network/key-store side effects.
 - [ ] `./profiles` and `./utils` subpath exports are tested when package scaffolding exists.

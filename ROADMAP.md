@@ -12,7 +12,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Not started |
 | 6 | PAdES B-LTA | Archive document timestamps and renewal | Not started |
 | 7 | Composite hybrid PAdES | RFC 10073/10082 Composite ML-DSA through Majik Key/Signature | Blocked by cross-repo key and handler support |
-| 8 | Interoperability and release | Independent validator matrix, security hardening, package docs | Not started |
+| 8 | Interoperability and release | Bidirectional Adobe/LibreOffice/reference-validator matrix, per-algorithm and per-profile evidence, security hardening, package docs | Not started |
 
 ## Stage 0 — Architecture approval
 
@@ -37,12 +37,24 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 - Implement CMS structures and DER signed-attribute encoding.
 - Add parsing bounds and malformed-input tests.
 
+## Cross-platform compatibility workstream
+
+The [platform interoperability strategy](docs/architecture/platform-interoperability.md) is a cross-cutting requirement for Stages 2–8, not an optional final polish task. Add fixtures and record results as each capability is implemented.
+
+Initial targets:
+- Adobe Acrobat / Reader desktop for PAdES creation and validation.
+- LibreOffice 26.2+ for PDF signing/export and validation.
+- European Commission Digital Signature Service (DSS) 6.5.1 as an additional PAdES interoperability reference. Its docs cite ETSI EN 319 142-1 V1.2.1; also require an independent validator/conformance suite for target V1.3.1.
+- Additional products such as Foxit PDF Reader/Editor and PDF-XChange Editor may be added after version-specific planning and testing.
+
+For every supported profile and eligible Majik Key-backed algorithm, test both creation and validation directions, exact versions/builds, PDF version, SubFilter, algorithm OID/parameters, and incremental revision behavior. A platform's PAdES container support does not imply support for all cryptographic algorithms.
+
 ## Stage 3 — PAdES B-B
 
 - Implement the B-B attribute/profile requirements from the selected ETSI edition.
 - Create DER CMS SignedData with one SignerInfo.
 - Embed the signature in a PDF signature dictionary.
-- Verify with Majik and independent validators.
+- Verify with Majik, Adobe Acrobat/Reader, LibreOffice, and DSS plus an independent validator/conformance suite implementing the target ETSI edition for each advertised algorithm/profile combination.
 - Record algorithm-specific compatibility evidence.
 
 ## Stage 4 — PAdES B-T
@@ -57,14 +69,14 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 - Resolve signer and TSA certificate chains.
 - Obtain and validate OCSP/CRL evidence.
 - Add the appropriate DSS/VRI information incrementally.
-- Verify that earlier signatures remain valid and profile status is correctly reported.
+- Verify that earlier signatures remain valid and profile status is correctly reported across Acrobat/Reader, LibreOffice, and the reference validator.
 
 ## Stage 6 — PAdES B-LTA
 
 - Add document timestamp signatures.
 - Implement archival timestamp sequencing and renewal.
 - Validate document revisions and preserved validation evidence.
-- Test certificate expiration and algorithm-obsolescence scenarios.
+- Test certificate expiration and algorithm-obsolescence scenarios across the supported platform matrix.
 
 ## Stage 7 — Composite hybrid support
 
@@ -77,7 +89,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 
 ## Stage 8 — Interoperability and release
 
-- Test generated and third-party PDFs against named validators.
+- Test generated and third-party PDFs in both directions against named application versions: Acrobat/Reader, LibreOffice, and the independent reference validator.
 - Add adversarial corpus and parser fuzzing.
 - Verify large-file behavior and memory limits.
 - Review trust-policy defaults, logs, errors, and private-key handling.

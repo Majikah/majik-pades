@@ -22,6 +22,7 @@ See:
 - [Interoperability matrix](docs/architecture/interoperability-matrix.md)
 - [PAdES profiles and algorithm capability policy](docs/architecture/profile-model-and-algorithm-policy.md)
 - [Core utilities architecture](docs/architecture/core-utils.md)
+- [Platform interoperability strategy](docs/architecture/platform-interoperability.md)
 - [Profiles and utilities design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
 
 ## Design principles
@@ -54,7 +55,7 @@ The planned baseline is ETSI EN 319 142-1 V1.3.1 (2026-11), with profile support
 - PAdES B-LT: embedded validation material.
 - PAdES B-LTA: archival document timestamps.
 
-The standards roadmap and algorithm-specific support matrix must be consulted before claiming compatibility with a particular PDF validator.
+Cross-platform compatibility is a release requirement. Adobe Acrobat/Reader, LibreOffice, and the European Commission DSS are initial interoperability targets. See the [platform interoperability strategy](docs/architecture/platform-interoperability.md) for the bidirectional product/version/profile/algorithm test matrix. Container compatibility and cryptographic-algorithm compatibility are measured separately.
 
 ## License
 
