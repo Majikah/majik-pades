@@ -36,7 +36,7 @@ The authoritative Majik Key registry exposes metadata through public exports suc
 
 ### ETSI hybrid-signature constraints
 
-ETSI TS 119 312 V2.2.1 distinguishes standalone algorithms from hybrid use:
+The following policy is based on the [official published ETSI TS 119 312 V2.2.1 (2026-12)](https://www.etsi.org/deliver/etsi_ts/119300_119399/119312/02.02.01_60/ts_119312v020201p.pdf):
 
 - Clause 6.2.2.4 treats EdDSA (including Ed25519) as a recommended mechanism, but says it must not be used standalone when quantum resistance is required.
 - Clause 6.2.2.5 says ML-DSA should be used in a hybrid signature with a classically secure component and should not be used standalone for signature creation. ML-DSA-44 is restricted to cases where ML-DSA-65 or ML-DSA-87 is not feasible.
