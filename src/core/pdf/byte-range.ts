@@ -130,10 +130,51 @@ export function embedPdfContents(
 export function snapshotPreparedPdfSignature(
   prepared: PreparedPdfSignature,
 ): PreparedPdfSignature {
+  if (
+    typeof prepared !== "object" ||
+    prepared === null ||
+    !(prepared.document instanceof Uint8Array) ||
+    prepared.document.length === 0 ||
+    prepared.document.length > SECURITY_LIMITS.maxPdfDocumentBytes
+  ) {
+    throw new TypeError("Prepared PDF signature must contain a bounded, non-empty document.");
+  }
+  if (
+    !Number.isSafeInteger(prepared.contentsOffset) ||
+    prepared.contentsOffset < 1 ||
+    !Number.isSafeInteger(prepared.contentsCapacity) ||
+    prepared.contentsCapacity < 1 ||
+    prepared.contentsCapacity > SECURITY_LIMITS.maxPdfContentsBytes ||
+    !Number.isSafeInteger(prepared.contentsCapacity * 2) ||
+    typeof prepared.fieldName !== "string" ||
+    prepared.fieldName.trim().length === 0 ||
+    prepared.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+    !Number.isSafeInteger(prepared.revision) ||
+    prepared.revision < 1 ||
+    !Array.isArray(prepared.byteRange) ||
+    prepared.byteRange.length !== 4
+  ) {
+    throw new TypeError("Prepared PDF signature metadata is invalid or exceeds configured limits.");
+  }
+  const document = new Uint8Array(prepared.document);
+  const byteRange = Object.freeze([
+    prepared.byteRange[0],
+    prepared.byteRange[1],
+    prepared.byteRange[2],
+    prepared.byteRange[3],
+  ]) as PdfByteRange;
+  const gap: PdfContentsGap = {
+    start: prepared.contentsOffset,
+    end: prepared.contentsOffset + prepared.contentsCapacity * 2 + 2,
+  };
+  validatePdfByteRange(byteRange, document.length, gap);
   return Object.freeze({
-    ...prepared,
-    document: new Uint8Array(prepared.document),
-    byteRange: Object.freeze([...prepared.byteRange]) as PdfByteRange,
+    document,
+    byteRange,
+    contentsOffset: prepared.contentsOffset,
+    contentsCapacity: prepared.contentsCapacity,
+    fieldName: prepared.fieldName,
+    revision: prepared.revision,
   });
 }
 
