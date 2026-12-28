@@ -5,7 +5,10 @@ import type {
   PAdESValidationMaterialProvider,
   PAdESValidationTargetRole,
 } from "../certificate/validation-material-provider.js";
-import type { TrustProvider, TrustValidationResult } from "../certificate/trust-provider.js";
+import type {
+  TrustProvider,
+  TrustValidationResult,
+} from "../certificate/trust-provider.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
 import type {
@@ -18,8 +21,14 @@ import { decodeCmsSignedData, getDerElementLength } from "../cms/codec.js";
 import { readSigningCertificateV2Hash } from "../cms/attributes.js";
 import { CMS_OIDS } from "../cms/types.js";
 import { parseTimeStampInfo } from "../timestamp/rfc3161.js";
-import { evaluatePAdESBaselineBLT, type PAdESRevocationStatus } from "./baseline-blt.js";
-import type { VerificationStatus, PAdESDiagnostic } from "../validation/types.js";
+import {
+  evaluatePAdESBaselineBLT,
+  type PAdESRevocationStatus,
+} from "./baseline-blt.js";
+import type {
+  VerificationStatus,
+  PAdESDiagnostic,
+} from "../validation/types.js";
 import type {
   PAdESVerifyOptions,
   PAdESVerificationReport,
@@ -123,14 +132,20 @@ export class PAdESLongTermValidationService {
     options: PAdESLongTermValidationOptions,
   ): Promise<PAdESLongTermValidationResult> {
     validateLongTermOptions(options);
-    if (typeof this.#pdf.appendDssValidationData !== "function" ||
-        typeof this.#pdf.readDssValidationData !== "function") {
-      throw new TypeError("The configured PdfBackend does not support incremental DSS read/write.");
+    if (
+      typeof this.#pdf.appendDssValidationData !== "function" ||
+      typeof this.#pdf.readDssValidationData !== "function"
+    ) {
+      throw new TypeError(
+        "The configured PdfBackend does not support incremental DSS read/write.",
+      );
     }
 
     const snapshot = await this.#pdf.inspect(document);
     if (snapshot.signatures.length === 0) {
-      throw new TypeError("PAdES B-LT requires at least one existing signed PDF revision.");
+      throw new TypeError(
+        "PAdES B-LT requires at least one existing signed PDF revision.",
+      );
     }
     const prepared: {
       readonly signature: PdfSignatureSnapshot;
@@ -153,52 +168,81 @@ export class PAdESLongTermValidationService {
       );
       const timestampAuthorities: TargetValidation[] = [];
       for (const target of targets.timestampAuthorities) {
-        timestampAuthorities.push(await this.#acquireAndValidate(
-          signature,
-          "timestamp-authority",
-          target.certificate,
-          target.validationTime,
-          options,
-        ));
+        timestampAuthorities.push(
+          await this.#acquireAndValidate(
+            signature,
+            "timestamp-authority",
+            target.certificate,
+            target.validationTime,
+            options,
+          ),
+        );
       }
-      const validation = Object.freeze({ signature, signer, timestampAuthorities: Object.freeze(timestampAuthorities) });
+      const validation = Object.freeze({
+        signature,
+        signer,
+        timestampAuthorities: Object.freeze(timestampAuthorities),
+      });
       prepared.push(validation);
-      acquiredCertificates.push(...combineValidationResults(signer, timestampAuthorities).certificates);
+      acquiredCertificates.push(
+        ...combineValidationResults(signer, timestampAuthorities).certificates,
+      );
     }
 
     const baselineOptions: PAdESVerifyOptions = {
       ...options,
-      intermediates: mergeBytes(options.intermediates ?? [], acquiredCertificates),
-      timestampIntermediates: mergeBytes(options.timestampIntermediates ?? [], acquiredCertificates),
+      intermediates: mergeBytes(
+        options.intermediates ?? [],
+        acquiredCertificates,
+      ),
+      timestampIntermediates: mergeBytes(
+        options.timestampIntermediates ?? [],
+        acquiredCertificates,
+      ),
     };
     const baseReports = await this.#baseline.verify(document, baselineOptions);
     const reportByField = indexReports(baseReports);
     for (const item of prepared) {
-      assertValidBTBase(reportByField.get(item.signature.fieldName), item.signature.fieldName);
+      assertValidBTBase(
+        reportByField.get(item.signature.fieldName),
+        item.signature.fieldName,
+      );
     }
 
     let currentDocument: Uint8Array<ArrayBufferLike> = new Uint8Array(document);
     const summaries: PAdESLongTermSignatureResult[] = [];
     for (const item of prepared) {
-      const added = combineValidationResults(item.signer, item.timestampAuthorities);
+      const added = combineValidationResults(
+        item.signer,
+        item.timestampAuthorities,
+      );
       const data = mergeDssData(
-        await this.#pdf.readDssValidationData(currentDocument, item.signature.fieldName),
+        await this.#pdf.readDssValidationData(
+          currentDocument,
+          item.signature.fieldName,
+        ),
         added,
       );
       if (data.ocspResponses.length + data.crls.length === 0) {
-        throw new TypeError('B-LT validation for "' + item.signature.fieldName + '" returned no OCSP response or CRL.');
+        throw new TypeError(
+          'B-LT validation for "' +
+            item.signature.fieldName +
+            '" returned no OCSP response or CRL.',
+        );
       }
       currentDocument = await this.#pdf.appendDssValidationData(
         currentDocument,
         item.signature.fieldName,
         data,
       );
-      summaries.push(Object.freeze({
-        fieldName: item.signature.fieldName,
-        certificateCount: data.certificates.length,
-        ocspResponseCount: data.ocspResponses.length,
-        crlCount: data.crls.length,
-      }));
+      summaries.push(
+        Object.freeze({
+          fieldName: item.signature.fieldName,
+          certificateCount: data.certificates.length,
+          ocspResponseCount: data.ocspResponses.length,
+          crlCount: data.crls.length,
+        }),
+      );
     }
 
     const reports = await this.verify(currentDocument, options);
@@ -206,7 +250,9 @@ export class PAdESLongTermValidationService {
     if (failed.length > 0) {
       throw new TypeError(
         "B-LT DSS write-back verification did not establish a valid result for every signature: " +
-        failed.map((report) => report.signatureFieldName ?? "unknown field").join(", "),
+          failed
+            .map((report) => report.signatureFieldName ?? "unknown field")
+            .join(", "),
       );
     }
     return Object.freeze({
@@ -223,13 +269,18 @@ export class PAdESLongTermValidationService {
   ): Promise<readonly PAdESVerificationReport[]> {
     validateTrustOptions(options);
     if (typeof this.#pdf.readDssValidationData !== "function") {
-      throw new TypeError("The configured PdfBackend does not support DSS inspection.");
+      throw new TypeError(
+        "The configured PdfBackend does not support DSS inspection.",
+      );
     }
     const snapshot = await this.#pdf.inspect(document);
     const dssByField = new Map<string, PdfDssValidationData>();
     const allDssCertificates: Uint8Array[] = [];
     for (const signature of snapshot.signatures) {
-      const data = await this.#pdf.readDssValidationData(document, signature.fieldName);
+      const data = await this.#pdf.readDssValidationData(
+        document,
+        signature.fieldName,
+      );
       dssByField.set(signature.fieldName, data);
       allDssCertificates.push(...data.certificates);
     }
@@ -249,9 +300,12 @@ export class PAdESLongTermValidationService {
         intermediates: embeddedIntermediates,
         timestampIntermediates: embeddedIntermediates,
       };
-      const baseReports = await this.#baseline.verify(document, baselineOptions);
-      const baseReport = baseReports.find((report) =>
-        report.signatureFieldName === signature.fieldName,
+      const baseReports = await this.#baseline.verify(
+        document,
+        baselineOptions,
+      );
+      const baseReport = baseReports.find(
+        (report) => report.signatureFieldName === signature.fieldName,
       );
       if (baseReport) reportByField.set(signature.fieldName, baseReport);
     }
@@ -290,43 +344,65 @@ export class PAdESLongTermValidationService {
       if (timestampEmbedded && revocationEvidencePresent) {
         for (const target of targets.timestampAuthorities) {
           try {
-            timestampResults.push(await options.timestampTrustProvider.validate({
-              certificate: new Uint8Array(target.certificate),
-              intermediates: mergeBytes(data.certificates),
-              trustAnchors: options.timestampTrustAnchors,
-              validationTime: new Date(target.validationTime),
-              revocationEvidence: mergeBytes(data.ocspResponses, data.crls),
-            }));
+            timestampResults.push(
+              await options.timestampTrustProvider.validate({
+                certificate: new Uint8Array(target.certificate),
+                intermediates: mergeBytes(data.certificates),
+                trustAnchors: options.timestampTrustAnchors,
+                validationTime: new Date(target.validationTime),
+                revocationEvidence: mergeBytes(data.ocspResponses, data.crls),
+              }),
+            );
           } catch {
-            timestampResults.push(indeterminateTrustResult(
-              "BLT_TSA_TRUST_PROVIDER_UNAVAILABLE",
-              "Timestamp-authority trust or revocation provider failed during B-LT verification.",
-            ));
+            timestampResults.push(
+              indeterminateTrustResult(
+                "BLT_TSA_TRUST_PROVIDER_UNAVAILABLE",
+                "Timestamp-authority trust or revocation provider failed during B-LT verification.",
+              ),
+            );
           }
         }
       }
 
-      const signerChainEmbedded = signerResult === undefined ||
-        isReturnedChainMaterialAvailable(signerResult, data.certificates, options.trustAnchors, targets.signerCertificate);
-      const timestampChainsEmbedded = timestampResults.every((result, index) => {
-        const target = targets.timestampAuthorities[index];
-        return target !== undefined && isReturnedChainMaterialAvailable(
-          result,
+      const signerChainEmbedded =
+        signerResult === undefined ||
+        isReturnedChainMaterialAvailable(
+          signerResult,
           data.certificates,
-          options.timestampTrustAnchors,
-          target.certificate,
+          options.trustAnchors,
+          targets.signerCertificate,
         );
-      });
-      const signerPath = signerResult?.status === "valid" && !signerChainEmbedded
-        ? "indeterminate"
-        : signerResult?.status ?? "indeterminate";
-      const timestampPathFromProvider = combineStatus(timestampResults.map((item) => item.status));
-      const timestampPath = timestampPathFromProvider === "valid" && !timestampChainsEmbedded
-        ? "indeterminate"
-        : timestampPathFromProvider;
-      const signerRevocation = signerResult?.revocationStatus ?? "not-evaluated";
+      const timestampChainsEmbedded = timestampResults.every(
+        (result, index) => {
+          const target = targets.timestampAuthorities[index];
+          return (
+            target !== undefined &&
+            isReturnedChainMaterialAvailable(
+              result,
+              data.certificates,
+              options.timestampTrustAnchors,
+              target.certificate,
+            )
+          );
+        },
+      );
+      const signerPath =
+        signerResult?.status === "valid" && !signerChainEmbedded
+          ? "indeterminate"
+          : (signerResult?.status ?? "indeterminate");
+      const timestampPathFromProvider = combineStatus(
+        timestampResults.map((item) => item.status),
+      );
+      const timestampPath =
+        timestampPathFromProvider === "valid" && !timestampChainsEmbedded
+          ? "indeterminate"
+          : timestampPathFromProvider;
+      const signerRevocation =
+        signerResult?.revocationStatus ?? "not-evaluated";
       const timestampRevocation = combineRevocation(
-        timestampResults.map((item) => item.revocationStatus ?? "not-evaluated"),
+        timestampResults.map(
+          (item) => item.revocationStatus ?? "not-evaluated",
+        ),
       );
       const evaluation = evaluatePAdESBaselineBLT({
         baseProfileId: base?.profileId,
@@ -337,8 +413,10 @@ export class PAdESLongTermValidationService {
         timestampAuthorityPath: timestampPath,
         signerRevocation,
         timestampAuthorityRevocation: timestampRevocation,
-        dssPresent: data.certificates.length > 0 ||
-          data.ocspResponses.length > 0 || data.crls.length > 0,
+        dssPresent:
+          data.certificates.length > 0 ||
+          data.ocspResponses.length > 0 ||
+          data.crls.length > 0,
         signerCertificateEmbedded: signerEmbedded,
         timestampCertificateEmbedded: timestampEmbedded,
         revocationEvidencePresent,
@@ -361,11 +439,13 @@ export class PAdESLongTermValidationService {
           severity: item.severity,
           message: item.message,
         })),
-        ...timestampResults.flatMap((result) => result.diagnostics.map((item) => ({
-          code: item.code,
-          severity: item.severity,
-          message: item.message,
-        }))),
+        ...timestampResults.flatMap((result) =>
+          result.diagnostics.map((item) => ({
+            code: item.code,
+            severity: item.severity,
+            message: item.message,
+          })),
+        ),
       ];
       const invalid =
         base?.pdfIntegrity === "invalid" ||
@@ -381,22 +461,31 @@ export class PAdESLongTermValidationService {
         profileConformance === "valid" &&
         certificatePath === "valid" &&
         revocation === "valid";
-      reports.push(Object.freeze({
-        signatureFieldName: signature.fieldName,
-        pdfIntegrity: base?.pdfIntegrity ?? "indeterminate",
-        cryptographicSignature: base?.cryptographicSignature ?? "indeterminate",
-        certificatePath,
-        revocation,
-        timestamp: base?.timestamp ?? "indeterminate",
-        profileId: "B-LT",
-        profileEdition: PROFILE_EDITION,
-        profileConformance,
-        documentModifications: base?.documentModifications ?? "indeterminate",
-        overall: invalid ? "invalid" : valid ? "valid" : "indeterminate",
-        ...(base?.signatureAlgorithm === undefined ? {} : { signatureAlgorithm: base.signatureAlgorithm }),
-        ...(base?.digestAlgorithm === undefined ? {} : { digestAlgorithm: base.digestAlgorithm }),
-        diagnostics: Object.freeze(diagnostics.map((item) => Object.freeze(item))),
-      }));
+      reports.push(
+        Object.freeze({
+          signatureFieldName: signature.fieldName,
+          pdfIntegrity: base?.pdfIntegrity ?? "indeterminate",
+          cryptographicSignature:
+            base?.cryptographicSignature ?? "indeterminate",
+          certificatePath,
+          revocation,
+          timestamp: base?.timestamp ?? "indeterminate",
+          profileId: "B-LT",
+          profileEdition: PROFILE_EDITION,
+          profileConformance,
+          documentModifications: base?.documentModifications ?? "indeterminate",
+          overall: invalid ? "invalid" : valid ? "valid" : "indeterminate",
+          ...(base?.signatureAlgorithm === undefined
+            ? {}
+            : { signatureAlgorithm: base.signatureAlgorithm }),
+          ...(base?.digestAlgorithm === undefined
+            ? {}
+            : { digestAlgorithm: base.digestAlgorithm }),
+          diagnostics: Object.freeze(
+            diagnostics.map((item) => Object.freeze(item)),
+          ),
+        }),
+      );
     }
     return Object.freeze(reports);
   }
@@ -409,12 +498,16 @@ export class PAdESLongTermValidationService {
     options: PAdESLongTermValidationOptions,
   ): Promise<TargetValidation> {
     const metadata = await this.#certificates.inspect(targetCertificate);
-    if (metadata.isCa === true ||
-        !Number.isFinite(metadata.notBefore.getTime()) ||
-        !Number.isFinite(metadata.notAfter.getTime()) ||
-        validationTime.getTime() < metadata.notBefore.getTime() ||
-        validationTime.getTime() > metadata.notAfter.getTime()) {
-      throw new TypeError("B-LT target certificate is a CA or is not valid at its trusted validation time.");
+    if (
+      metadata.isCa === true ||
+      !Number.isFinite(metadata.notBefore.getTime()) ||
+      !Number.isFinite(metadata.notAfter.getTime()) ||
+      validationTime.getTime() < metadata.notBefore.getTime() ||
+      validationTime.getTime() > metadata.notAfter.getTime()
+    ) {
+      throw new TypeError(
+        "B-LT target certificate is a CA or is not valid at its trusted validation time.",
+      );
     }
     const material = options.validationMaterialProvider.acquire
       ? await options.validationMaterialProvider.acquire({
@@ -424,10 +517,13 @@ export class PAdESLongTermValidationService {
           validationTime: new Date(validationTime),
         })
       : undefined;
-    if (!material) throw new TypeError("Validation-material provider returned no material.");
+    if (!material)
+      throw new TypeError("Validation-material provider returned no material.");
     validateMaterial(material);
     if (material.ocspResponses.length + material.crls.length === 0) {
-      throw new TypeError("Validation-material provider must return OCSP or CRL evidence.");
+      throw new TypeError(
+        "Validation-material provider must return OCSP or CRL evidence.",
+      );
     }
     const timestampAuthority = role === "timestamp-authority";
     const provider = timestampAuthority
@@ -437,8 +533,8 @@ export class PAdESLongTermValidationService {
       ? options.timestampTrustAnchors
       : options.trustAnchors;
     const configuredIntermediates = timestampAuthority
-      ? options.timestampIntermediates ?? []
-      : options.intermediates ?? [];
+      ? (options.timestampIntermediates ?? [])
+      : (options.intermediates ?? []);
     const evidence = mergeBytes(material.ocspResponses, material.crls);
     const result = await provider.validate({
       certificate: new Uint8Array(targetCertificate),
@@ -447,16 +543,27 @@ export class PAdESLongTermValidationService {
       validationTime: new Date(validationTime),
       revocationEvidence: evidence,
     });
-    if (result.status !== "valid" || result.revocationStatus !== "good" ||
-        result.chain.length === 0 ||
-        !containsBytes(result.chain, targetCertificate)) {
+    if (
+      result.status !== "valid" ||
+      result.revocationStatus !== "good" ||
+      result.chain.length === 0 ||
+      !containsBytes(result.chain, targetCertificate)
+    ) {
       throw new TypeError(
-        "B-LT " + role + " validation must have a valid path and explicit good revocation status; " +
-        "received path=" + result.status + ", revocation=" + (result.revocationStatus ?? "not-evaluated") + ".",
+        "B-LT " +
+          role +
+          " validation must have a valid path and explicit good revocation status; " +
+          "received path=" +
+          result.status +
+          ", revocation=" +
+          (result.revocationStatus ?? "not-evaluated") +
+          ".",
       );
     }
     const expandedMaterial = cloneMaterial({
-      certificates: result.chain.filter((certificate) => !equalBytes(certificate, targetCertificate)),
+      certificates: result.chain.filter(
+        (certificate) => !equalBytes(certificate, targetCertificate),
+      ),
       ocspResponses: material.ocspResponses,
       crls: material.crls,
     });
@@ -474,30 +581,46 @@ export class PAdESLongTermValidationService {
       strictAsn1Codec,
     );
     if (signedData.signerInfos.length !== 1) {
-      throw new TypeError("PAdES B-LT requires exactly one CMS SignerInfo per PDF signature.");
+      throw new TypeError(
+        "PAdES B-LT requires exactly one CMS SignerInfo per PDF signature.",
+      );
     }
     const signer = signedData.signerInfos[0]!;
-    const signerHash = readSigningCertificateV2Hash(signer.signedAttributes ?? []);
-    const signerCertificate = findCertificate(signedData.certificates ?? [], signerHash);
+    const signerHash = readSigningCertificateV2Hash(
+      signer.signedAttributes ?? [],
+    );
+    const signerCertificate = findCertificate(
+      signedData.certificates ?? [],
+      signerHash,
+    );
     if (!signerCertificate) {
-      throw new TypeError("The signer certificate referenced by signingCertificateV2 is missing.");
+      throw new TypeError(
+        "The signer certificate referenced by signingCertificateV2 is missing.",
+      );
     }
     const timestampAttributes = (signer.unsignedAttributes ?? []).filter(
-      (attribute) => attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
+      (attribute) =>
+        attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
     );
     if (timestampAttributes.length === 0) {
-      throw new TypeError("PAdES B-LT requires a valid B-T signature timestamp.");
+      throw new TypeError(
+        "PAdES B-LT requires a valid B-T signature timestamp.",
+      );
     }
 
     const timestampAuthorities: TimestampTarget[] = [];
     for (const attribute of timestampAttributes) {
       if (attribute.values.length !== 1) {
-        throw new TypeError("Each signature-time-stamp attribute must contain exactly one token.");
+        throw new TypeError(
+          "Each signature-time-stamp attribute must contain exactly one token.",
+        );
       }
       const tokenDer = strictAsn1Codec.encodeDer(attribute.values[0]!);
       const token = decodeCmsSignedData(tokenDer, strictAsn1Codec);
       if (token.signerInfos.length !== 1 || !token.encapContentInfo.content) {
-        throw new TypeError("Timestamp token must contain one TSA SignerInfo and encapsulated TSTInfo.");
+        throw new TypeError(
+          "Timestamp token must contain one TSA SignerInfo and encapsulated TSTInfo.",
+        );
       }
       const timestampSigner = token.signerInfos[0]!;
       const timestampHash = readSigningCertificateV2Hash(
@@ -508,16 +631,24 @@ export class PAdESLongTermValidationService {
         timestampHash,
       );
       if (!timestampCertificate) {
-        throw new TypeError("Timestamp-authority certificate referenced by signingCertificateV2 is missing.");
+        throw new TypeError(
+          "Timestamp-authority certificate referenced by signingCertificateV2 is missing.",
+        );
       }
-      const info = parseTimeStampInfo(token.encapContentInfo.content, strictAsn1Codec);
-      timestampAuthorities.push(Object.freeze({
-        certificate: timestampCertificate,
-        validationTime: new Date(info.generationTime),
-      }));
+      const info = parseTimeStampInfo(
+        token.encapContentInfo.content,
+        strictAsn1Codec,
+      );
+      timestampAuthorities.push(
+        Object.freeze({
+          certificate: timestampCertificate,
+          validationTime: new Date(info.generationTime),
+        }),
+      );
     }
-    timestampAuthorities.sort((left, right) =>
-      left.validationTime.getTime() - right.validationTime.getTime(),
+    timestampAuthorities.sort(
+      (left, right) =>
+        left.validationTime.getTime() - right.validationTime.getTime(),
     );
     const earliestTimestamp = timestampAuthorities[0]!;
     return Object.freeze({
@@ -536,11 +667,13 @@ function indeterminateTrustResult(
     status: "indeterminate",
     chain: Object.freeze([]),
     revocationStatus: "indeterminate",
-    diagnostics: Object.freeze([Object.freeze({
-      code,
-      severity: "warning" as const,
-      message,
-    })]),
+    diagnostics: Object.freeze([
+      Object.freeze({
+        code,
+        severity: "warning" as const,
+        message,
+      }),
+    ]),
   });
 }
 
@@ -550,42 +683,62 @@ function isReturnedChainMaterialAvailable(
   trustAnchors: readonly Uint8Array[],
   leafCertificate: Uint8Array,
 ): boolean {
-  return result.chain.length > 0 &&
+  return (
+    result.chain.length > 0 &&
     containsBytes(result.chain, leafCertificate) &&
-    result.chain.every((certificate) =>
-      equalBytes(certificate, leafCertificate) ||
-      containsBytes(embeddedCertificates, certificate) ||
-      containsBytes(trustAnchors, certificate),
-    );
+    result.chain.every(
+      (certificate) =>
+        equalBytes(certificate, leafCertificate) ||
+        containsBytes(embeddedCertificates, certificate) ||
+        containsBytes(trustAnchors, certificate),
+    )
+  );
 }
 
 function validateLongTermOptions(
   options: PAdESLongTermValidationOptions,
 ): void {
   validateTrustOptions(options);
-  if (!options.validationMaterialProvider ||
-      typeof options.validationMaterialProvider.acquire !== "function") {
-    throw new TypeError("An explicit PAdESValidationMaterialProvider is required for B-LT augmentation.");
+  if (
+    !options.validationMaterialProvider ||
+    typeof options.validationMaterialProvider.acquire !== "function"
+  ) {
+    throw new TypeError(
+      "An explicit PAdESValidationMaterialProvider is required for B-LT augmentation.",
+    );
   }
 }
 
 function validateTrustOptions(options: PAdESLongTermTrustOptions): void {
-  if (!options || !Array.isArray(options.signatureProviders) ||
-      options.signatureProviders.length === 0 ||
-      !Array.isArray(options.timestampSignatureProviders) ||
-      options.timestampSignatureProviders.length === 0 ||
-      !options.trustProvider || !options.timestampTrustProvider ||
-      !Array.isArray(options.trustAnchors) || options.trustAnchors.length === 0 ||
-      !Array.isArray(options.timestampTrustAnchors) ||
-      options.timestampTrustAnchors.length === 0) {
-    throw new TypeError("B-LT requires document/TSA signature verifiers, explicit trust providers, and explicit trust anchors.");
+  if (
+    !options ||
+    !Array.isArray(options.signatureProviders) ||
+    options.signatureProviders.length === 0 ||
+    !Array.isArray(options.timestampSignatureProviders) ||
+    options.timestampSignatureProviders.length === 0 ||
+    !options.trustProvider ||
+    !options.timestampTrustProvider ||
+    !Array.isArray(options.trustAnchors) ||
+    options.trustAnchors.length === 0 ||
+    !Array.isArray(options.timestampTrustAnchors) ||
+    options.timestampTrustAnchors.length === 0
+  ) {
+    throw new TypeError(
+      "B-LT requires document/TSA signature verifiers, explicit trust providers, and explicit trust anchors.",
+    );
   }
 }
 
 function validateMaterial(material: PAdESValidationMaterial): void {
-  if (!material || !Array.isArray(material.certificates) ||
-      !Array.isArray(material.ocspResponses) || !Array.isArray(material.crls)) {
-    throw new TypeError("Validation-material provider must return certificate, OCSP, and CRL arrays.");
+  if (
+    !material ||
+    !Array.isArray(material.certificates) ||
+    !Array.isArray(material.ocspResponses) ||
+    !Array.isArray(material.crls)
+  ) {
+    throw new TypeError(
+      "Validation-material provider must return certificate, OCSP, and CRL arrays.",
+    );
   }
   let total = 0;
   const validateCollection = (
@@ -593,21 +746,37 @@ function validateMaterial(material: PAdESValidationMaterial): void {
     values: readonly Uint8Array[],
   ): void => {
     for (const value of values) {
-      if (!(value instanceof Uint8Array) || value.length === 0 ||
-          value.length > MAX_VALIDATION_ITEM_BYTES) {
-        throw new RangeError("B-LT " + name + " must be non-empty DER bytes within the configured limit.");
+      if (
+        !(value instanceof Uint8Array) ||
+        value.length === 0 ||
+        value.length > MAX_VALIDATION_ITEM_BYTES
+      ) {
+        throw new RangeError(
+          "B-LT " +
+            name +
+            " must be non-empty DER bytes within the configured limit.",
+        );
       }
       try {
         const decoded = strictAsn1Codec.decodeDer(value, DEFAULT_ASN1_LIMITS);
-        if (decoded.tagClass !== 0 || decoded.tagNumber !== 16 || !decoded.constructed) {
+        if (
+          decoded.tagClass !== 0 ||
+          decoded.tagNumber !== 16 ||
+          !decoded.constructed
+        ) {
           throw new TypeError("Expected an ASN.1 SEQUENCE.");
         }
       } catch (error: unknown) {
-        throw new TypeError("B-LT " + name + " must be one well-formed DER value.", { cause: error });
+        throw new TypeError(
+          "B-LT " + name + " must be one well-formed DER value.",
+          { cause: error },
+        );
       }
       total += value.length;
       if (total > MAX_VALIDATION_TOTAL_BYTES) {
-        throw new RangeError("B-LT validation material exceeds the aggregate size limit.");
+        throw new RangeError(
+          "B-LT validation material exceeds the aggregate size limit.",
+        );
       }
     }
   };
@@ -616,10 +785,16 @@ function validateMaterial(material: PAdESValidationMaterial): void {
   validateCollection("CRL", material.crls);
 }
 
-function cloneMaterial(material: PAdESValidationMaterial): PAdESValidationMaterial {
+function cloneMaterial(
+  material: PAdESValidationMaterial,
+): PAdESValidationMaterial {
   return Object.freeze({
-    certificates: Object.freeze(material.certificates.map((value) => new Uint8Array(value))),
-    ocspResponses: Object.freeze(material.ocspResponses.map((value) => new Uint8Array(value))),
+    certificates: Object.freeze(
+      material.certificates.map((value) => new Uint8Array(value)),
+    ),
+    ocspResponses: Object.freeze(
+      material.ocspResponses.map((value) => new Uint8Array(value)),
+    ),
     crls: Object.freeze(material.crls.map((value) => new Uint8Array(value))),
   });
 }
@@ -632,14 +807,16 @@ function combineValidationResults(
   const ocspResponses: Uint8Array[] = [];
   const crls: Uint8Array[] = [];
   const addCertificate = (value: Uint8Array): void => {
-    if (!sameDigest(certificates, value)) certificates.push(new Uint8Array(value));
+    if (!sameDigest(certificates, value))
+      certificates.push(new Uint8Array(value));
   };
   const addEvidence = (value: Uint8Array, target: Uint8Array[]): void => {
     if (!sameDigest(target, value)) target.push(new Uint8Array(value));
   };
   for (const target of [signer, ...timestampAuthorities]) {
     for (const value of target.material.certificates) addCertificate(value);
-    for (const value of target.material.ocspResponses) addEvidence(value, ocspResponses);
+    for (const value of target.material.ocspResponses)
+      addEvidence(value, ocspResponses);
     for (const value of target.material.crls) addEvidence(value, crls);
   }
   return Object.freeze({
@@ -654,8 +831,12 @@ function mergeDssData(
   added: PdfDssValidationData,
 ): PdfDssValidationData {
   return Object.freeze({
-    certificates: Object.freeze(mergeBytes(existing.certificates, added.certificates)),
-    ocspResponses: Object.freeze(mergeBytes(existing.ocspResponses, added.ocspResponses)),
+    certificates: Object.freeze(
+      mergeBytes(existing.certificates, added.certificates),
+    ),
+    ocspResponses: Object.freeze(
+      mergeBytes(existing.ocspResponses, added.ocspResponses),
+    ),
     crls: Object.freeze(mergeBytes(existing.crls, added.crls)),
   });
 }
@@ -672,12 +853,18 @@ function mergeBytes(
   return result;
 }
 
-function sameDigest(values: readonly Uint8Array[], candidate: Uint8Array): boolean {
+function sameDigest(
+  values: readonly Uint8Array[],
+  candidate: Uint8Array,
+): boolean {
   const digest = sha256(candidate);
   return values.some((value) => equalBytes(sha256(value), digest));
 }
 
-function containsBytes(values: readonly Uint8Array[], candidate: Uint8Array): boolean {
+function containsBytes(
+  values: readonly Uint8Array[],
+  candidate: Uint8Array,
+): boolean {
   return values.some((value) => equalBytes(value, candidate));
 }
 
@@ -687,12 +874,15 @@ function findCertificate(
 ): Uint8Array | undefined {
   const matches: Uint8Array[] = [];
   for (const value of values) {
-    if (value.tagClass !== 0 || value.tagNumber !== 16 || !value.constructed) continue;
+    if (value.tagClass !== 0 || value.tagNumber !== 16 || !value.constructed)
+      continue;
     const der = strictAsn1Codec.encodeDer(value);
     if (equalBytes(sha256(der), expectedHash)) matches.push(der);
   }
   if (matches.length > 1) {
-    throw new TypeError("A signingCertificateV2 reference matches multiple embedded certificates.");
+    throw new TypeError(
+      "A signingCertificateV2 reference matches multiple embedded certificates.",
+    );
   }
   return matches[0] === undefined ? undefined : new Uint8Array(matches[0]);
 }
@@ -702,7 +892,8 @@ function indexReports(
 ): Map<string, PAdESVerificationReport> {
   const result = new Map<string, PAdESVerificationReport>();
   for (const report of reports) {
-    if (report.signatureFieldName) result.set(report.signatureFieldName, report);
+    if (report.signatureFieldName)
+      result.set(report.signatureFieldName, report);
   }
   return result;
 }
@@ -711,14 +902,18 @@ function assertValidBTBase(
   report: PAdESVerificationReport | undefined,
   fieldName: string,
 ): asserts report is PAdESVerificationReport {
-  if (!report || report.profileId !== "B-T" ||
-      report.pdfIntegrity !== "valid" ||
-      report.cryptographicSignature !== "valid" ||
-      report.timestamp !== "valid" ||
-      report.profileConformance !== "valid") {
+  if (
+    !report ||
+    report.profileId !== "B-T" ||
+    report.pdfIntegrity !== "valid" ||
+    report.cryptographicSignature !== "valid" ||
+    report.timestamp !== "valid" ||
+    report.profileConformance !== "valid"
+  ) {
     throw new TypeError(
-      'PAdES B-LT cannot augment "' + fieldName +
-      '": a valid B-T signature, timestamp, and PDF integrity are required.',
+      'PAdES B-LT cannot augment "' +
+        fieldName +
+        '": a valid B-T signature, timestamp, and PDF integrity are required.',
     );
   }
 }

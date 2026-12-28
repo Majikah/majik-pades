@@ -9,27 +9,63 @@ import {
   AlgorithmIdentifierRegistry,
   MAJIK_ALGORITHM_MAPPINGS,
 } from "../crypto/algorithm-registry.js";
-import { algorithmIdentifierMatches, type AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
+import {
+  algorithmIdentifierMatches,
+  type AlgorithmIdentifier,
+} from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
 import { extractPdfSignedBytes } from "../pdf/byte-range.js";
-import type { PreparedPdfSignature, PdfSignatureSnapshot } from "../pdf/types.js";
-import { evaluatePAdESBaselineBB, PADES_CADES_DETACHED_SUBFILTER } from "./baseline-bb.js";
+import type {
+  PreparedPdfSignature,
+  PdfSignatureSnapshot,
+} from "../pdf/types.js";
+import {
+  evaluatePAdESBaselineBB,
+  PADES_CADES_DETACHED_SUBFILTER,
+} from "./baseline-bb.js";
 import { evaluatePAdESBaselineBT } from "./baseline-bt.js";
-import { createTimeStampRequest, extractTimeStampToken } from "../timestamp/rfc3161.js";
+import {
+  createTimeStampRequest,
+  extractTimeStampToken,
+} from "../timestamp/rfc3161.js";
 import { validateTimeStampToken } from "../timestamp/validator.js";
 import { createSignatureTimeStampAttribute } from "../timestamp/attributes.js";
-import type { PAdESSigner, PAdESSignOptions, PAdESSignResult, PAdESTimestampOptions, PAdESVerifyOptions, PAdESVerificationReport } from "../../protocol/v1/types.js";
+import type {
+  PAdESSigner,
+  PAdESSignOptions,
+  PAdESSignResult,
+  PAdESTimestampOptions,
+  PAdESVerifyOptions,
+  PAdESVerificationReport,
+} from "../../protocol/v1/types.js";
 import { KEY_ALGORITHMS, KeyId } from "@majikah/majik-key";
 import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
-import { createPadesSignedAttributes, encodeSignedAttributesForSignature, readMessageDigestAttribute, readSigningCertificateV2Hash } from "../cms/attributes.js";
-import { encodeCmsSignedData, decodeCmsSignedData, getDerElementLength } from "../cms/codec.js";
+import {
+  createPadesSignedAttributes,
+  encodeSignedAttributesForSignature,
+  readMessageDigestAttribute,
+  readSigningCertificateV2Hash,
+} from "../cms/attributes.js";
+import {
+  encodeCmsSignedData,
+  decodeCmsSignedData,
+  getDerElementLength,
+} from "../cms/codec.js";
 import { validatePadesCmsStructure } from "../cms/validate.js";
-import { CMS_OIDS, type CmsAlgorithmIdentifier, type CmsSignedData, type CmsSignerInfo } from "../cms/types.js";
+import {
+  CMS_OIDS,
+  type CmsAlgorithmIdentifier,
+  type CmsSignedData,
+  type CmsSignerInfo,
+} from "../cms/types.js";
 import { UNIVERSAL } from "../cms/asn1-helpers.js";
 import { UnsupportedOperationError } from "../errors.js";
-import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js";
+import type {
+  PAdESDiagnostic,
+  VerificationStatus,
+} from "../validation/types.js";
 
 const DEFAULT_CONTENTS_CAPACITY = 16 * 1024;
 
@@ -70,7 +106,8 @@ export class PAdESBaselineService {
     this.#certificates = certificates;
     this.#codec = options.codec ?? strictAsn1Codec;
     this.#now = options.now ?? (() => new Date());
-    this.#algorithmIdentifiers = options[ALGORITHM_REGISTRY_OVERRIDE] ?? ALGORITHM_IDENTIFIER_REGISTRY;
+    this.#algorithmIdentifiers =
+      options[ALGORITHM_REGISTRY_OVERRIDE] ?? ALGORITHM_IDENTIFIER_REGISTRY;
     Object.freeze(this);
   }
 
@@ -82,7 +119,9 @@ export class PAdESBaselineService {
   ): Promise<PAdESSignResult> {
     const isBaselineBT = options.profile === "B-T";
     if (options.profile !== "B-B" && !isBaselineBT) {
-      throw new UnsupportedOperationError("PAdES " + options.profile + " signing");
+      throw new UnsupportedOperationError(
+        "PAdES " + options.profile + " signing",
+      );
     }
     if (isBaselineBT !== (options.timestamp !== undefined)) {
       throw new TypeError(
@@ -94,21 +133,39 @@ export class PAdESBaselineService {
     if (!(document instanceof Uint8Array) || document.length === 0) {
       throw new TypeError("PDF document must be a non-empty Uint8Array.");
     }
-    if (!signer || !signer.provider || !signer.keyProvider || !signer.keyReference) {
-      throw new TypeError("PAdES signing requires a certificate, signature provider, key provider, and key reference.");
+    if (
+      !signer ||
+      !signer.provider ||
+      !signer.keyProvider ||
+      !signer.keyReference
+    ) {
+      throw new TypeError(
+        "PAdES signing requires a certificate, signature provider, key provider, and key reference.",
+      );
     }
-    if (!(signer.certificate instanceof Uint8Array) || signer.certificate.length === 0) {
-      throw new TypeError("A DER-encoded X.509 signer certificate is required.");
+    if (
+      !(signer.certificate instanceof Uint8Array) ||
+      signer.certificate.length === 0
+    ) {
+      throw new TypeError(
+        "A DER-encoded X.509 signer certificate is required.",
+      );
     }
 
     const metadata = await this.#certificates.inspect(signer.certificate);
     this.#assertCertificateTime(metadata, this.#now());
     if (metadata.isCa === true) {
-      throw new TypeError("A CA certificate cannot be used as a PAdES end-entity signer certificate.");
+      throw new TypeError(
+        "A CA certificate cannot be used as a PAdES end-entity signer certificate.",
+      );
     }
-    if (!metadata.keyUsage.includes("digitalSignature") &&
-        !metadata.keyUsage.includes("contentCommitment")) {
-      throw new TypeError("The signer certificate must permit digitalSignature or contentCommitment key usage.");
+    if (
+      !metadata.keyUsage.includes("digitalSignature") &&
+      !metadata.keyUsage.includes("contentCommitment")
+    ) {
+      throw new TypeError(
+        "The signer certificate must permit digitalSignature or contentCommitment key usage.",
+      );
     }
 
     const keyId = signer.keyReference.keyId;
@@ -119,9 +176,15 @@ export class PAdESBaselineService {
       keyDefinition.purpose !== "signature" ||
       !keyDefinition.implemented ||
       (keyDefinition.status !== "stable" &&
-        !(keyDefinition.status === "experimental" && options.allowExperimentalAlgorithms === true))
+        !(
+          keyDefinition.status === "experimental" &&
+          options.allowExperimentalAlgorithms === true
+        ))
     ) {
-      throw new TypeError("Majik Key does not expose this key as an eligible implemented signing algorithm: " + keyId);
+      throw new TypeError(
+        "Majik Key does not expose this key as an eligible implemented signing algorithm: " +
+          keyId,
+      );
     }
 
     const handler = SIGNATURE_HANDLER_REGISTRY.get(keyId);
@@ -132,7 +195,9 @@ export class PAdESBaselineService {
       handler.status !== keyDefinition.status ||
       signer.provider.id !== "majik-signature:" + keyId
     ) {
-      throw new TypeError("PAdES signing requires the matching registered Majik Signature low-level handler.");
+      throw new TypeError(
+        "PAdES signing requires the matching registered Majik Signature low-level handler.",
+      );
     }
 
     const mapping = this.#algorithmIdentifiers.resolveForKey(keyId);
@@ -142,20 +207,49 @@ export class PAdESBaselineService {
       mapping.digestAlgorithms.length !== 1 ||
       !DIGEST_ALGORITHM_REGISTRY.get(mapping.digestAlgorithms[0]!)
     ) {
-      throw new TypeError("The selected Majik Key algorithm has no single registered digest mapping for PAdES " + options.profile + ".");
+      throw new TypeError(
+        "The selected Majik Key algorithm has no single registered digest mapping for PAdES " +
+          options.profile +
+          ".",
+      );
     }
     const digestAlgorithmOid = mapping.digestAlgorithms[0]!;
-    const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.require(digestAlgorithmOid);
-    if (!algorithmIdentifierMatches(signer.provider.algorithm, mapping.signatureAlgorithm)) {
-      throw new TypeError("SignatureProvider AlgorithmIdentifier does not match the selected Majik Key mapping.");
+    const digestDescriptor =
+      DIGEST_ALGORITHM_REGISTRY.require(digestAlgorithmOid);
+    if (
+      !algorithmIdentifierMatches(
+        signer.provider.algorithm,
+        mapping.signatureAlgorithm,
+      )
+    ) {
+      throw new TypeError(
+        "SignatureProvider AlgorithmIdentifier does not match the selected Majik Key mapping.",
+      );
     }
-    if (!algorithmIdentifierMatches(metadata.publicKeyAlgorithm, mapping.subjectPublicKeyInfoAlgorithm)) {
-      throw new TypeError("Signer certificate SubjectPublicKeyInfo algorithm does not match the selected Majik Key algorithm.");
+    if (
+      !algorithmIdentifierMatches(
+        metadata.publicKeyAlgorithm,
+        mapping.subjectPublicKeyInfoAlgorithm,
+      )
+    ) {
+      throw new TypeError(
+        "Signer certificate SubjectPublicKeyInfo algorithm does not match the selected Majik Key algorithm.",
+      );
     }
-    const publicKey = await signer.keyProvider.getPublicKey(signer.keyReference);
-    if (!(publicKey instanceof Uint8Array) || publicKey.length === 0 ||
-        !(await this.#certificates.matchesPublicKey(signer.certificate, publicKey))) {
-      throw new TypeError("Signer certificate public key does not match the selected Majik Key.");
+    const publicKey = await signer.keyProvider.getPublicKey(
+      signer.keyReference,
+    );
+    if (
+      !(publicKey instanceof Uint8Array) ||
+      publicKey.length === 0 ||
+      !(await this.#certificates.matchesPublicKey(
+        signer.certificate,
+        publicKey,
+      ))
+    ) {
+      throw new TypeError(
+        "Signer certificate public key does not match the selected Majik Key.",
+      );
     }
 
     const prepared = await this.#pdf.prepareIncrementalSignature(
@@ -166,29 +260,60 @@ export class PAdESBaselineService {
     const signedBytes = getPreparedSignedBytes(prepared);
     const digest = createDigest(digestAlgorithmOid, signedBytes);
     if (digest.length !== digestDescriptor.outputLength) {
-      throw new TypeError("The selected digest implementation returned an invalid output length.");
+      throw new TypeError(
+        "The selected digest implementation returned an invalid output length.",
+      );
     }
     const certificateHash = hashSha256(signer.certificate);
     const attributes = createPadesSignedAttributes(digest, certificateHash);
-    const signedAttributes = encodeSignedAttributesForSignature(attributes, this.#codec);
-    const signature = await signer.provider.sign(signedAttributes, signer.keyReference);
+    const signedAttributes = encodeSignedAttributesForSignature(
+      attributes,
+      this.#codec,
+    );
+    const signature = await signer.provider.sign(
+      signedAttributes,
+      signer.keyReference,
+    );
     if (!(signature instanceof Uint8Array) || signature.length === 0) {
-      throw new TypeError("SignatureProvider returned an empty or invalid signature value.");
+      throw new TypeError(
+        "SignatureProvider returned an empty or invalid signature value.",
+      );
     }
-    if (!(await signer.provider.verify(signedAttributes, signature, metadata.publicKey))) {
-      throw new TypeError("SignatureProvider output does not verify with the supplied signer certificate public key.");
+    if (
+      !(await signer.provider.verify(
+        signedAttributes,
+        signature,
+        metadata.publicKey,
+      ))
+    ) {
+      throw new TypeError(
+        "SignatureProvider output does not verify with the supplied signer certificate public key.",
+      );
     }
-    const timestampAttribute = options.timestamp === undefined
-      ? undefined
-      : await this.#requestSignatureTimestamp(signature, digestAlgorithmOid, options.timestamp);
+    const timestampAttribute =
+      options.timestamp === undefined
+        ? undefined
+        : await this.#requestSignatureTimestamp(
+            signature,
+            digestAlgorithmOid,
+            options.timestamp,
+          );
 
-    const certificateValue = this.#codec.decodeDer(signer.certificate, DEFAULT_ASN1_LIMITS);
+    const certificateValue = this.#codec.decodeDer(
+      signer.certificate,
+      DEFAULT_ASN1_LIMITS,
+    );
     const issuerNameDer = metadata.issuerNameDer;
     if (!issuerNameDer || issuerNameDer.length === 0) {
-      throw new TypeError("CertificateProvider must expose the DER-encoded issuer Name for CMS SignerIdentifier construction.");
+      throw new TypeError(
+        "CertificateProvider must expose the DER-encoded issuer Name for CMS SignerIdentifier construction.",
+      );
     }
     const issuer = this.#codec.decodeDer(issuerNameDer, DEFAULT_ASN1_LIMITS);
-    const signatureAlgorithm = toCmsAlgorithmIdentifier(signer.provider.algorithm, this.#codec);
+    const signatureAlgorithm = toCmsAlgorithmIdentifier(
+      signer.provider.algorithm,
+      this.#codec,
+    );
     const signerInfo: CmsSignerInfo = Object.freeze({
       version: 1,
       signerIdentifier: Object.freeze({
@@ -206,15 +331,21 @@ export class PAdESBaselineService {
     });
     const signedData: CmsSignedData = Object.freeze({
       version: 1,
-      digestAlgorithms: Object.freeze([Object.freeze({ oid: digestAlgorithmOid })]),
-      encapContentInfo: Object.freeze({ contentType: CMS_OIDS.contentTypeData }),
+      digestAlgorithms: Object.freeze([
+        Object.freeze({ oid: digestAlgorithmOid }),
+      ]),
+      encapContentInfo: Object.freeze({
+        contentType: CMS_OIDS.contentTypeData,
+      }),
       certificates: Object.freeze([certificateValue]),
       signerInfos: Object.freeze([signerInfo]),
     });
     const cmsValidation = validatePadesCmsStructure(signedData);
     if (!cmsValidation.valid) {
-      throw new TypeError("Generated CMS SignedData failed PAdES validation: " +
-        cmsValidation.diagnostics.map((item) => item.code).join(", "));
+      throw new TypeError(
+        "Generated CMS SignedData failed PAdES validation: " +
+          cmsValidation.diagnostics.map((item) => item.code).join(", "),
+      );
     }
 
     const profileInput = {
@@ -250,31 +381,55 @@ export class PAdESBaselineService {
     options: PAdESTimestampOptions,
   ): Promise<import("../cms/types.js").CmsAttribute> {
     const timeoutMs = options.timeoutMs;
-    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120_000) {
-      throw new RangeError("RFC 3161 TSA timeoutMs must be between 100 and 120000 milliseconds.");
+    if (
+      !Number.isSafeInteger(timeoutMs) ||
+      timeoutMs < 100 ||
+      timeoutMs > 120_000
+    ) {
+      throw new RangeError(
+        "RFC 3161 TSA timeoutMs must be between 100 and 120000 milliseconds.",
+      );
     }
     const maxAttempts = options.maxAttempts ?? 1;
-    if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3) {
-      throw new RangeError("RFC 3161 maxAttempts must be an integer from 1 to 3.");
+    if (
+      !Number.isSafeInteger(maxAttempts) ||
+      maxAttempts < 1 ||
+      maxAttempts > 3
+    ) {
+      throw new RangeError(
+        "RFC 3161 maxAttempts must be an integer from 1 to 3.",
+      );
     }
     if (options.nonce !== undefined && maxAttempts !== 1) {
-      throw new TypeError("A caller-supplied RFC 3161 nonce cannot be reused across retries.");
+      throw new TypeError(
+        "A caller-supplied RFC 3161 nonce cannot be reused across retries.",
+      );
     }
-    if (options.signatureProviders.length === 0 || options.trustAnchors.length === 0) {
-      throw new TypeError("PAdES B-T signing requires TSA signature providers and explicit trust anchors.");
+    if (
+      options.signatureProviders.length === 0 ||
+      options.trustAnchors.length === 0
+    ) {
+      throw new TypeError(
+        "PAdES B-T signing requires TSA signature providers and explicit trust anchors.",
+      );
     }
 
     let responseDer: Uint8Array | undefined;
     let request: ReturnType<typeof createTimeStampRequest> | undefined;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      request = createTimeStampRequest({
-        digestAlgorithmOid,
-        messageImprint: createDigest(digestAlgorithmOid, signature),
-        ...(options.policyOid === undefined ? {} : { policyOid: options.policyOid }),
-        ...(attempt === 1 && options.nonce !== undefined
-          ? { nonce: options.nonce }
-          : {}),
-      }, this.#codec);
+      request = createTimeStampRequest(
+        {
+          digestAlgorithmOid,
+          messageImprint: createDigest(digestAlgorithmOid, signature),
+          ...(options.policyOid === undefined
+            ? {}
+            : { policyOid: options.policyOid }),
+          ...(attempt === 1 && options.nonce !== undefined
+            ? { nonce: options.nonce }
+            : {}),
+        },
+        this.#codec,
+      );
       try {
         responseDer = await requestTsaWithTimeout(
           options.tsaProvider,
@@ -285,8 +440,10 @@ export class PAdESBaselineService {
       } catch (error: unknown) {
         if (attempt === maxAttempts) {
           throw new TypeError(
-            "RFC 3161 TSA transport failed after " + attempt + " attempt(s): " +
-            errorMessage(error),
+            "RFC 3161 TSA transport failed after " +
+              attempt +
+              " attempt(s): " +
+              errorMessage(error),
           );
         }
       }
@@ -303,14 +460,18 @@ export class PAdESBaselineService {
       certificateProvider: this.#certificates,
       trustProvider: options.trustProvider,
       trustAnchors: options.trustAnchors,
-      ...(options.intermediates === undefined ? {} : { intermediates: options.intermediates }),
+      ...(options.intermediates === undefined
+        ? {}
+        : { intermediates: options.intermediates }),
       expectedRequest: request,
       codec: this.#codec,
     });
     if (validation.status !== "valid") {
       throw new TypeError(
         "RFC 3161 token did not pass signature, imprint, certificate, and trust validation: " +
-        validation.diagnostics.map((item) => item.code + ": " + item.message).join("; "),
+          validation.diagnostics
+            .map((item) => item.code + ": " + item.message)
+            .join("; "),
       );
     }
     return createSignatureTimeStampAttribute(token, this.#codec);
@@ -324,7 +485,14 @@ export class PAdESBaselineService {
     const snapshot = await this.#pdf.inspect(document);
     const reports: PAdESVerificationReport[] = [];
     for (const signature of snapshot.signatures) {
-      reports.push(await this.#verifyOne(document, snapshot.revisionCount, signature, options));
+      reports.push(
+        await this.#verifyOne(
+          document,
+          snapshot.revisionCount,
+          signature,
+          options,
+        ),
+      );
     }
     return Object.freeze(reports);
   }
@@ -340,7 +508,9 @@ export class PAdESBaselineService {
       code: string,
       message: string,
       severity: "info" | "warning" | "error" = "warning",
-    ): void => { diagnostics.push(Object.freeze({ code, message, severity })); };
+    ): void => {
+      diagnostics.push(Object.freeze({ code, message, severity }));
+    };
 
     let pdfIntegrity: VerificationStatus = "indeterminate";
     let cryptographicSignature: VerificationStatus = "indeterminate";
@@ -357,7 +527,10 @@ export class PAdESBaselineService {
 
     try {
       const revisionLength = signature.byteRange[2] + signature.byteRange[3];
-      const gap = { start: signature.byteRange[1], end: signature.byteRange[2] };
+      const gap = {
+        start: signature.byteRange[1],
+        end: signature.byteRange[2],
+      };
       const signedBytes = extractPdfSignedBytes(
         document,
         signature.byteRange,
@@ -370,42 +543,87 @@ export class PAdESBaselineService {
         signature.contents.subarray(0, derLength),
         this.#codec,
       );
-      const signer = signedData.signerInfos.length === 1 ? signedData.signerInfos[0] : undefined;
+      const signer =
+        signedData.signerInfos.length === 1
+          ? signedData.signerInfos[0]
+          : undefined;
       if (!signer) {
-        throw new TypeError("PAdES PDF signature must contain exactly one CMS SignerInfo.");
+        throw new TypeError(
+          "PAdES PDF signature must contain exactly one CMS SignerInfo.",
+        );
       }
       const timestampAttributes = (signer.unsignedAttributes ?? []).filter(
-        (attribute) => attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
+        (attribute) =>
+          attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
       );
       hasTimestampAttributes = timestampAttributes.length > 0;
 
-      signatureAlgorithm = fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec);
-      digestAlgorithm = fromCmsAlgorithmIdentifier(signer.digestAlgorithm, this.#codec);
+      signatureAlgorithm = fromCmsAlgorithmIdentifier(
+        signer.signatureAlgorithm,
+        this.#codec,
+      );
+      digestAlgorithm = fromCmsAlgorithmIdentifier(
+        signer.digestAlgorithm,
+        this.#codec,
+      );
       const cmsStructure = validatePadesCmsStructure(signedData);
       if (!cmsStructure.valid) {
-        addDiagnostic("CMS_STRUCTURE_INVALID", cmsStructure.diagnostics.map((item) => item.code).join(", "), "error");
+        addDiagnostic(
+          "CMS_STRUCTURE_INVALID",
+          cmsStructure.diagnostics.map((item) => item.code).join(", "),
+          "error",
+        );
       }
 
-      const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.get(signer.digestAlgorithm.oid);
-      if (!digestDescriptor || signer.digestAlgorithm.parameters !== undefined) {
-        addDiagnostic("DIGEST_UNSUPPORTED", "The CMS digest algorithm is not registered or has unsupported parameters.", "error");
+      const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.get(
+        signer.digestAlgorithm.oid,
+      );
+      if (
+        !digestDescriptor ||
+        signer.digestAlgorithm.parameters !== undefined
+      ) {
+        addDiagnostic(
+          "DIGEST_UNSUPPORTED",
+          "The CMS digest algorithm is not registered or has unsupported parameters.",
+          "error",
+        );
         pdfIntegrity = "unsupported";
         messageDigestValid = undefined;
       } else {
-        const expectedDigest = createDigest(signer.digestAlgorithm.oid, signedBytes);
-        const actualDigest = readMessageDigestAttribute(signer.signedAttributes ?? []);
-        messageDigestValid = expectedDigest.length === digestDescriptor.outputLength &&
+        const expectedDigest = createDigest(
+          signer.digestAlgorithm.oid,
+          signedBytes,
+        );
+        const actualDigest = readMessageDigestAttribute(
+          signer.signedAttributes ?? [],
+        );
+        messageDigestValid =
+          expectedDigest.length === digestDescriptor.outputLength &&
           actualDigest.length === digestDescriptor.outputLength &&
           equalBytes(expectedDigest, actualDigest);
         pdfIntegrity = messageDigestValid ? "valid" : "invalid";
-        if (!messageDigestValid) addDiagnostic("PDF_BYTE_RANGE_DIGEST_MISMATCH", "The signed messageDigest attribute does not match the PDF ByteRange bytes.", "error");
+        if (!messageDigestValid)
+          addDiagnostic(
+            "PDF_BYTE_RANGE_DIGEST_MISMATCH",
+            "The signed messageDigest attribute does not match the PDF ByteRange bytes.",
+            "error",
+          );
       }
 
-      const certificateHash = readSigningCertificateV2Hash(signer.signedAttributes ?? []);
-      const signerCertificate = await this.#findSignerCertificate(signedData, certificateHash);
+      const certificateHash = readSigningCertificateV2Hash(
+        signer.signedAttributes ?? [],
+      );
+      const signerCertificate = await this.#findSignerCertificate(
+        signedData,
+        certificateHash,
+      );
       certificateBindingValid = signerCertificate !== undefined;
       if (!signerCertificate) {
-        addDiagnostic("SIGNER_CERTIFICATE_NOT_FOUND", "No embedded X.509 certificate matches the signingCertificateV2 certificate hash.", "error");
+        addDiagnostic(
+          "SIGNER_CERTIFICATE_NOT_FOUND",
+          "No embedded X.509 certificate matches the signingCertificateV2 certificate hash.",
+          "error",
+        );
       } else {
         certificateBindingValid = certificateIdentifierMatches(
           signer.signerIdentifier,
@@ -418,53 +636,89 @@ export class PAdESBaselineService {
             signerCertificate.metadata.keyUsage.includes("contentCommitment"));
         if (!certificateUsageValid) {
           certificateKeyMatch = false;
-          addDiagnostic("SIGNER_CERTIFICATE_KEY_USAGE", "The signer certificate does not permit digitalSignature or contentCommitment usage.", "error");
+          addDiagnostic(
+            "SIGNER_CERTIFICATE_KEY_USAGE",
+            "The signer certificate does not permit digitalSignature or contentCommitment usage.",
+            "error",
+          );
         }
         if (!certificateBindingValid) {
-          addDiagnostic("SIGNER_IDENTIFIER_MISMATCH", "CMS SignerIdentifier does not identify the certificate bound by signingCertificateV2.", "error");
+          addDiagnostic(
+            "SIGNER_IDENTIFIER_MISMATCH",
+            "CMS SignerIdentifier does not identify the certificate bound by signingCertificateV2.",
+            "error",
+          );
         }
 
         const provider = (options.signatureProviders ?? []).find((candidate) =>
-          cmsAlgorithmMatchesProvider(signer.signatureAlgorithm, candidate, this.#codec),
+          cmsAlgorithmMatchesProvider(
+            signer.signatureAlgorithm,
+            candidate,
+            this.#codec,
+          ),
         );
         const mapping = this.#algorithmIdentifiers.resolveIdentifier(
           fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec),
         );
-        const mappedKeyDefinition = mapping === undefined
-          ? undefined
-          : KEY_ALGORITHMS[mapping.keyId as KeyId];
-        const mappedLifecycleAllowed = mappedKeyDefinition !== undefined &&
+        const mappedKeyDefinition =
+          mapping === undefined
+            ? undefined
+            : KEY_ALGORITHMS[mapping.keyId as KeyId];
+        const mappedLifecycleAllowed =
+          mappedKeyDefinition !== undefined &&
           mappedKeyDefinition.purpose === "signature" &&
           mappedKeyDefinition.implemented &&
           (mappedKeyDefinition.status === "stable" ||
-            (mappedKeyDefinition.status === "experimental" && options.allowExperimentalAlgorithms === true));
-        const mappedCertificateKeyMatch = mapping !== undefined &&
+            (mappedKeyDefinition.status === "experimental" &&
+              options.allowExperimentalAlgorithms === true));
+        const mappedCertificateKeyMatch =
+          mapping !== undefined &&
           algorithmIdentifierMatches(
             signerCertificate.metadata.publicKeyAlgorithm,
             mapping.subjectPublicKeyInfoAlgorithm,
           );
-        const mappedAllowed = mapping !== undefined &&
+        const mappedAllowed =
+          mapping !== undefined &&
           mappedLifecycleAllowed &&
-          mapping.permittedProfiles.includes(hasTimestampAttributes ? "B-T" : "B-B") &&
+          mapping.permittedProfiles.includes(
+            hasTimestampAttributes ? "B-T" : "B-B",
+          ) &&
           mapping.digestAlgorithms.includes(signer.digestAlgorithm.oid) &&
           signer.digestAlgorithm.parameters === undefined &&
           mappedCertificateKeyMatch;
-        const externallyAllowed = mapping === undefined &&
-          (options.additionalPermittedAlgorithms ?? []).some(
-          (allowed) => algorithmIdentifierMatches(allowed, fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec)),
-        );
+        const externallyAllowed =
+          mapping === undefined &&
+          (options.additionalPermittedAlgorithms ?? []).some((allowed) =>
+            algorithmIdentifierMatches(
+              allowed,
+              fromCmsAlgorithmIdentifier(
+                signer.signatureAlgorithm,
+                this.#codec,
+              ),
+            ),
+          );
         algorithmAllowed = mappedAllowed || externallyAllowed;
-        certificateKeyMatch = mappedCertificateKeyMatch || (mapping === undefined && externallyAllowed)
-          ? undefined
-          : false;
+        certificateKeyMatch =
+          mappedCertificateKeyMatch ||
+          (mapping === undefined && externallyAllowed)
+            ? undefined
+            : false;
 
         if (!algorithmAllowed) {
-          addDiagnostic("SIGNATURE_ALGORITHM_NOT_PERMITTED", "The CMS signature algorithm is not enabled by the Majik registry or the caller's explicit external-algorithm policy.", "error");
+          addDiagnostic(
+            "SIGNATURE_ALGORITHM_NOT_PERMITTED",
+            "The CMS signature algorithm is not enabled by the Majik registry or the caller's explicit external-algorithm policy.",
+            "error",
+          );
         }
 
         if (!provider) {
           cryptographicSignature = "unsupported";
-          addDiagnostic("SIGNATURE_PROVIDER_UNAVAILABLE", "No explicitly registered SignatureProvider matches the exact CMS signature AlgorithmIdentifier.", "warning");
+          addDiagnostic(
+            "SIGNATURE_PROVIDER_UNAVAILABLE",
+            "No explicitly registered SignatureProvider matches the exact CMS signature AlgorithmIdentifier.",
+            "warning",
+          );
         } else {
           try {
             const signedAttributes = encodeSignedAttributesForSignature(
@@ -478,14 +732,28 @@ export class PAdESBaselineService {
             );
             cryptographicSignature = verified ? "valid" : "invalid";
             certificateKeyMatch = verified && certificateUsageValid;
-            if (!verified) addDiagnostic("CRYPTOGRAPHIC_SIGNATURE_INVALID", "The CMS signature value does not verify with the embedded signer's public key.", "error");
+            if (!verified)
+              addDiagnostic(
+                "CRYPTOGRAPHIC_SIGNATURE_INVALID",
+                "The CMS signature value does not verify with the embedded signer's public key.",
+                "error",
+              );
           } catch (error: unknown) {
             cryptographicSignature = "indeterminate";
-            addDiagnostic("SIGNATURE_PROVIDER_ERROR", errorMessage(error), "warning");
+            addDiagnostic(
+              "SIGNATURE_PROVIDER_ERROR",
+              errorMessage(error),
+              "warning",
+            );
           }
         }
 
-        certificatePath = await this.#validateTrust(signerCertificate.der, signerCertificate.metadata, options, addDiagnostic);
+        certificatePath = await this.#validateTrust(
+          signerCertificate.der,
+          signerCertificate.metadata,
+          options,
+          addDiagnostic,
+        );
       }
 
       if (hasTimestampAttributes) {
@@ -522,11 +790,15 @@ export class PAdESBaselineService {
             );
             if (timestampValidation.status === "invalid") {
               timestampStatus = "invalid";
-            } else if (timestampValidation.status === "unsupported" &&
-                timestampStatus !== "invalid") {
+            } else if (
+              timestampValidation.status === "unsupported" &&
+              timestampStatus !== "invalid"
+            ) {
               timestampStatus = "unsupported";
-            } else if (timestampValidation.status === "indeterminate" &&
-                timestampStatus === "valid") {
+            } else if (
+              timestampValidation.status === "indeterminate" &&
+              timestampStatus === "valid"
+            ) {
               timestampStatus = "indeterminate";
             }
             for (const item of timestampValidation.diagnostics) {
@@ -554,11 +826,12 @@ export class PAdESBaselineService {
       const profileResult = hasTimestampAttributes
         ? evaluatePAdESBaselineBT({ ...profileInput, timestampStatus })
         : evaluatePAdESBaselineBB(profileInput);
-      profileConformance = profileResult.status === "conformant"
-        ? "valid"
-        : profileResult.status === "non-conformant"
-          ? "invalid"
-          : "indeterminate";
+      profileConformance =
+        profileResult.status === "conformant"
+          ? "valid"
+          : profileResult.status === "non-conformant"
+            ? "invalid"
+            : "indeterminate";
       for (const item of profileResult.diagnostics) {
         addDiagnostic(item.code, item.message, "error");
       }
@@ -566,22 +839,40 @@ export class PAdESBaselineService {
       pdfIntegrity = "invalid";
       cryptographicSignature = "indeterminate";
       profileConformance = "invalid";
-      addDiagnostic("PADES_SIGNATURE_PARSE_ERROR", errorMessage(error), "error");
+      addDiagnostic(
+        "PADES_SIGNATURE_PARSE_ERROR",
+        errorMessage(error),
+        "error",
+      );
     }
 
     const documentModifications: VerificationStatus =
-      signature.revision === documentRevisionCount
-        ? "valid"
-        : "indeterminate";
+      signature.revision === documentRevisionCount ? "valid" : "indeterminate";
     if (documentModifications === "indeterminate") {
-      addDiagnostic("LATER_PDF_REVISIONS_PRESENT", "The PDF contains later revisions; this B-B verifier does not make a DocMDP-based modification-acceptance determination.", "warning");
+      addDiagnostic(
+        "LATER_PDF_REVISIONS_PRESENT",
+        "The PDF contains later revisions; this B-B verifier does not make a DocMDP-based modification-acceptance determination.",
+        "warning",
+      );
     }
     if (certificatePath === "indeterminate") {
-      addDiagnostic("CERTIFICATE_TRUST_NOT_ESTABLISHED", "Certificate trust is indeterminate unless the caller supplies trust anchors, validation time, and a TrustProvider. An embedded signer certificate is not a trust anchor.", "warning");
+      addDiagnostic(
+        "CERTIFICATE_TRUST_NOT_ESTABLISHED",
+        "Certificate trust is indeterminate unless the caller supplies trust anchors, validation time, and a TrustProvider. An embedded signer certificate is not a trust anchor.",
+        "warning",
+      );
     }
-    addDiagnostic("REVOCATION_NOT_EVALUATED", "This B-B/B-T verifier does not perform revocation evaluation; no revocation status is asserted.", "info");
+    addDiagnostic(
+      "REVOCATION_NOT_EVALUATED",
+      "This B-B/B-T verifier does not perform revocation evaluation; no revocation status is asserted.",
+      "info",
+    );
     if (!hasTimestampAttributes) {
-      addDiagnostic("TIMESTAMP_NOT_EVALUATED", "No RFC 3161 signature-time-stamp attribute is present; this signature is evaluated as B-B.", "info");
+      addDiagnostic(
+        "TIMESTAMP_NOT_EVALUATED",
+        "No RFC 3161 signature-time-stamp attribute is present; this signature is evaluated as B-B.",
+        "info",
+      );
     }
 
     const overall: VerificationStatus =
@@ -618,10 +909,20 @@ export class PAdESBaselineService {
   async #findSignerCertificate(
     signedData: CmsSignedData,
     expectedHash: Uint8Array,
-  ): Promise<{ readonly der: Uint8Array; readonly metadata: CertificateMetadata } | undefined> {
-    const matches: { readonly der: Uint8Array; readonly metadata: CertificateMetadata }[] = [];
+  ): Promise<
+    | { readonly der: Uint8Array; readonly metadata: CertificateMetadata }
+    | undefined
+  > {
+    const matches: {
+      readonly der: Uint8Array;
+      readonly metadata: CertificateMetadata;
+    }[] = [];
     for (const value of signedData.certificates ?? []) {
-      if (value.tagClass !== 0 || value.tagNumber !== UNIVERSAL.sequence || !value.constructed) {
+      if (
+        value.tagClass !== 0 ||
+        value.tagNumber !== UNIVERSAL.sequence ||
+        !value.constructed
+      ) {
         continue;
       }
       const der = this.#codec.encodeDer(value);
@@ -636,19 +937,38 @@ export class PAdESBaselineService {
     certificate: Uint8Array,
     metadata: CertificateMetadata,
     options: PAdESVerifyOptions,
-    addDiagnostic: (code: string, message: string, severity?: "info" | "warning" | "error") => void,
+    addDiagnostic: (
+      code: string,
+      message: string,
+      severity?: "info" | "warning" | "error",
+    ) => void,
   ): Promise<VerificationStatus> {
     const provider = options.trustProvider;
     const anchors = options.trustAnchors ?? [];
     const validationTime = options.validationTime;
-    if (validationTime !== undefined && Number.isFinite(validationTime.getTime()) &&
-        (validationTime.getTime() < metadata.notBefore.getTime() ||
-          validationTime.getTime() > metadata.notAfter.getTime())) {
-      addDiagnostic("SIGNER_CERTIFICATE_EXPIRED", "The signer certificate is not valid at the requested validation time.", "error");
+    if (
+      validationTime !== undefined &&
+      Number.isFinite(validationTime.getTime()) &&
+      (validationTime.getTime() < metadata.notBefore.getTime() ||
+        validationTime.getTime() > metadata.notAfter.getTime())
+    ) {
+      addDiagnostic(
+        "SIGNER_CERTIFICATE_EXPIRED",
+        "The signer certificate is not valid at the requested validation time.",
+        "error",
+      );
       return "invalid";
     }
-    if (!provider || anchors.length === 0 || !validationTime || !Number.isFinite(validationTime.getTime())) {
-      addDiagnostic("TRUST_INPUTS_MISSING", "Path validation requires an injected TrustProvider, explicit trust anchors, and a valid validationTime.");
+    if (
+      !provider ||
+      anchors.length === 0 ||
+      !validationTime ||
+      !Number.isFinite(validationTime.getTime())
+    ) {
+      addDiagnostic(
+        "TRUST_INPUTS_MISSING",
+        "Path validation requires an injected TrustProvider, explicit trust anchors, and a valid validationTime.",
+      );
       return "indeterminate";
     }
     try {
@@ -666,9 +986,11 @@ export class PAdESBaselineService {
   }
 
   #assertCertificateTime(metadata: CertificateMetadata, now: Date): void {
-    if (!Number.isFinite(now.getTime()) ||
-        now.getTime() < metadata.notBefore.getTime() ||
-        now.getTime() > metadata.notAfter.getTime()) {
+    if (
+      !Number.isFinite(now.getTime()) ||
+      now.getTime() < metadata.notBefore.getTime() ||
+      now.getTime() > metadata.notAfter.getTime()
+    ) {
       throw new TypeError("Signer certificate is not currently valid.");
     }
   }
@@ -677,7 +999,7 @@ export class PAdESBaselineService {
 function getPreparedSignedBytes(prepared: PreparedPdfSignature): Uint8Array {
   const gap = {
     start: prepared.contentsOffset,
-    end: prepared.contentsOffset + (prepared.contentsCapacity * 2) + 2,
+    end: prepared.contentsOffset + prepared.contentsCapacity * 2 + 2,
   };
   return extractPdfSignedBytes(
     prepared.document,
@@ -747,15 +1069,25 @@ function certificateIdentifierMatches(
   codec: Asn1Codec,
 ): boolean {
   if (signerIdentifier.kind === "subject-key-identifier") {
-    return metadata.subjectKeyIdentifier !== undefined &&
-      equalBytes(signerIdentifier.subjectKeyIdentifier, metadata.subjectKeyIdentifier);
+    return (
+      metadata.subjectKeyIdentifier !== undefined &&
+      equalBytes(
+        signerIdentifier.subjectKeyIdentifier,
+        metadata.subjectKeyIdentifier,
+      )
+    );
   }
   if (!metadata.issuerNameDer) return false;
   const issuer = codec.decodeDer(metadata.issuerNameDer, DEFAULT_ASN1_LIMITS);
   const issuerBytes = codec.encodeDer(issuer);
   const signerIssuerBytes = codec.encodeDer(signerIdentifier.issuer);
-  return equalBytes(issuerBytes, signerIssuerBytes) &&
-    equalBytes(normalizeSerial(signerIdentifier.serialNumber), metadata.serialNumber);
+  return (
+    equalBytes(issuerBytes, signerIssuerBytes) &&
+    equalBytes(
+      normalizeSerial(signerIdentifier.serialNumber),
+      metadata.serialNumber,
+    )
+  );
 }
 
 function normalizeSerial(value: Uint8Array): Uint8Array {
@@ -767,7 +1099,9 @@ function normalizeSerial(value: Uint8Array): Uint8Array {
 function assertZeroPadding(contents: Uint8Array, derLength: number): void {
   for (let index = derLength; index < contents.length; index += 1) {
     if (contents[index] !== 0) {
-      throw new TypeError("PDF Contents padding must contain only zero octets.");
+      throw new TypeError(
+        "PDF Contents padding must contain only zero octets.",
+      );
     }
   }
 }
@@ -782,7 +1116,9 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown provider or parsing error.";
+  return error instanceof Error
+    ? error.message
+    : "Unknown provider or parsing error.";
 }
 /** Enforce a hard transport timeout while propagating an AbortSignal to the TSA adapter. */
 async function requestTsaWithTimeout(
@@ -792,32 +1128,43 @@ async function requestTsaWithTimeout(
 ): Promise<Uint8Array> {
   const controller = new AbortController();
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((
-    _resolve: (value: never | PromiseLike<never>) => void,
-    reject: (reason: unknown) => void,
-  ) => {
-    timeoutHandle = setTimeout(() => {
-      controller.abort();
-      reject(new Error("RFC 3161 TSA request timed out after " + timeoutMs + " milliseconds."));
-    }, timeoutMs);
-  });
+  const timeout = new Promise<never>(
+    (
+      _resolve: (value: never | PromiseLike<never>) => void,
+      reject: (reason: unknown) => void,
+    ) => {
+      timeoutHandle = setTimeout(() => {
+        controller.abort();
+        reject(
+          new Error(
+            "RFC 3161 TSA request timed out after " +
+              timeoutMs +
+              " milliseconds.",
+          ),
+        );
+      }, timeoutMs);
+    },
+  );
   try {
     const response = await Promise.race([
-      Promise.resolve().then(() => provider.timestamp(
-        new Uint8Array(requestDer),
-        { timeoutMs, signal: controller.signal },
-      )),
+      Promise.resolve().then(() =>
+        provider.timestamp(new Uint8Array(requestDer), {
+          timeoutMs,
+          signal: controller.signal,
+        }),
+      ),
       timeout,
     ]);
     if (!(response instanceof Uint8Array) || response.length === 0) {
-      throw new TypeError("RFC 3161 TSA transport must return non-empty DER bytes.");
+      throw new TypeError(
+        "RFC 3161 TSA transport must return non-empty DER bytes.",
+      );
     }
     return new Uint8Array(response);
   } finally {
     if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
   }
 }
-
 
 /**
  * @internal Construct the narrowly scoped baseline service used by the

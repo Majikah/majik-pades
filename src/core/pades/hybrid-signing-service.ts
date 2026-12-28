@@ -29,11 +29,13 @@ import type {
 
 /** Build a read-only verifier from an already-published Majik Signature handler. */
 function createVerificationProvider(keyId: string): SignatureProvider {
-  const handler: SignatureHandler | undefined = SIGNATURE_HANDLER_REGISTRY.get(keyId);
+  const handler: SignatureHandler | undefined =
+    SIGNATURE_HANDLER_REGISTRY.get(keyId);
   const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(keyId);
   if (!handler || !mapping || handler.keyId !== keyId) {
     throw new TypeError(
-      "Majik Signature does not expose a matching verification handler for " + keyId,
+      "Majik Signature does not expose a matching verification handler for " +
+        keyId,
     );
   }
   return Object.freeze({
@@ -62,7 +64,8 @@ function combineOverall(
 ): VerificationStatus {
   if (ed25519 === "invalid" || mlDsa65 === "invalid") return "invalid";
   if (ed25519 === "valid" && mlDsa65 === "valid") return "valid";
-  if (ed25519 === "unsupported" || mlDsa65 === "unsupported") return "unsupported";
+  if (ed25519 === "unsupported" || mlDsa65 === "unsupported")
+    return "unsupported";
   return "indeterminate";
 }
 
@@ -72,18 +75,26 @@ function requireHybridReport(
   fieldName: string,
   expectedAlgorithmOid: string,
 ): PAdESVerificationReport {
-  const matches = reports.filter((report) => report.signatureFieldName === fieldName);
+  const matches = reports.filter(
+    (report) => report.signatureFieldName === fieldName,
+  );
   if (matches.length !== 1) {
     throw new TypeError(
-      "Expected exactly one PAdES signature report for field " + fieldName +
-      "; found " + matches.length + ".",
+      "Expected exactly one PAdES signature report for field " +
+        fieldName +
+        "; found " +
+        matches.length +
+        ".",
     );
   }
   const report = matches[0]!;
   if (report.signatureAlgorithm?.oid !== expectedAlgorithmOid) {
     throw new TypeError(
-      "PAdES signature field " + fieldName +
-      " does not use the required algorithm OID " + expectedAlgorithmOid + ".",
+      "PAdES signature field " +
+        fieldName +
+        " does not use the required algorithm OID " +
+        expectedAlgorithmOid +
+        ".",
     );
   }
   return report;
@@ -117,7 +128,11 @@ export class PAdESHybridSigningService {
     certificates: CertificateProvider,
     options: PAdESHybridSigningServiceOptions = {},
   ) {
-    this.#baseline = createHybridPAdESBaselineService(pdf, certificates, options);
+    this.#baseline = createHybridPAdESBaselineService(
+      pdf,
+      certificates,
+      options,
+    );
     Object.freeze(this);
   }
 
@@ -140,37 +155,57 @@ export class PAdESHybridSigningService {
     if (!(document instanceof Uint8Array) || document.length === 0) {
       throw new TypeError("PDF document must be a non-empty Uint8Array.");
     }
-    if (!signer?.account || !signer.certificates || !options?.ed25519 || !options.mlDsa65) {
-      throw new TypeError("PAdES hybrid signing requires one Majik Key account, two certificates, and two component option sets.");
+    if (
+      !signer?.account ||
+      !signer.certificates ||
+      !options?.ed25519 ||
+      !options.mlDsa65
+    ) {
+      throw new TypeError(
+        "PAdES hybrid signing requires one Majik Key account, two certificates, and two component option sets.",
+      );
     }
     if (
       options.ed25519.profile !== options.mlDsa65.profile ||
       (options.ed25519.profile !== "B-B" && options.ed25519.profile !== "B-T")
     ) {
-      throw new TypeError("Both hybrid components must use the same supported PAdES B-B or B-T profile.");
+      throw new TypeError(
+        "Both hybrid components must use the same supported PAdES B-B or B-T profile.",
+      );
     }
     if (
       !options.ed25519.field?.name ||
       !options.mlDsa65.field?.name ||
       options.ed25519.field.name === options.mlDsa65.field.name
     ) {
-      throw new TypeError("PAdES hybrid signing requires two distinct, non-empty PDF signature field names.");
+      throw new TypeError(
+        "PAdES hybrid signing requires two distinct, non-empty PDF signature field names.",
+      );
     }
     for (const [label, certificate] of [
       ["Ed25519", signer.certificates.ed25519],
       ["ML-DSA-65", signer.certificates.mlDsa65],
     ] as const) {
       if (!(certificate instanceof Uint8Array) || certificate.length === 0) {
-        throw new TypeError("A non-empty DER X.509 certificate is required for the " + label + " component.");
+        throw new TypeError(
+          "A non-empty DER X.509 certificate is required for the " +
+            label +
+            " component.",
+        );
       }
     }
 
     const keyProvider = new MajikKeyAdapter(signer.account);
     const references = keyProvider.hybridReferences();
     if (signer.account.isLocked) {
-      throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
+      throw new Error(
+        "MajikKey is locked. Unlock it before PAdES hybrid signing.",
+      );
     }
-    const signatures = new MajikSignatureAdapter(keyProvider, ALGORITHM_IDENTIFIER_REGISTRY);
+    const signatures = new MajikSignatureAdapter(
+      keyProvider,
+      ALGORITHM_IDENTIFIER_REGISTRY,
+    );
     const ed25519Signer: PAdESSigner = Object.freeze({
       certificate: new Uint8Array(signer.certificates.ed25519),
       provider: signatures.require(KeyId.ED25519),
@@ -184,7 +219,11 @@ export class PAdESHybridSigningService {
       keyProvider,
     });
 
-    const ed25519Result = await this.#baseline.sign(document, ed25519Signer, options.ed25519);
+    const ed25519Result = await this.#baseline.sign(
+      document,
+      ed25519Signer,
+      options.ed25519,
+    );
     const mlDsa65Result = await this.#baseline.sign(
       ed25519Result.document,
       mlDsa65Signer,
@@ -195,7 +234,10 @@ export class PAdESHybridSigningService {
       document: new Uint8Array(mlDsa65Result.document),
       profile: PADES_HYBRID_SIGNATURE_PROFILE_ID,
       requiredKeyIds: SIGNATURE_PROFILE_PADES_ED25519_MLDSA65,
-      signatures: Object.freeze({ ed25519: ed25519Result, mlDsa65: mlDsa65Result }),
+      signatures: Object.freeze({
+        ed25519: ed25519Result,
+        mlDsa65: mlDsa65Result,
+      }),
     });
   }
 
@@ -216,13 +258,20 @@ export class PAdESHybridSigningService {
       !options.mlDsa65FieldName ||
       options.ed25519FieldName === options.mlDsa65FieldName
     ) {
-      throw new TypeError("Hybrid verification requires a PDF and two distinct, non-empty signature field names.");
+      throw new TypeError(
+        "Hybrid verification requires a PDF and two distinct, non-empty signature field names.",
+      );
     }
-    const signatureProviders = options.signatureProviders ?? Object.freeze([
-      createVerificationProvider(KeyId.ED25519),
-      createVerificationProvider(KeyId.ML_DSA_65),
-    ]);
-    const reports = await this.#baseline.verify(document, { ...options, signatureProviders });
+    const signatureProviders =
+      options.signatureProviders ??
+      Object.freeze([
+        createVerificationProvider(KeyId.ED25519),
+        createVerificationProvider(KeyId.ML_DSA_65),
+      ]);
+    const reports = await this.#baseline.verify(document, {
+      ...options,
+      signatureProviders,
+    });
     const ed25519 = requireHybridReport(
       reports,
       options.ed25519FieldName,

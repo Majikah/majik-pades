@@ -1,7 +1,13 @@
-import type { PdfDocumentTimeStampSnapshot, PdfSignatureSnapshot } from "../pdf/types.js";
+import type {
+  PdfDocumentTimeStampSnapshot,
+  PdfSignatureSnapshot,
+} from "../pdf/types.js";
 
 /** Purpose for which a validation-data bundle is requested. */
-export type PAdESValidationTargetRole = "signer" | "timestamp-authority" | "document-timestamp-authority";
+export type PAdESValidationTargetRole =
+  | "signer"
+  | "timestamp-authority"
+  | "document-timestamp-authority";
 
 /**
  * A request to obtain validation material for one certificate at one validation time.
@@ -33,5 +39,7 @@ export interface PAdESValidationMaterial {
  * timeouts, response-size limits, and SSRF protections for certificate-supplied URLs.
  */
 export interface PAdESValidationMaterialProvider {
-  acquire(input: PAdESValidationMaterialRequest): Promise<PAdESValidationMaterial>;
+  acquire(
+    input: PAdESValidationMaterialRequest,
+  ): Promise<PAdESValidationMaterial>;
 }

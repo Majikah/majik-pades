@@ -41,9 +41,7 @@ export {
   PADES_HYBRID_SIGNATURE_PROFILE_ID,
   PADES_HYBRID_SIGNATURE_ALGORITHM_OIDS,
 } from "./core/pades/hybrid-profile.js";
-export {
-  evaluatePAdESBaselineBLT,
-} from "./core/pades/baseline-blt.js";
+export { evaluatePAdESBaselineBLT } from "./core/pades/baseline-blt.js";
 export type {
   PAdESBaselineBLTInput,
   PAdESRevocationStatus,

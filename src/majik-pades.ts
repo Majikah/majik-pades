@@ -57,9 +57,11 @@ export class MajikPAdES {
   ): Promise<PAdESHybridSignResult> {
     const signHybrid = this.#handler.signHybrid;
     if (!signHybrid) {
-      return Promise.reject(new Error(
-        "The selected PAdES protocol handler does not support hybrid signing.",
-      ));
+      return Promise.reject(
+        new Error(
+          "The selected PAdES protocol handler does not support hybrid signing.",
+        ),
+      );
     }
     return signHybrid.call(this.#handler, document, signer, options);
   }
@@ -70,9 +72,11 @@ export class MajikPAdES {
   ): Promise<PAdESHybridVerificationReport> {
     const verifyHybrid = this.#handler.verifyHybrid;
     if (!verifyHybrid) {
-      return Promise.reject(new Error(
-        "The selected PAdES protocol handler does not support hybrid verification.",
-      ));
+      return Promise.reject(
+        new Error(
+          "The selected PAdES protocol handler does not support hybrid verification.",
+        ),
+      );
     }
     return verifyHybrid.call(this.#handler, document, options);
   }

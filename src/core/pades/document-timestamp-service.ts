@@ -22,7 +22,10 @@ import {
   validateTimeStampToken,
   type TimeStampTokenValidationResult,
 } from "../timestamp/validator.js";
-import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js";
+import type {
+  PAdESDiagnostic,
+  VerificationStatus,
+} from "../validation/types.js";
 
 const DEFAULT_TIMESTAMP_CAPACITY = 64 * 1024;
 const MAX_TIMESTAMP_CAPACITY = 16 * 1024 * 1024;
@@ -57,7 +60,9 @@ export interface PAdESDocumentTimeStampReport {
   readonly status: VerificationStatus;
   readonly generationTime?: Date;
   readonly tsaCertificate?: Uint8Array;
-  readonly revocationStatus: NonNullable<TimeStampTokenValidationResult["revocationStatus"]>;
+  readonly revocationStatus: NonNullable<
+    TimeStampTokenValidationResult["revocationStatus"]
+  >;
   /** Whether every non-leaf TSA path certificate returned by the TrustProvider is persisted in DSS. */
   readonly validationMaterialEmbedded: boolean;
   /** Whether OCSP or CRL evidence is persisted in this timestamp's applicable DSS view. */
@@ -98,9 +103,13 @@ export class PAdESDocumentTimeStampService {
     validateCreateOptions(options);
     const prepareDocumentTimeStamp = this.#pdf.prepareDocumentTimeStamp;
     const embedDocumentTimeStamp = this.#pdf.embedDocumentTimeStamp;
-    if (typeof prepareDocumentTimeStamp !== "function" ||
-        typeof embedDocumentTimeStamp !== "function") {
-      throw new TypeError("The configured PdfBackend does not support incremental /DocTimeStamp creation.");
+    if (
+      typeof prepareDocumentTimeStamp !== "function" ||
+      typeof embedDocumentTimeStamp !== "function"
+    ) {
+      throw new TypeError(
+        "The configured PdfBackend does not support incremental /DocTimeStamp creation.",
+      );
     }
 
     const snapshot = await this.#pdf.inspect(document);
@@ -122,23 +131,35 @@ export class PAdESDocumentTimeStampService {
       request = createTimeStampRequest({
         digestAlgorithmOid,
         messageImprint: digestBytes(digestAlgorithmOid, signedBytes),
-        ...(options.policyOid === undefined ? {} : { policyOid: options.policyOid }),
-        ...(attempt === 1 && options.nonce !== undefined ? { nonce: options.nonce } : {}),
+        ...(options.policyOid === undefined
+          ? {}
+          : { policyOid: options.policyOid }),
+        ...(attempt === 1 && options.nonce !== undefined
+          ? { nonce: options.nonce }
+          : {}),
       });
       try {
-        responseDer = await requestWithTimeout(options.tsaProvider, request.der, timeoutMs);
+        responseDer = await requestWithTimeout(
+          options.tsaProvider,
+          request.der,
+          timeoutMs,
+        );
         break;
       } catch (error: unknown) {
         if (attempt === maxAttempts) {
           throw new TypeError(
-            "RFC 3161 document timestamp transport failed after " + attempt + " attempt(s): " +
-            errorMessage(error),
+            "RFC 3161 document timestamp transport failed after " +
+              attempt +
+              " attempt(s): " +
+              errorMessage(error),
           );
         }
       }
     }
     if (!responseDer || !request) {
-      throw new TypeError("The RFC 3161 TSA did not return a document timestamp response.");
+      throw new TypeError(
+        "The RFC 3161 TSA did not return a document timestamp response.",
+      );
     }
 
     // Only transport failures are retried. A rejected or malformed TSA response
@@ -149,18 +170,26 @@ export class PAdESDocumentTimeStampService {
       certificateProvider: this.#certificates,
       trustProvider: options.trustProvider,
       trustAnchors: options.trustAnchors,
-      ...(options.intermediates === undefined ? {} : { intermediates: options.intermediates }),
+      ...(options.intermediates === undefined
+        ? {}
+        : { intermediates: options.intermediates }),
       expectedRequest: request,
       messageImprintTarget: signedBytes,
     });
     if (validation.status !== "valid") {
       throw new TypeError(
         "RFC 3161 document timestamp failed imprint, token-signature, TSA certificate, or trust validation: " +
-        validation.diagnostics.map((item) => item.code + ": " + item.message).join("; "),
+          validation.diagnostics
+            .map((item) => item.code + ": " + item.message)
+            .join("; "),
       );
     }
 
-    const updated = await embedDocumentTimeStamp.call(this.#pdf, prepared, token);
+    const updated = await embedDocumentTimeStamp.call(
+      this.#pdf,
+      prepared,
+      token,
+    );
     const reports = await this.verify(updated, options);
     const savedReport = reports.find((item) => item.fieldName === fieldName);
     if (!savedReport || savedReport.status !== "valid") {
@@ -197,10 +226,14 @@ export class PAdESDocumentTimeStampService {
     options: PAdESDocumentTimeStampVerifyOptions,
   ): Promise<PAdESDocumentTimeStampReport> {
     try {
-      if (timestamp.subFilter !== "ETSI.RFC3161" ||
-          !Number.isSafeInteger(timestamp.revision) ||
-          timestamp.revision < 1) {
-        throw new TypeError("The PDF document timestamp dictionary has invalid profile metadata.");
+      if (
+        timestamp.subFilter !== "ETSI.RFC3161" ||
+        !Number.isSafeInteger(timestamp.revision) ||
+        timestamp.revision < 1
+      ) {
+        throw new TypeError(
+          "The PDF document timestamp dictionary has invalid profile metadata.",
+        );
       }
       const revisionLength = timestamp.byteRange[2] + timestamp.byteRange[3];
       const signedBytes = extractPdfSignedBytes(
@@ -213,13 +246,18 @@ export class PAdESDocumentTimeStampService {
       assertZeroPadding(timestamp.contents, derLength);
       const token = timestamp.contents.subarray(0, derLength);
       const readDssValidationData = this.#pdf.readDssValidationData;
-      const validationData: PdfDssValidationData = typeof readDssValidationData === "function"
-        ? await readDssValidationData.call(this.#pdf, document, timestamp.fieldName)
-        : Object.freeze({
-          certificates: Object.freeze([]),
-          ocspResponses: Object.freeze([]),
-          crls: Object.freeze([]),
-        });
+      const validationData: PdfDssValidationData =
+        typeof readDssValidationData === "function"
+          ? await readDssValidationData.call(
+              this.#pdf,
+              document,
+              timestamp.fieldName,
+            )
+          : Object.freeze({
+              certificates: Object.freeze([]),
+              ocspResponses: Object.freeze([]),
+              crls: Object.freeze([]),
+            });
       const revocationEvidence = [
         ...validationData.ocspResponses,
         ...validationData.crls,
@@ -233,18 +271,29 @@ export class PAdESDocumentTimeStampService {
         certificateProvider: this.#certificates,
         trustProvider: options.trustProvider,
         trustAnchors: options.trustAnchors,
-        intermediates: Object.freeze(intermediates.map((item) => new Uint8Array(item))),
+        intermediates: Object.freeze(
+          intermediates.map((item) => new Uint8Array(item)),
+        ),
         messageImprintTarget: signedBytes,
         revocationEvidence: Object.freeze(revocationEvidence),
       });
-      const validationMaterialEmbedded = validation.certificateChain !== undefined &&
-        validation.certificateChain.every((certificate): boolean =>
-          equalBytes(certificate, validation.tsaCertificate!) ||
-          options.trustAnchors.some((anchor): boolean => equalBytes(anchor, certificate)) ||
-          (validation.embeddedCertificates ?? []).some((embedded): boolean => equalBytes(embedded, certificate)) ||
-          validationData.certificates.some((embedded): boolean => equalBytes(embedded, certificate)),
+      const validationMaterialEmbedded =
+        validation.certificateChain !== undefined &&
+        validation.certificateChain.every(
+          (certificate): boolean =>
+            equalBytes(certificate, validation.tsaCertificate!) ||
+            options.trustAnchors.some((anchor): boolean =>
+              equalBytes(anchor, certificate),
+            ) ||
+            (validation.embeddedCertificates ?? []).some((embedded): boolean =>
+              equalBytes(embedded, certificate),
+            ) ||
+            validationData.certificates.some((embedded): boolean =>
+              equalBytes(embedded, certificate),
+            ),
         );
-      const revocationEvidenceEmbedded = validationData.ocspResponses.length > 0 ||
+      const revocationEvidenceEmbedded =
+        validationData.ocspResponses.length > 0 ||
         validationData.crls.length > 0;
       return reportFromValidation(
         timestamp,
@@ -260,11 +309,13 @@ export class PAdESDocumentTimeStampService {
         revocationStatus: "indeterminate",
         validationMaterialEmbedded: false,
         revocationEvidenceEmbedded: false,
-        diagnostics: Object.freeze([Object.freeze({
-          code: "DOCUMENT_TIMESTAMP_INVALID",
-          severity: "error" as const,
-          message: errorMessage(error),
-        })]),
+        diagnostics: Object.freeze([
+          Object.freeze({
+            code: "DOCUMENT_TIMESTAMP_INVALID",
+            severity: "error" as const,
+            message: errorMessage(error),
+          }),
+        ]),
       });
     }
   }
@@ -275,7 +326,7 @@ function preparedDocumentTimeStampInput(
 ): Uint8Array {
   const gap = {
     start: prepared.contentsOffset,
-    end: prepared.contentsOffset + (prepared.contentsCapacity * 2) + 2,
+    end: prepared.contentsOffset + prepared.contentsCapacity * 2 + 2,
   };
   return extractPdfSignedBytes(
     prepared.document,
@@ -295,12 +346,18 @@ function reportFromValidation(
     fieldName: timestamp.fieldName,
     revision: timestamp.revision,
     status: validation.status,
-    ...(validation.generationTime === undefined ? {} : { generationTime: new Date(validation.generationTime) }),
-    ...(validation.tsaCertificate === undefined ? {} : { tsaCertificate: new Uint8Array(validation.tsaCertificate) }),
+    ...(validation.generationTime === undefined
+      ? {}
+      : { generationTime: new Date(validation.generationTime) }),
+    ...(validation.tsaCertificate === undefined
+      ? {}
+      : { tsaCertificate: new Uint8Array(validation.tsaCertificate) }),
     revocationStatus: validation.revocationStatus ?? "not-evaluated",
     validationMaterialEmbedded,
     revocationEvidenceEmbedded,
-    diagnostics: Object.freeze(validation.diagnostics.map((item) => Object.freeze({ ...item }))),
+    diagnostics: Object.freeze(
+      validation.diagnostics.map((item) => Object.freeze({ ...item })),
+    ),
   });
 }
 
@@ -309,12 +366,22 @@ function createUniqueFieldName(
   requested?: string,
 ): string {
   if (requested !== undefined) {
-    if (typeof requested !== "string" || requested.trim().length === 0 || requested.length > 256) {
-      throw new TypeError("Document timestamp fieldName must be a non-empty string of at most 256 characters.");
+    if (
+      typeof requested !== "string" ||
+      requested.trim().length === 0 ||
+      requested.length > 256
+    ) {
+      throw new TypeError(
+        "Document timestamp fieldName must be a non-empty string of at most 256 characters.",
+      );
     }
-    if (snapshot.fields.some((field) => field.name === requested) ||
-        (snapshot.documentTimeStamps ?? []).some((item) => item.fieldName === requested) ||
-        snapshot.signatures.some((item) => item.fieldName === requested)) {
+    if (
+      snapshot.fields.some((field) => field.name === requested) ||
+      (snapshot.documentTimeStamps ?? []).some(
+        (item) => item.fieldName === requested,
+      ) ||
+      snapshot.signatures.some((item) => item.fieldName === requested)
+    ) {
       throw new TypeError('PDF field "' + requested + '" already exists.');
     }
     return requested;
@@ -335,31 +402,59 @@ function createUniqueFieldName(
 
 function validateCreateOptions(options: PAdESDocumentTimeStampOptions): void {
   validateVerifyOptions(options);
-  if (!options.tsaProvider || typeof options.tsaProvider.timestamp !== "function") {
+  if (
+    !options.tsaProvider ||
+    typeof options.tsaProvider.timestamp !== "function"
+  ) {
     throw new TypeError("An explicit RFC 3161 TsaProvider is required.");
   }
-  if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 100 || options.timeoutMs > 120_000) {
-    throw new RangeError("RFC 3161 document timestamp timeoutMs must be between 100 and 120000 milliseconds.");
+  if (
+    !Number.isSafeInteger(options.timeoutMs) ||
+    options.timeoutMs < 100 ||
+    options.timeoutMs > 120_000
+  ) {
+    throw new RangeError(
+      "RFC 3161 document timestamp timeoutMs must be between 100 and 120000 milliseconds.",
+    );
   }
   const attempts = options.maxAttempts ?? 1;
   if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 3) {
-    throw new RangeError("RFC 3161 document timestamp maxAttempts must be an integer from 1 to 3.");
+    throw new RangeError(
+      "RFC 3161 document timestamp maxAttempts must be an integer from 1 to 3.",
+    );
   }
   if (options.nonce !== undefined && attempts !== 1) {
-    throw new TypeError("A caller-supplied RFC 3161 nonce cannot be reused across retries.");
+    throw new TypeError(
+      "A caller-supplied RFC 3161 nonce cannot be reused across retries.",
+    );
   }
   const capacity = options.contentsCapacity ?? DEFAULT_TIMESTAMP_CAPACITY;
-  if (!Number.isSafeInteger(capacity) || capacity < 1024 || capacity > MAX_TIMESTAMP_CAPACITY) {
-    throw new RangeError("Document timestamp Contents capacity must be between 1024 and 16777216 octets.");
+  if (
+    !Number.isSafeInteger(capacity) ||
+    capacity < 1024 ||
+    capacity > MAX_TIMESTAMP_CAPACITY
+  ) {
+    throw new RangeError(
+      "Document timestamp Contents capacity must be between 1024 and 16777216 octets.",
+    );
   }
 }
 
-function validateVerifyOptions(options: PAdESDocumentTimeStampVerifyOptions): void {
-  if (!options || !Array.isArray(options.signatureProviders) ||
-      options.signatureProviders.length === 0 ||
-      !options.trustProvider || typeof options.trustProvider.validate !== "function" ||
-      !Array.isArray(options.trustAnchors) || options.trustAnchors.length === 0) {
-    throw new TypeError("Document timestamp validation requires explicit TSA signature providers, TrustProvider, and trust anchors.");
+function validateVerifyOptions(
+  options: PAdESDocumentTimeStampVerifyOptions,
+): void {
+  if (
+    !options ||
+    !Array.isArray(options.signatureProviders) ||
+    options.signatureProviders.length === 0 ||
+    !options.trustProvider ||
+    typeof options.trustProvider.validate !== "function" ||
+    !Array.isArray(options.trustAnchors) ||
+    options.trustAnchors.length === 0
+  ) {
+    throw new TypeError(
+      "Document timestamp validation requires explicit TSA signature providers, TrustProvider, and trust anchors.",
+    );
   }
 }
 
@@ -376,7 +471,9 @@ function digestBytes(oid: string, bytes: Uint8Array): Uint8Array {
   const name = descriptor.name.toLowerCase().replace("-", "");
   const digest = new Uint8Array(createHash(name).update(bytes).digest());
   if (digest.length !== descriptor.outputLength) {
-    throw new TypeError("Digest implementation returned an unexpected RFC 3161 output length.");
+    throw new TypeError(
+      "Digest implementation returned an unexpected RFC 3161 output length.",
+    );
   }
   return digest;
 }
@@ -400,15 +497,21 @@ async function requestWithTimeout(
 
 function assertZeroPadding(contents: Uint8Array, derLength: number): void {
   if (derLength <= 0 || derLength > contents.length) {
-    throw new TypeError("Document timestamp Contents does not contain a complete DER token.");
+    throw new TypeError(
+      "Document timestamp Contents does not contain a complete DER token.",
+    );
   }
   for (let index = derLength; index < contents.length; index += 1) {
     if (contents[index] !== 0) {
-      throw new TypeError("Document timestamp Contents padding must consist only of zero octets.");
+      throw new TypeError(
+        "Document timestamp Contents padding must consist only of zero octets.",
+      );
     }
   }
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown RFC 3161 document timestamp error.";
+  return error instanceof Error
+    ? error.message
+    : "Unknown RFC 3161 document timestamp error.";
 }

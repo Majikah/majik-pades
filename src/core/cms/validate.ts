@@ -14,27 +14,52 @@ import {
 } from "./asn1-helpers.js";
 
 /** Validate structural PAdES constraints that are independent of algorithm policy and trust. */
-export function validatePadesCmsStructure(signedData: CmsSignedData): CmsStructureValidation {
+export function validatePadesCmsStructure(
+  signedData: CmsSignedData,
+): CmsStructureValidation {
   const diagnostics: { code: string; message: string }[] = [];
   if (![1, 3, 4, 5].includes(signedData.version)) {
-    diagnostics.push({ code: "CMS_VERSION", message: "CMS SignedData version must be one of the values defined by RFC 5652: 1, 3, 4, or 5." });
+    diagnostics.push({
+      code: "CMS_VERSION",
+      message:
+        "CMS SignedData version must be one of the values defined by RFC 5652: 1, 3, 4, or 5.",
+    });
   }
   if (signedData.encapContentInfo.contentType !== CMS_OIDS.contentTypeData) {
-    diagnostics.push({ code: "CMS_CONTENT_TYPE", message: "PAdES detached content must use id-data." });
+    diagnostics.push({
+      code: "CMS_CONTENT_TYPE",
+      message: "PAdES detached content must use id-data.",
+    });
   }
   if (signedData.encapContentInfo.content !== undefined) {
-    diagnostics.push({ code: "CMS_NOT_DETACHED", message: "PAdES CMS content must be detached from the PDF ByteRange." });
+    diagnostics.push({
+      code: "CMS_NOT_DETACHED",
+      message: "PAdES CMS content must be detached from the PDF ByteRange.",
+    });
   }
   if (signedData.signerInfos.length !== 1) {
-    diagnostics.push({ code: "CMS_SIGNER_COUNT", message: "A PAdES PDF signature must contain exactly one SignerInfo." });
+    diagnostics.push({
+      code: "CMS_SIGNER_COUNT",
+      message: "A PAdES PDF signature must contain exactly one SignerInfo.",
+    });
   }
   if (signedData.digestAlgorithms.length === 0) {
-    diagnostics.push({ code: "CMS_DIGEST_SET_EMPTY", message: "CMS SignedData digestAlgorithms cannot be empty." });
+    diagnostics.push({
+      code: "CMS_DIGEST_SET_EMPTY",
+      message: "CMS SignedData digestAlgorithms cannot be empty.",
+    });
   } else if (signedData.digestAlgorithms.length !== 1) {
-    diagnostics.push({ code: "CMS_PADES_DIGEST_COUNT", message: "A PAdES signature with one SignerInfo must contain exactly one digest algorithm." });
+    diagnostics.push({
+      code: "CMS_PADES_DIGEST_COUNT",
+      message:
+        "A PAdES signature with one SignerInfo must contain exactly one digest algorithm.",
+    });
   }
 
-  const signer = signedData.signerInfos.length === 1 ? signedData.signerInfos[0]! : undefined;
+  const signer =
+    signedData.signerInfos.length === 1
+      ? signedData.signerInfos[0]!
+      : undefined;
   if (signer) validateSigner(signedData, signer, diagnostics);
 
   return Object.freeze({
@@ -48,7 +73,8 @@ function validateSigner(
   signer: CmsSignerInfo,
   diagnostics: { code: string; message: string }[],
 ): void {
-  const expectedSignerVersion = signer.signerIdentifier.kind === "subject-key-identifier" ? 3 : 1;
+  const expectedSignerVersion =
+    signer.signerIdentifier.kind === "subject-key-identifier" ? 3 : 1;
   if (signer.version !== expectedSignerVersion) {
     diagnostics.push({
       code: "CMS_SIGNER_VERSION",
@@ -58,17 +84,25 @@ function validateSigner(
   if (signedData.version < expectedSignerVersion) {
     diagnostics.push({
       code: "CMS_SIGNED_DATA_VERSION",
-      message: "SignedData version is lower than required by its SignerInfo identifier.",
+      message:
+        "SignedData version is lower than required by its SignerInfo identifier.",
     });
   }
   if (signer.signature.length === 0) {
-    diagnostics.push({ code: "CMS_SIGNATURE_EMPTY", message: "CMS SignerInfo signature OCTET STRING cannot be empty." });
+    diagnostics.push({
+      code: "CMS_SIGNATURE_EMPTY",
+      message: "CMS SignerInfo signature OCTET STRING cannot be empty.",
+    });
   }
   const digestPresent = signedData.digestAlgorithms.some(
     (algorithm) => algorithm.oid === signer.digestAlgorithm.oid,
   );
   if (!digestPresent) {
-    diagnostics.push({ code: "CMS_DIGEST_MISMATCH", message: "SignerInfo digestAlgorithm is absent from SignedData.digestAlgorithms." });
+    diagnostics.push({
+      code: "CMS_DIGEST_MISMATCH",
+      message:
+        "SignerInfo digestAlgorithm is absent from SignedData.digestAlgorithms.",
+    });
   }
 
   const attributes = signer.signedAttributes ?? [];
@@ -83,10 +117,26 @@ function validateSigner(
     }
     seenAttributeOids.add(attribute.oid);
   }
-  requireExactlyOneAttribute(attributes, CMS_OIDS.attributeContentType, diagnostics);
-  requireExactlyOneAttribute(attributes, CMS_OIDS.attributeMessageDigest, diagnostics);
-  requireExactlyOneAttribute(attributes, CMS_OIDS.attributeSigningCertificateV2, diagnostics);
-  validateContentTypeAttribute(attributes, signedData.encapContentInfo.contentType, diagnostics);
+  requireExactlyOneAttribute(
+    attributes,
+    CMS_OIDS.attributeContentType,
+    diagnostics,
+  );
+  requireExactlyOneAttribute(
+    attributes,
+    CMS_OIDS.attributeMessageDigest,
+    diagnostics,
+  );
+  requireExactlyOneAttribute(
+    attributes,
+    CMS_OIDS.attributeSigningCertificateV2,
+    diagnostics,
+  );
+  validateContentTypeAttribute(
+    attributes,
+    signedData.encapContentInfo.contentType,
+    diagnostics,
+  );
   validateMessageDigestAttribute(attributes, diagnostics);
   validateSigningCertificateV2Attribute(attributes, diagnostics);
 }
@@ -118,7 +168,10 @@ function validateContentTypeAttribute(
   encapsulatedContentType: string,
   diagnostics: { code: string; message: string }[],
 ): void {
-  const attribute = findSingleAttribute(attributes, CMS_OIDS.attributeContentType);
+  const attribute = findSingleAttribute(
+    attributes,
+    CMS_OIDS.attributeContentType,
+  );
   if (!attribute || attribute.values.length !== 1) return;
   try {
     const oidBytes = expectPrimitive(
@@ -130,7 +183,8 @@ function validateContentTypeAttribute(
     if (decodeObjectIdentifier(oidBytes) !== encapsulatedContentType) {
       diagnostics.push({
         code: "CMS_CONTENT_TYPE_ATTRIBUTE",
-        message: "Signed contentType attribute does not match EncapsulatedContentInfo.",
+        message:
+          "Signed contentType attribute does not match EncapsulatedContentInfo.",
       });
     }
   } catch {
@@ -145,7 +199,10 @@ function validateMessageDigestAttribute(
   attributes: readonly CmsAttribute[],
   diagnostics: { code: string; message: string }[],
 ): void {
-  const attribute = findSingleAttribute(attributes, CMS_OIDS.attributeMessageDigest);
+  const attribute = findSingleAttribute(
+    attributes,
+    CMS_OIDS.attributeMessageDigest,
+  );
   if (!attribute || attribute.values.length !== 1) return;
   try {
     const digest = expectPrimitive(
@@ -155,7 +212,10 @@ function validateMessageDigestAttribute(
       "CMS messageDigest OCTET STRING",
     );
     if (digest.length === 0) {
-      diagnostics.push({ code: "CMS_MESSAGE_DIGEST_EMPTY", message: "CMS messageDigest must not be empty." });
+      diagnostics.push({
+        code: "CMS_MESSAGE_DIGEST_EMPTY",
+        message: "CMS messageDigest must not be empty.",
+      });
     }
   } catch {
     diagnostics.push({
@@ -169,7 +229,10 @@ function validateSigningCertificateV2Attribute(
   attributes: readonly CmsAttribute[],
   diagnostics: { code: string; message: string }[],
 ): void {
-  const attribute = findSingleAttribute(attributes, CMS_OIDS.attributeSigningCertificateV2);
+  const attribute = findSingleAttribute(
+    attributes,
+    CMS_OIDS.attributeSigningCertificateV2,
+  );
   if (!attribute || attribute.values.length !== 1) return;
   try {
     const signingCertificate = expectConstructed(
@@ -187,24 +250,34 @@ function validateSigningCertificateV2Attribute(
       UNIVERSAL.sequence,
       "SigningCertificateV2 certs SEQUENCE",
     );
-    if (certificates.length === 0) throw new TypeError("SigningCertificateV2 certs cannot be empty.");
+    if (certificates.length === 0)
+      throw new TypeError("SigningCertificateV2 certs cannot be empty.");
     for (const certIdValue of certificates) validateEssCertIdV2(certIdValue);
   } catch {
     diagnostics.push({
       code: "CMS_SIGNING_CERTIFICATE_V2_FORMAT",
-      message: "signingCertificateV2 must identify at least one certificate using a valid ESSCertIDv2 value.",
+      message:
+        "signingCertificateV2 must identify at least one certificate using a valid ESSCertIDv2 value.",
     });
   }
 }
 
 function validateEssCertIdV2(value: Asn1Value): void {
-  const fields = expectConstructed(value, 0, UNIVERSAL.sequence, "ESSCertIDv2 SEQUENCE");
+  const fields = expectConstructed(
+    value,
+    0,
+    UNIVERSAL.sequence,
+    "ESSCertIDv2 SEQUENCE",
+  );
   if (fields.length < 1 || fields.length > 3) {
     throw new TypeError("ESSCertIDv2 has an invalid field count.");
   }
 
   let certHashIndex = 0;
-  if (fields[0]!.tagClass === 0 && fields[0]!.tagNumber === UNIVERSAL.sequence) {
+  if (
+    fields[0]!.tagClass === 0 &&
+    fields[0]!.tagNumber === UNIVERSAL.sequence
+  ) {
     const algorithm = expectConstructed(
       fields[0]!,
       0,
@@ -223,9 +296,13 @@ function validateEssCertIdV2(value: Asn1Value): void {
       ),
     );
     if (algorithmOid === CMS_OIDS.digestSha256) {
-      throw new TypeError("DER ESSCertIDv2 must omit the DEFAULT SHA-256 hashAlgorithm field.");
+      throw new TypeError(
+        "DER ESSCertIDv2 must omit the DEFAULT SHA-256 hashAlgorithm field.",
+      );
     }
-    throw new TypeError("This PAdES implementation currently supports the default SHA-256 ESSCertIDv2 hash only.");
+    throw new TypeError(
+      "This PAdES implementation currently supports the default SHA-256 ESSCertIDv2 hash only.",
+    );
   }
 
   const certHash = expectPrimitive(
@@ -235,7 +312,9 @@ function validateEssCertIdV2(value: Asn1Value): void {
     "ESSCertIDv2 certHash OCTET STRING",
   );
   if (certHash.length !== 32) {
-    throw new TypeError("This PAdES implementation currently requires a 32-byte SHA-256 certificate hash.");
+    throw new TypeError(
+      "This PAdES implementation currently requires a 32-byte SHA-256 certificate hash.",
+    );
   }
 
   const issuerSerial = fields[certHashIndex + 1];
@@ -247,7 +326,9 @@ function validateEssCertIdV2(value: Asn1Value): void {
       "ESSCertIDv2 IssuerSerial SEQUENCE",
     );
     if (issuerSerialFields.length !== 2) {
-      throw new TypeError("ESSCertIDv2 IssuerSerial must contain issuer GeneralNames and serialNumber.");
+      throw new TypeError(
+        "ESSCertIDv2 IssuerSerial must contain issuer GeneralNames and serialNumber.",
+      );
     }
     const generalNames = expectConstructed(
       issuerSerialFields[0]!,
@@ -265,7 +346,9 @@ function validateEssCertIdV2(value: Asn1Value): void {
       "ESSCertIDv2 issuer serialNumber INTEGER",
     );
     if (serialNumber.length === 0 || (serialNumber[0]! & 0x80) !== 0) {
-      throw new TypeError("ESSCertIDv2 issuer serialNumber must be a positive INTEGER.");
+      throw new TypeError(
+        "ESSCertIDv2 issuer serialNumber must be a positive INTEGER.",
+      );
     }
   }
 }

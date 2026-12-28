@@ -21,7 +21,12 @@ export interface TrustValidationResult {
    * certificates. Missing or unprocessed evidence must not be reported as good.
    * Optional to preserve B-B/B-T provider compatibility; B-LT requires "good".
    */
-  readonly revocationStatus?: "good" | "revoked" | "unknown" | "indeterminate" | "not-evaluated";
+  readonly revocationStatus?:
+    | "good"
+    | "revoked"
+    | "unknown"
+    | "indeterminate"
+    | "not-evaluated";
 }
 /** Trust boundary that validates only against caller-supplied inputs and policy. */
 export interface TrustProvider {

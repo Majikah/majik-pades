@@ -19,14 +19,20 @@ export function createContentTypeAttribute(): CmsAttribute {
   return Object.freeze({
     oid: CMS_OIDS.attributeContentType,
     values: Object.freeze([
-      primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier(CMS_OIDS.contentTypeData)),
+      primitive(
+        UNIVERSAL.objectIdentifier,
+        encodeObjectIdentifier(CMS_OIDS.contentTypeData),
+      ),
     ]),
   });
 }
 
 /** Bind the PDF ByteRange digest to the CMS message-digest signed attribute. */
-export function createMessageDigestAttribute(documentDigest: Uint8Array): CmsAttribute {
-  if (documentDigest.length === 0) throw new TypeError("CMS message-digest attribute cannot be empty.");
+export function createMessageDigestAttribute(
+  documentDigest: Uint8Array,
+): CmsAttribute {
+  if (documentDigest.length === 0)
+    throw new TypeError("CMS message-digest attribute cannot be empty.");
   return Object.freeze({
     oid: CMS_OIDS.attributeMessageDigest,
     values: Object.freeze([primitive(UNIVERSAL.octetString, documentDigest)]),
@@ -38,15 +44,21 @@ export function createMessageDigestAttribute(documentDigest: Uint8Array): CmsAtt
  * as permitted by RFC 5035. The caller supplies the certificate hash computed
  * over the exact DER certificate bytes.
  */
-export function createSigningCertificateV2Attribute(certificateHash: Uint8Array): CmsAttribute {
+export function createSigningCertificateV2Attribute(
+  certificateHash: Uint8Array,
+): CmsAttribute {
   if (certificateHash.length !== 32) {
-    throw new RangeError("The default signingCertificateV2 SHA-256 certificate hash must be 32 bytes.");
+    throw new RangeError(
+      "The default signingCertificateV2 SHA-256 certificate hash must be 32 bytes.",
+    );
   }
   const certId = constructed(UNIVERSAL.sequence, [
     primitive(UNIVERSAL.octetString, certificateHash),
   ]);
   const certificateIds = constructed(UNIVERSAL.sequence, [certId]);
-  const signingCertificateV2 = constructed(UNIVERSAL.sequence, [certificateIds]);
+  const signingCertificateV2 = constructed(UNIVERSAL.sequence, [
+    certificateIds,
+  ]);
   return Object.freeze({
     oid: CMS_OIDS.attributeSigningCertificateV2,
     values: Object.freeze([signingCertificateV2]),
@@ -56,10 +68,15 @@ export function createSigningCertificateV2Attribute(certificateHash: Uint8Array)
 /** Convert an attribute to its DER Attribute SEQUENCE representation. */
 export function cmsAttributeToAsn1(attribute: CmsAttribute): Asn1Value {
   if (attribute.values.length === 0) {
-    throw new TypeError(`CMS attribute ${attribute.oid} must contain at least one value.`);
+    throw new TypeError(
+      `CMS attribute ${attribute.oid} must contain at least one value.`,
+    );
   }
   return constructed(UNIVERSAL.sequence, [
-    primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier(attribute.oid)),
+    primitive(
+      UNIVERSAL.objectIdentifier,
+      encodeObjectIdentifier(attribute.oid),
+    ),
     constructed(UNIVERSAL.set, attribute.values),
   ]);
 }
@@ -69,10 +86,11 @@ export function encodeSignedAttributesForSignature(
   attributes: readonly CmsAttribute[],
   codec: Asn1Codec,
 ): Uint8Array {
-  if (attributes.length === 0) throw new TypeError("CMS signed attributes cannot be empty.");
-  const values = attributes.map(cmsAttributeToAsn1).sort((left, right) =>
-    compareDerValues(left, right, codec),
-  );
+  if (attributes.length === 0)
+    throw new TypeError("CMS signed attributes cannot be empty.");
+  const values = attributes
+    .map(cmsAttributeToAsn1)
+    .sort((left, right) => compareDerValues(left, right, codec));
   return codec.encodeDer(constructed(UNIVERSAL.set, values));
 }
 
@@ -81,11 +99,17 @@ export function signedAttributesToImplicitValue(
   attributes: readonly CmsAttribute[],
   codec: Asn1Codec,
 ): Asn1Value {
-  if (attributes.length === 0) throw new TypeError("CMS signed attributes cannot be empty.");
-  const values = attributes.map(cmsAttributeToAsn1).sort((left, right) =>
-    compareDerValues(left, right, codec),
-  );
-  return Object.freeze({ tagClass: 2, tagNumber: 0, constructed: true, value: Object.freeze(values) });
+  if (attributes.length === 0)
+    throw new TypeError("CMS signed attributes cannot be empty.");
+  const values = attributes
+    .map(cmsAttributeToAsn1)
+    .sort((left, right) => compareDerValues(left, right, codec));
+  return Object.freeze({
+    tagClass: 2,
+    tagNumber: 0,
+    constructed: true,
+    value: Object.freeze(values),
+  });
 }
 
 /** Assemble the three mandatory PAdES/CAdES signed attributes. */
@@ -104,17 +128,23 @@ export function createPadesSignedAttributes(
 export function readMessageDigestAttribute(
   attributes: readonly CmsAttribute[],
 ): Uint8Array {
-  const matches = attributes.filter((attribute) => attribute.oid === CMS_OIDS.attributeMessageDigest);
+  const matches = attributes.filter(
+    (attribute) => attribute.oid === CMS_OIDS.attributeMessageDigest,
+  );
   const attribute = matches.length === 1 ? matches[0] : undefined;
   if (!attribute || attribute.values.length !== 1) {
-    throw new TypeError("CMS signed attributes must contain exactly one messageDigest value.");
+    throw new TypeError(
+      "CMS signed attributes must contain exactly one messageDigest value.",
+    );
   }
-  return new Uint8Array(expectPrimitive(
-    attribute.values[0]!,
-    0,
-    UNIVERSAL.octetString,
-    "CMS messageDigest OCTET STRING",
-  ));
+  return new Uint8Array(
+    expectPrimitive(
+      attribute.values[0]!,
+      0,
+      UNIVERSAL.octetString,
+      "CMS messageDigest OCTET STRING",
+    ),
+  );
 }
 
 /**
@@ -132,7 +162,9 @@ export function readSigningCertificateV2Hash(
   );
   const attribute = matches.length === 1 ? matches[0] : undefined;
   if (!attribute || attribute.values.length !== 1) {
-    throw new TypeError("CMS signed attributes must contain exactly one signingCertificateV2 value.");
+    throw new TypeError(
+      "CMS signed attributes must contain exactly one signingCertificateV2 value.",
+    );
   }
   const signingCertificate = expectConstructed(
     attribute.values[0]!,
@@ -151,7 +183,9 @@ export function readSigningCertificateV2Hash(
   );
   const firstCertificate = certificates[0];
   if (!firstCertificate) {
-    throw new TypeError("SigningCertificateV2 must identify at least one certificate.");
+    throw new TypeError(
+      "SigningCertificateV2 must identify at least one certificate.",
+    );
   }
   const certId = expectConstructed(
     firstCertificate,
@@ -163,7 +197,10 @@ export function readSigningCertificateV2Hash(
     throw new TypeError("ESSCertIDv2 has an invalid field count.");
   }
   const hashIndex = 0;
-  if (certId[0]!.tagClass === 0 && certId[0]!.tagNumber === UNIVERSAL.sequence) {
+  if (
+    certId[0]!.tagClass === 0 &&
+    certId[0]!.tagNumber === UNIVERSAL.sequence
+  ) {
     const algorithm = expectConstructed(
       certId[0]!,
       0,
@@ -173,16 +210,22 @@ export function readSigningCertificateV2Hash(
     if (algorithm.length < 1 || algorithm.length > 2) {
       throw new TypeError("ESSCertIDv2 hash AlgorithmIdentifier is malformed.");
     }
-    const oid = decodeObjectIdentifier(expectPrimitive(
-      algorithm[0]!,
-      0,
-      UNIVERSAL.objectIdentifier,
-      "ESSCertIDv2 hash algorithm OID",
-    ));
+    const oid = decodeObjectIdentifier(
+      expectPrimitive(
+        algorithm[0]!,
+        0,
+        UNIVERSAL.objectIdentifier,
+        "ESSCertIDv2 hash algorithm OID",
+      ),
+    );
     if (oid === CMS_OIDS.digestSha256) {
-      throw new TypeError("DER ESSCertIDv2 must omit the DEFAULT SHA-256 hashAlgorithm field.");
+      throw new TypeError(
+        "DER ESSCertIDv2 must omit the DEFAULT SHA-256 hashAlgorithm field.",
+      );
     }
-    throw new TypeError("Only the default SHA-256 ESSCertIDv2 certificate hash is currently supported.");
+    throw new TypeError(
+      "Only the default SHA-256 ESSCertIDv2 certificate hash is currently supported.",
+    );
   }
   const hash = expectPrimitive(
     certId[hashIndex]!,
@@ -191,7 +234,9 @@ export function readSigningCertificateV2Hash(
     "ESSCertIDv2 certHash OCTET STRING",
   );
   if (hash.length !== 32) {
-    throw new TypeError("ESSCertIDv2 SHA-256 certHash must contain exactly 32 octets.");
+    throw new TypeError(
+      "ESSCertIDv2 SHA-256 certHash must contain exactly 32 octets.",
+    );
   }
   return new Uint8Array(hash);
 }

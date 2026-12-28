@@ -1,6 +1,9 @@
 import type { MajikKey } from "@majikah/majik-key";
 import type { PAdESProfileId } from "../../core/pades/profiles.js";
-import type { SIGNATURE_PROFILE_PADES_ED25519_MLDSA65, PADES_HYBRID_SIGNATURE_PROFILE_ID } from "../../core/pades/hybrid-profile.js";
+import type {
+  SIGNATURE_PROFILE_PADES_ED25519_MLDSA65,
+  PADES_HYBRID_SIGNATURE_PROFILE_ID,
+} from "../../core/pades/hybrid-profile.js";
 import type { SignatureProvider } from "../../core/crypto/signer-provider.js";
 import type {
   SigningKeyReference,
@@ -111,7 +114,6 @@ export interface PAdESVerificationReport {
   readonly digestAlgorithm?: AlgorithmIdentifier;
   readonly diagnostics: readonly PAdESDiagnostic[];
 }
-
 
 /**
  * One Majik Key account and the two matching X.509 certificates required by

@@ -22,7 +22,8 @@ export interface PAdESBaselineBBInput {
 export function evaluatePAdESBaselineBB(
   input: PAdESBaselineBBInput,
 ): PAdESProfileValidationResult {
-  const diagnostics: { code: string; severity: "error"; message: string }[] = [];
+  const diagnostics: { code: string; severity: "error"; message: string }[] =
+    [];
   const cms = validatePadesCmsStructure(input.signedData);
   for (const diagnostic of cms.diagnostics) {
     diagnostics.push({
@@ -35,7 +36,8 @@ export function evaluatePAdESBaselineBB(
     diagnostics.push({
       code: "PADES_BB_SUBFILTER",
       severity: "error",
-      message: "PAdES Baseline B-B requires the ETSI.CAdES.detached PDF signature SubFilter.",
+      message:
+        "PAdES Baseline B-B requires the ETSI.CAdES.detached PDF signature SubFilter.",
     });
   }
 
@@ -47,22 +49,26 @@ export function evaluatePAdESBaselineBB(
     {
       value: input.certificateBindingValid,
       code: "PADES_BB_CERTIFICATE_BINDING",
-      message: "CMS SignerInfo and signingCertificateV2 must identify the same embedded signer certificate.",
+      message:
+        "CMS SignerInfo and signingCertificateV2 must identify the same embedded signer certificate.",
     },
     {
       value: input.certificateKeyMatch,
       code: "PADES_BB_CERTIFICATE_KEY",
-      message: "The signer's certificate public key must match the selected signing key.",
+      message:
+        "The signer's certificate public key must match the selected signing key.",
     },
     {
       value: input.algorithmAllowed,
       code: "PADES_BB_ALGORITHM",
-      message: "The exact signature algorithm and parameters must be permitted by the Majik and ETSI policy gates.",
+      message:
+        "The exact signature algorithm and parameters must be permitted by the Majik and ETSI policy gates.",
     },
     {
       value: input.messageDigestValid,
       code: "PADES_BB_MESSAGE_DIGEST",
-      message: "The signed messageDigest attribute must match the digest of the PDF ByteRange.",
+      message:
+        "The signed messageDigest attribute must match the digest of the PDF ByteRange.",
     },
   ];
 
@@ -81,7 +87,11 @@ export function evaluatePAdESBaselineBB(
 
   const invalid = diagnostics.length > 0;
   return Object.freeze({
-    status: invalid ? "non-conformant" : indeterminate ? "indeterminate" : "conformant",
+    status: invalid
+      ? "non-conformant"
+      : indeterminate
+        ? "indeterminate"
+        : "conformant",
     profileId: "B-B",
     diagnostics: Object.freeze(diagnostics.map((item) => Object.freeze(item))),
   });

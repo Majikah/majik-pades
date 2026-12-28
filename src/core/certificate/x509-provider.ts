@@ -58,7 +58,8 @@ export class NodeX509CertificateProvider implements CertificateProvider {
     certificate: Uint8Array,
     publicKey: Uint8Array,
   ): Promise<boolean> {
-    if (!(publicKey instanceof Uint8Array) || publicKey.length === 0) return false;
+    if (!(publicKey instanceof Uint8Array) || publicKey.length === 0)
+      return false;
     const certificateKey = this.#parse(certificate).metadata.publicKey;
     return equalBytes(certificateKey, publicKey);
   }
@@ -72,10 +73,14 @@ export class NodeX509CertificateProvider implements CertificateProvider {
   }
 
   #parse(certificate: Uint8Array): ParsedCertificate {
-    if (!(certificate instanceof Uint8Array) ||
-        certificate.length === 0 ||
-        certificate.length > this.#limits.maxBytes) {
-      throw new RangeError("X.509 certificate must be a non-empty DER value within maxBytes.");
+    if (
+      !(certificate instanceof Uint8Array) ||
+      certificate.length === 0 ||
+      certificate.length > this.#limits.maxBytes
+    ) {
+      throw new RangeError(
+        "X.509 certificate must be a non-empty DER value within maxBytes.",
+      );
     }
 
     const x509 = new X509Certificate(Buffer.from(certificate));
@@ -87,7 +92,9 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       "X.509 Certificate SEQUENCE",
     );
     if (certificateFields.length !== 3) {
-      throw new TypeError("X.509 Certificate must contain TBSCertificate, signatureAlgorithm, and signatureValue.");
+      throw new TypeError(
+        "X.509 Certificate must contain TBSCertificate, signatureAlgorithm, and signatureValue.",
+      );
     }
 
     const tbsFields = expectConstructed(
@@ -130,7 +137,9 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       "X.509 SubjectPublicKeyInfo SEQUENCE",
     );
     if (spkiFields.length !== 2) {
-      throw new TypeError("X.509 SubjectPublicKeyInfo must contain an algorithm and subjectPublicKey.");
+      throw new TypeError(
+        "X.509 SubjectPublicKeyInfo must contain an algorithm and subjectPublicKey.",
+      );
     }
     const algorithmFields = expectConstructed(
       spkiFields[0]!,
@@ -139,7 +148,9 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       "X.509 SubjectPublicKeyInfo AlgorithmIdentifier",
     );
     if (algorithmFields.length < 1 || algorithmFields.length > 2) {
-      throw new TypeError("X.509 SubjectPublicKeyInfo AlgorithmIdentifier has an invalid field count.");
+      throw new TypeError(
+        "X.509 SubjectPublicKeyInfo AlgorithmIdentifier has an invalid field count.",
+      );
     }
     const publicKeyAlgorithm = Object.freeze({
       oid: decodeObjectIdentifier(
@@ -162,15 +173,19 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       "X.509 subjectPublicKey BIT STRING",
     );
     if (bitString.length < 2 || bitString[0] !== 0) {
-      throw new TypeError("X.509 subjectPublicKey must be a non-empty octet-aligned BIT STRING.");
+      throw new TypeError(
+        "X.509 subjectPublicKey must be a non-empty octet-aligned BIT STRING.",
+      );
     }
     const publicKey = new Uint8Array(bitString.subarray(1));
     const extensions = this.#readExtensions(tbsFields);
     const notBefore = new Date(x509.validFromDate.getTime());
     const notAfter = new Date(x509.validToDate.getTime());
-    if (!Number.isFinite(notBefore.getTime()) ||
-        !Number.isFinite(notAfter.getTime()) ||
-        notAfter.getTime() <= notBefore.getTime()) {
+    if (
+      !Number.isFinite(notBefore.getTime()) ||
+      !Number.isFinite(notAfter.getTime()) ||
+      notAfter.getTime() <= notBefore.getTime()
+    ) {
       throw new TypeError("X.509 certificate validity period is invalid.");
     }
 
@@ -186,11 +201,19 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       ...(extensions.isCa === undefined ? {} : { isCa: extensions.isCa }),
       issuerNameDer: this.#codec.encodeDer(tbsFields[offset + 2]!),
       subjectNameDer: this.#codec.encodeDer(tbsFields[offset + 4]!),
-      ...(extensions.extendedKeyUsage === undefined ? {} : { extendedKeyUsage: Object.freeze(extensions.extendedKeyUsage) }),
-      ...(extensions.extendedKeyUsageCritical === undefined ? {} : { extendedKeyUsageCritical: extensions.extendedKeyUsageCritical }),
+      ...(extensions.extendedKeyUsage === undefined
+        ? {}
+        : { extendedKeyUsage: Object.freeze(extensions.extendedKeyUsage) }),
+      ...(extensions.extendedKeyUsageCritical === undefined
+        ? {}
+        : { extendedKeyUsageCritical: extensions.extendedKeyUsageCritical }),
       ...(extensions.subjectKeyIdentifier === undefined
         ? {}
-        : { subjectKeyIdentifier: new Uint8Array(extensions.subjectKeyIdentifier) }),
+        : {
+            subjectKeyIdentifier: new Uint8Array(
+              extensions.subjectKeyIdentifier,
+            ),
+          }),
     });
 
     return Object.freeze({ metadata, certificateValue });
@@ -215,7 +238,9 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       "X.509 extensions [3] EXPLICIT wrapper",
     );
     if (explicit.length !== 1) {
-      throw new TypeError("X.509 extensions wrapper must contain one SEQUENCE.");
+      throw new TypeError(
+        "X.509 extensions wrapper must contain one SEQUENCE.",
+      );
     }
     const extensionValues = expectConstructed(
       explicit[0]!,
@@ -237,7 +262,9 @@ export class NodeX509CertificateProvider implements CertificateProvider {
         "X.509 Extension SEQUENCE",
       );
       if (fields.length < 2 || fields.length > 3) {
-        throw new TypeError("X.509 Extension must contain an OID, optional critical flag, and extnValue.");
+        throw new TypeError(
+          "X.509 Extension must contain an OID, optional critical flag, and extnValue.",
+        );
       }
       const oid = decodeObjectIdentifier(
         expectPrimitive(
@@ -247,9 +274,8 @@ export class NodeX509CertificateProvider implements CertificateProvider {
           "X.509 extension OID",
         ),
       );
-      const critical = fields.length === 3
-        ? decodeDerBoolean(fields[1]!)
-        : false;
+      const critical =
+        fields.length === 3 ? decodeDerBoolean(fields[1]!) : false;
       const extnValue = expectPrimitive(
         fields[fields.length - 1]!,
         0,
@@ -258,7 +284,10 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       );
 
       if (oid === OID_BASIC_CONSTRAINTS) {
-        const basicConstraintsValue = this.#codec.decodeDer(extnValue, this.#limits);
+        const basicConstraintsValue = this.#codec.decodeDer(
+          extnValue,
+          this.#limits,
+        );
         const basicConstraints = expectConstructed(
           basicConstraintsValue,
           0,
@@ -270,15 +299,22 @@ export class NodeX509CertificateProvider implements CertificateProvider {
         }
         let ca = false;
         let index = 0;
-        if (basicConstraints[0]?.tagClass === 0 &&
-            basicConstraints[0]?.tagNumber === UNIVERSAL.boolean) {
+        if (
+          basicConstraints[0]?.tagClass === 0 &&
+          basicConstraints[0]?.tagNumber === UNIVERSAL.boolean
+        ) {
           ca = decodeDerBoolean(basicConstraints[0]!);
           index = 1;
         }
         if (basicConstraints[index] !== undefined) {
-          if (!ca || basicConstraints[index]!.tagClass !== 0 ||
-              basicConstraints[index]!.tagNumber !== UNIVERSAL.integer) {
-            throw new TypeError("X.509 BasicConstraints pathLenConstraint requires cA=TRUE and an INTEGER.");
+          if (
+            !ca ||
+            basicConstraints[index]!.tagClass !== 0 ||
+            basicConstraints[index]!.tagNumber !== UNIVERSAL.integer
+          ) {
+            throw new TypeError(
+              "X.509 BasicConstraints pathLenConstraint requires cA=TRUE and an INTEGER.",
+            );
           }
           expectPrimitive(
             basicConstraints[index]!,
@@ -297,12 +333,16 @@ export class NodeX509CertificateProvider implements CertificateProvider {
           "X.509 KeyUsage BIT STRING",
         );
         if (usageBits.length < 2 || usageBits.length > 3 || usageBits[0]! > 7) {
-          throw new TypeError("X.509 KeyUsage BIT STRING is malformed or exceeds the nine defined bits.");
+          throw new TypeError(
+            "X.509 KeyUsage BIT STRING is malformed or exceeds the nine defined bits.",
+          );
         }
         const unusedBits = usageBits[0]!;
         const finalOctet = usageBits[usageBits.length - 1]!;
         if (unusedBits > 0 && (finalOctet & ((1 << unusedBits) - 1)) !== 0) {
-          throw new TypeError("X.509 KeyUsage BIT STRING has non-zero unused bits.");
+          throw new TypeError(
+            "X.509 KeyUsage BIT STRING has non-zero unused bits.",
+          );
         }
         const names = [
           "digitalSignature",
@@ -342,19 +382,25 @@ export class NodeX509CertificateProvider implements CertificateProvider {
           "X.509 ExtendedKeyUsage SEQUENCE",
         );
         if (purposes.length === 0) {
-          throw new TypeError("X.509 ExtendedKeyUsage must contain at least one purpose OID.");
+          throw new TypeError(
+            "X.509 ExtendedKeyUsage must contain at least one purpose OID.",
+          );
         }
-        extendedKeyUsage = purposes.map((purpose) => decodeObjectIdentifier(
-          expectPrimitive(
-            purpose,
-            0,
-            UNIVERSAL.objectIdentifier,
-            "X.509 ExtendedKeyUsage purpose OID",
+        extendedKeyUsage = purposes.map((purpose) =>
+          decodeObjectIdentifier(
+            expectPrimitive(
+              purpose,
+              0,
+              UNIVERSAL.objectIdentifier,
+              "X.509 ExtendedKeyUsage purpose OID",
+            ),
           ),
-        ));
+        );
         extendedKeyUsageCritical = critical;
       } else if (critical) {
-        throw new TypeError("Unsupported critical X.509 certificate extension: " + oid);
+        throw new TypeError(
+          "Unsupported critical X.509 certificate extension: " + oid,
+        );
       }
     }
 
@@ -363,7 +409,9 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       ...(subjectKeyIdentifier === undefined ? {} : { subjectKeyIdentifier }),
       ...(isCa === undefined ? {} : { isCa }),
       ...(extendedKeyUsage === undefined ? {} : { extendedKeyUsage }),
-      ...(extendedKeyUsageCritical === undefined ? {} : { extendedKeyUsageCritical }),
+      ...(extendedKeyUsageCritical === undefined
+        ? {}
+        : { extendedKeyUsageCritical }),
     };
   }
 }
@@ -383,13 +431,17 @@ function decodeDerBoolean(value: Asn1Value): boolean {
 
 function normalizePositiveInteger(value: Uint8Array): Uint8Array {
   if (value.length === 0 || (value[0]! & 0x80) !== 0) {
-    throw new TypeError("X.509 certificate serialNumber must be a positive INTEGER.");
+    throw new TypeError(
+      "X.509 certificate serialNumber must be a positive INTEGER.",
+    );
   }
   let offset = 0;
   while (offset < value.length - 1 && value[offset] === 0) offset += 1;
   const normalized = value.subarray(offset);
   if (normalized.every((octet) => octet === 0)) {
-    throw new TypeError("X.509 certificate serialNumber must be greater than zero.");
+    throw new TypeError(
+      "X.509 certificate serialNumber must be greater than zero.",
+    );
   }
   return new Uint8Array(normalized);
 }

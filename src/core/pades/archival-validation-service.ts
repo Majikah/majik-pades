@@ -13,7 +13,10 @@ import type {
 import { PAdESDocumentTimeStampService } from "./document-timestamp-service.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
 import type { PdfDssValidationData } from "../pdf/types.js";
-import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js";
+import type {
+  PAdESDiagnostic,
+  VerificationStatus,
+} from "../validation/types.js";
 import { evaluatePAdESBaselineBLTA } from "./baseline-b-lta.js";
 import type { PAdESVerificationReport } from "../../protocol/v1/types.js";
 import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
@@ -85,7 +88,9 @@ export class PAdESArchivalValidationService {
   ): Promise<PAdESArchivalValidationResult> {
     const snapshot = await this.#pdf.inspect(document);
     if ((snapshot.documentTimeStamps ?? []).length > 0) {
-      throw new TypeError("The document already contains a DocTimeStamp; use renew() to extend its archival timestamp chain.");
+      throw new TypeError(
+        "The document already contains a DocTimeStamp; use renew() to extend its archival timestamp chain.",
+      );
     }
     const longTerm = await this.#longTerm.augment(document, options);
     return this.#sealVerifiedBaselineBLT(longTerm.document, options);
@@ -100,7 +105,9 @@ export class PAdESArchivalValidationService {
     assertValidBaselineBLT(baseReports);
     const snapshot = await this.#pdf.inspect(document);
     if ((snapshot.documentTimeStamps ?? []).length > 0) {
-      throw new TypeError("The document already contains a DocTimeStamp; use renew() to extend its archival timestamp chain.");
+      throw new TypeError(
+        "The document already contains a DocTimeStamp; use renew() to extend its archival timestamp chain.",
+      );
     }
     return this.#sealVerifiedBaselineBLT(document, options);
   }
@@ -116,11 +123,15 @@ export class PAdESArchivalValidationService {
       options.documentTimestamp,
     );
     const snapshot = await this.#pdf.inspect(document);
-    const ordered = [...documentTimeStamps].sort((left, right) => left.revision - right.revision);
+    const ordered = [...documentTimeStamps].sort(
+      (left, right) => left.revision - right.revision,
+    );
     const evaluation = evaluatePAdESBaselineBLTA({
       baseSignatures: baseSignatures.map((item, index) => {
         const fieldName = item.signatureFieldName ?? "signature-" + (index + 1);
-        const signature = snapshot.signatures.find((candidate) => candidate.fieldName === fieldName);
+        const signature = snapshot.signatures.find(
+          (candidate) => candidate.fieldName === fieldName,
+        );
         return {
           fieldName,
           profileId: item.profileId ?? "",
@@ -131,7 +142,9 @@ export class PAdESArchivalValidationService {
       documentTimeStamps: ordered.map((item, index) => ({
         fieldName: item.fieldName,
         revision: item.revision,
-        ...(item.generationTime === undefined ? {} : { generationTime: item.generationTime }),
+        ...(item.generationTime === undefined
+          ? {}
+          : { generationTime: item.generationTime }),
         status: item.status,
         revocationStatus: item.revocationStatus,
         validationMaterialEmbedded: item.validationMaterialEmbedded,
@@ -140,11 +153,12 @@ export class PAdESArchivalValidationService {
       })),
       documentRevisionCount: snapshot.revisionCount,
     });
-    const status: VerificationStatus = evaluation.status === "conformant"
-      ? "valid"
-      : evaluation.status === "non-conformant"
-        ? "invalid"
-        : "indeterminate";
+    const status: VerificationStatus =
+      evaluation.status === "conformant"
+        ? "valid"
+        : evaluation.status === "non-conformant"
+          ? "invalid"
+          : "indeterminate";
     return Object.freeze({
       profile: "B-LTA",
       status,
@@ -164,28 +178,47 @@ export class PAdESArchivalValidationService {
   ): Promise<PAdESArchivalValidationResult> {
     const existing = await this.verify(document, options);
     if (existing.status !== "valid") {
-      throw new TypeError("B-LTA renewal requires a currently valid archival timestamp sequence.");
+      throw new TypeError(
+        "B-LTA renewal requires a currently valid archival timestamp sequence.",
+      );
     }
     const snapshot = await this.#pdf.inspect(document);
     const timestamps = [...(snapshot.documentTimeStamps ?? [])].sort(
       (left, right) => left.revision - right.revision,
     );
     if (timestamps.length === 0) {
-      throw new TypeError("B-LTA renewal requires at least one existing DocTimeStamp.");
+      throw new TypeError(
+        "B-LTA renewal requires at least one existing DocTimeStamp.",
+      );
     }
     const appendDssValidationData = this.#pdf.appendDssValidationData;
     const readDssValidationData = this.#pdf.readDssValidationData;
-    if (typeof appendDssValidationData !== "function" ||
-        typeof readDssValidationData !== "function") {
-      throw new TypeError("The configured PdfBackend does not support incremental DSS renewal.");
+    if (
+      typeof appendDssValidationData !== "function" ||
+      typeof readDssValidationData !== "function"
+    ) {
+      throw new TypeError(
+        "The configured PdfBackend does not support incremental DSS renewal.",
+      );
     }
 
-    const reports = new Map(existing.documentTimeStamps.map((item) => [item.fieldName, item]));
+    const reports = new Map(
+      existing.documentTimeStamps.map((item) => [item.fieldName, item]),
+    );
     let currentDocument: Uint8Array = new Uint8Array(document);
     for (const timestamp of timestamps) {
       const report = reports.get(timestamp.fieldName);
-      if (!report || report.status !== "valid" || !report.tsaCertificate || !report.generationTime) {
-        throw new TypeError('Cannot renew: earlier document timestamp "' + timestamp.fieldName + '" is not fully trusted.');
+      if (
+        !report ||
+        report.status !== "valid" ||
+        !report.tsaCertificate ||
+        !report.generationTime
+      ) {
+        throw new TypeError(
+          'Cannot renew: earlier document timestamp "' +
+            timestamp.fieldName +
+            '" is not fully trusted.',
+        );
       }
       const material = await options.validationMaterialProvider.acquire({
         signature: timestamp,
@@ -196,30 +229,58 @@ export class PAdESArchivalValidationService {
       validateValidationMaterial(material);
       const evidence = [...material.ocspResponses, ...material.crls];
       if (evidence.length === 0) {
-        throw new TypeError('Cannot renew: no OCSP or CRL evidence was supplied for "' + timestamp.fieldName + '".');
+        throw new TypeError(
+          'Cannot renew: no OCSP or CRL evidence was supplied for "' +
+            timestamp.fieldName +
+            '".',
+        );
       }
       const trust = await options.documentTimestamp.trustProvider.validate({
         certificate: new Uint8Array(report.tsaCertificate),
         intermediates: mergeUnique(material.certificates),
         trustAnchors: options.documentTimestamp.trustAnchors,
         validationTime: new Date(report.generationTime),
-        revocationEvidence: Object.freeze(evidence.map((item) => new Uint8Array(item))),
+        revocationEvidence: Object.freeze(
+          evidence.map((item) => new Uint8Array(item)),
+        ),
       });
-      assertGoodTimestampTrust(trust, report.tsaCertificate, timestamp.fieldName);
+      assertGoodTimestampTrust(
+        trust,
+        report.tsaCertificate,
+        timestamp.fieldName,
+      );
       const data = Object.freeze({
-        certificates: Object.freeze(mergeUnique(
-          trust.chain.filter((item) =>
-            !equalBytes(item, report.tsaCertificate!) &&
-            !options.documentTimestamp.trustAnchors.some((anchor) => equalBytes(anchor, item)),
+        certificates: Object.freeze(
+          mergeUnique(
+            trust.chain.filter(
+              (item) =>
+                !equalBytes(item, report.tsaCertificate!) &&
+                !options.documentTimestamp.trustAnchors.some((anchor) =>
+                  equalBytes(anchor, item),
+                ),
+            ),
           ),
-        )),
+        ),
         ocspResponses: Object.freeze(mergeUnique(material.ocspResponses)),
         crls: Object.freeze(mergeUnique(material.crls)),
       });
-      if (data.certificates.length + data.ocspResponses.length + data.crls.length === 0) {
-        throw new TypeError('Cannot renew: no validation material was retained for "' + timestamp.fieldName + '".');
+      if (
+        data.certificates.length +
+          data.ocspResponses.length +
+          data.crls.length ===
+        0
+      ) {
+        throw new TypeError(
+          'Cannot renew: no validation material was retained for "' +
+            timestamp.fieldName +
+            '".',
+        );
       }
-      const existingDss = await readDssValidationData.call(this.#pdf, currentDocument, timestamp.fieldName);
+      const existingDss = await readDssValidationData.call(
+        this.#pdf,
+        currentDocument,
+        timestamp.fieldName,
+      );
       const merged = mergeDss(existingDss, data);
       currentDocument = await appendDssValidationData.call(
         this.#pdf,
@@ -229,10 +290,15 @@ export class PAdESArchivalValidationService {
       );
     }
 
-    const next = await this.#documentTimestamp.create(currentDocument, options.documentTimestamp);
+    const next = await this.#documentTimestamp.create(
+      currentDocument,
+      options.documentTimestamp,
+    );
     const verification = await this.verify(next.document, options);
     if (verification.status !== "valid") {
-      throw new TypeError("The renewed B-LTA document did not pass complete archival-sequence verification.");
+      throw new TypeError(
+        "The renewed B-LTA document did not pass complete archival-sequence verification.",
+      );
     }
     return Object.freeze({
       document: new Uint8Array(next.document),
@@ -247,10 +313,15 @@ export class PAdESArchivalValidationService {
     document: Uint8Array,
     options: PAdESArchivalValidationOptions,
   ): Promise<PAdESArchivalValidationResult> {
-    const timestamp = await this.#documentTimestamp.create(document, options.documentTimestamp);
+    const timestamp = await this.#documentTimestamp.create(
+      document,
+      options.documentTimestamp,
+    );
     const verification = await this.verify(timestamp.document, options);
     if (verification.status !== "valid") {
-      throw new TypeError("The initial B-LTA document did not pass complete archival-sequence verification.");
+      throw new TypeError(
+        "The initial B-LTA document did not pass complete archival-sequence verification.",
+      );
     }
     return Object.freeze({
       document: new Uint8Array(timestamp.document),
@@ -265,9 +336,15 @@ export class PAdESArchivalValidationService {
 function assertValidBaselineBLT(
   reports: readonly import("../../protocol/v1/types.js").PAdESVerificationReport[],
 ): void {
-  if (reports.length === 0 ||
-      reports.some((item) => item.profileId !== "B-LT" || item.overall !== "valid")) {
-    throw new TypeError("A valid B-LT result for every signer is required before the first B-LTA document timestamp.");
+  if (
+    reports.length === 0 ||
+    reports.some(
+      (item) => item.profileId !== "B-LT" || item.overall !== "valid",
+    )
+  ) {
+    throw new TypeError(
+      "A valid B-LT result for every signer is required before the first B-LTA document timestamp.",
+    );
   }
 }
 
@@ -276,39 +353,69 @@ function assertGoodTimestampTrust(
   targetCertificate: Uint8Array,
   fieldName: string,
 ): void {
-  if (trust.status !== "valid" || trust.revocationStatus !== "good" ||
-      trust.chain.length === 0 ||
-      !trust.chain.some((item) => equalBytes(item, targetCertificate))) {
+  if (
+    trust.status !== "valid" ||
+    trust.revocationStatus !== "good" ||
+    trust.chain.length === 0 ||
+    !trust.chain.some((item) => equalBytes(item, targetCertificate))
+  ) {
     throw new TypeError(
-      'B-LTA renewal requires a complete trusted path and good revocation result for "' + fieldName +
-      '"; received path=' + trust.status + ", revocation=" + (trust.revocationStatus ?? "not-evaluated") + ".",
+      'B-LTA renewal requires a complete trusted path and good revocation result for "' +
+        fieldName +
+        '"; received path=' +
+        trust.status +
+        ", revocation=" +
+        (trust.revocationStatus ?? "not-evaluated") +
+        ".",
     );
   }
 }
 
 function validateValidationMaterial(material: PAdESValidationMaterial): void {
-  if (!material || !Array.isArray(material.certificates) ||
-      !Array.isArray(material.ocspResponses) || !Array.isArray(material.crls)) {
-    throw new TypeError("Archival validation-material provider must return certificate, OCSP, and CRL arrays.");
+  if (
+    !material ||
+    !Array.isArray(material.certificates) ||
+    !Array.isArray(material.ocspResponses) ||
+    !Array.isArray(material.crls)
+  ) {
+    throw new TypeError(
+      "Archival validation-material provider must return certificate, OCSP, and CRL arrays.",
+    );
   }
   let total = 0;
   const validate = (kind: string, values: readonly Uint8Array[]): void => {
     for (const value of values) {
-      if (!(value instanceof Uint8Array) || value.length === 0 ||
-          value.length > MAX_VALIDATION_ITEM_BYTES) {
-        throw new RangeError("B-LTA " + kind + " must be non-empty DER within the configured size limit.");
+      if (
+        !(value instanceof Uint8Array) ||
+        value.length === 0 ||
+        value.length > MAX_VALIDATION_ITEM_BYTES
+      ) {
+        throw new RangeError(
+          "B-LTA " +
+            kind +
+            " must be non-empty DER within the configured size limit.",
+        );
       }
       try {
         const decoded = strictAsn1Codec.decodeDer(value, DEFAULT_ASN1_LIMITS);
-        if (decoded.tagClass !== 0 || decoded.tagNumber !== 16 || !decoded.constructed) {
+        if (
+          decoded.tagClass !== 0 ||
+          decoded.tagNumber !== 16 ||
+          !decoded.constructed
+        ) {
           throw new TypeError("Expected an ASN.1 SEQUENCE.");
         }
       } catch (error: unknown) {
-        throw new TypeError("B-LTA " + kind + " must be one well-formed DER SEQUENCE.", { cause: error });
+        throw new TypeError(
+          "B-LTA " + kind + " must be one well-formed DER SEQUENCE.",
+          { cause: error },
+        );
       }
       total += value.length;
       if (total > MAX_VALIDATION_TOTAL_BYTES) {
-        throw new RangeError("B-LTA validation material exceeds the aggregate size limit.");
+        throw new RangeError(
+          "B-LTA validation material exceeds the aggregate size limit.",
+        );
       }
     }
   };
@@ -322,8 +429,12 @@ function mergeDss(
   right: PdfDssValidationData,
 ): PdfDssValidationData {
   return Object.freeze({
-    certificates: Object.freeze(mergeUnique([...left.certificates, ...right.certificates])),
-    ocspResponses: Object.freeze(mergeUnique([...left.ocspResponses, ...right.ocspResponses])),
+    certificates: Object.freeze(
+      mergeUnique([...left.certificates, ...right.certificates]),
+    ),
+    ocspResponses: Object.freeze(
+      mergeUnique([...left.ocspResponses, ...right.ocspResponses]),
+    ),
     crls: Object.freeze(mergeUnique([...left.crls, ...right.crls])),
   });
 }
