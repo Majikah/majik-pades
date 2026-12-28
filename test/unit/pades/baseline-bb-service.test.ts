@@ -552,7 +552,7 @@ describe("PAdES Baseline B-B service", () => {
         ): Promise<Uint8Array> {
           return compositeKeyProvider.withPrivateKey(
             keyReference,
-            (privateKey) => handler.sign({ message, privateKey }),
+            async (privateKey) => handler.sign({ message, privateKey }),
           );
         },
         async verify(
