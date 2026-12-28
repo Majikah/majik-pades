@@ -16,6 +16,7 @@ import {
   SIGNATURE_PROFILE_PADES_ED25519_MLDSA65,
 } from "./hybrid-profile.js";
 import { createHybridPAdESBaselineService } from "./baseline-bb-service.js";
+import type { PAdESBaselineService } from "./baseline-bb-service.js";
 import type {
   PAdESHybridSigner,
   PAdESHybridSignOptions,
@@ -88,7 +89,6 @@ function requireHybridReport(
   return report;
 }
 
-/** Codec and clock injection supported by the hybrid signing service. */
 /** Optional codec and clock injection for deterministic hybrid-signing tests. */
 export interface PAdESHybridSigningServiceOptions {
   /** Bounded ASN.1 codec used by each serial PAdES signature. */
