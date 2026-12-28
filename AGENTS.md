@@ -99,3 +99,14 @@ For standards work, include independent interoperability evidence in addition to
 - Keep the platform interoperability matrix bidirectional, version-pinned, and explicit about the ETSI edition each validator implements.
 - Keep PAdES profile requirements separate from algorithm eligibility. Algorithm support must be derived from Majik Key and Majik Signature public registries plus standards and certificate gates.
 - Every PR must use the repository pull request template and describe security and standards impact.
+
+
+## Mandatory strong-typing policy
+
+- Never use explicit \`any\` in production code, tests, or public declarations.
+- Never allow a declaration to infer \`any\`. Strict TypeScript with \`noImplicitAny: true\` is mandatory; do not weaken it to make code compile.
+- Use concrete domain types, generics, discriminated unions, and typed interfaces. At untrusted boundaries use \`unknown\`, validate it, and narrow it before use.
+- Public functions, class methods, provider contracts, and callback adapters must have explicit parameter and return contracts. For wrappers, reuse the contract's method type (for example, \`const sign: SignatureProvider["sign"] = provider.sign.bind(provider)\`) rather than creating an untyped inline callback.
+- Type inference is acceptable only when it produces a specific, non-\`any\` type. Empty arrays, maps, sets, unresolved JSON, and callback arguments must not silently become \`any\`; provide generic arguments, annotations, or runtime narrowing.
+- Do not silence type errors with \`as any\`, broad casts, \`@ts-ignore\`, or disabled compiler options. Use a justified \`unknown\` boundary and a checked conversion instead.
+- \`npm run type-safety\` must reject explicit and inferred \`any\` in both \`src/\` and \`test/\`; \`npm run typecheck\` must typecheck both trees under strict compiler settings. \`npm run check\` runs these gates before tests and build.
