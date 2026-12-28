@@ -89,7 +89,7 @@ npm run check
 ```
 
 Additional acceptance:
-- [ ] Add and run retry-count/fresh-nonce regression tests.
+- [ ] Execute the authored retry-count/fresh-nonce regression test.
 - [ ] Exercise a live TSA and a real TSA certificate/chain under explicit trust policy.
 - [ ] Exercise B-T signing using real Majik Key and Majik Signature credentials.
 - [ ] Exercise B-T with real LibPDF-backed PDF fixtures and prove prior-revision hash preservation.
