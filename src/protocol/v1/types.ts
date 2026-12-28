@@ -132,6 +132,29 @@ export interface PAdESVerificationReport {
   readonly diagnostics: readonly PAdESDiagnostic[];
 }
 
+/** Certificate inputs accepted by the account-bound hybrid signer factory. */
+export interface PAdESHybridSignerOptions {
+  /** CA-issued or self-issued DER certificates matching the two account keys. */
+  readonly certificates: Readonly<{
+    readonly ed25519: FileLike;
+    readonly mlDsa65: FileLike;
+  }>;
+}
+
+/**
+ * Ephemeral, in-memory pair of PAdES signers bound to one MajikKey account.
+ *
+ * Private-key material is not stored in this object; each provider asks the
+ * account for a scoped operation copy. Locking the account invalidates signing.
+ * This is not serializable and does not represent a certificate authority.
+ */
+export interface PAdESHybridSigner {
+  /** Account-bound Ed25519 signer with its matching X.509 certificate. */
+  readonly ed25519: PAdESSigner;
+  /** Account-bound ML-DSA-65 signer with its matching X.509 certificate. */
+  readonly mlDsa65: PAdESSigner;
+}
+
 /**
  * Options for the explicit two-revision Ed25519 + ML-DSA-65 workflow.
  *
@@ -139,8 +162,8 @@ export interface PAdESVerificationReport {
  * certificates are required because each CMS SignerInfo has one SubjectPublicKeyInfo.
  */
 export interface PAdESHybridSignOptions {
-  /** One matching end-entity certificate per standalone component key. */
-  readonly certificates: Readonly<{
+  /** Required when the second argument is a MajikKey; omitted for PAdESHybridSigner input. */
+  readonly certificates?: Readonly<{
     readonly ed25519: FileLike;
     readonly mlDsa65: FileLike;
   }>;

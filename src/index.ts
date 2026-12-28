@@ -18,6 +18,17 @@ export type {
   CertificateMetadata,
   TrustDiagnostic,
 } from "./core/certificate/types.js";
+export {
+  createPAdESCertificateSigningRequest,
+} from "./core/certificate/certificate-request.js";
+export type {
+  PAdESCertificateRequestSubject,
+  PAdESCertificateSigningRequestOptions,
+  PAdESCertificateSigningRequest,
+} from "./core/certificate/certificate-request.js";
+export {
+  createPAdESHybridSigner,
+} from "./core/pades/hybrid-signer.js";
 export type {
   TrustProvider,
   TrustValidationInput,
