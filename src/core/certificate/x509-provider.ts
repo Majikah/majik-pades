@@ -503,20 +503,20 @@ function snapshotCertificateCodec(input: Asn1Codec): Asn1Codec {
   const decodeDerRaw = readCertificateDataMethod<Asn1Codec["decodeDer"]>(input, "decodeDer");
   const decodeBerRaw = readCertificateDataMethod<Asn1Codec["decodeBer"]>(input, "decodeBer");
   return Object.freeze({
-    encodeDer(value) {
+    encodeDer(value: Asn1Value): Uint8Array {
       const encoded = encodeRaw(value);
       if (!(encoded instanceof Uint8Array) || encoded.length === 0 || encoded.length > MAX_CERTIFICATE_BYTES) {
         throw new RangeError("X.509 ASN.1 codec output exceeds the certificate byte limit.");
       }
       return new Uint8Array(encoded);
     },
-    decodeDer(bytes, limits) {
+    decodeDer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value {
       if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > MAX_CERTIFICATE_BYTES) {
         throw new RangeError("X.509 ASN.1 DER input exceeds the certificate byte limit.");
       }
       return decodeDerRaw(new Uint8Array(bytes), normalizeCertificateLimits(limits));
     },
-    decodeBer(bytes, limits) {
+    decodeBer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value {
       if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > MAX_CERTIFICATE_BYTES) {
         throw new RangeError("X.509 ASN.1 BER input exceeds the certificate byte limit.");
       }
