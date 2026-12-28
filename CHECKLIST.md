@@ -78,7 +78,7 @@ The following checks were authored but have not been executed in the source-auth
 - [ ] Run npm ci, npm run check, and npm run package:smoke on Node.js 22.12.0+; record the actual output.
 - [ ] Add and execute version-pinned PDF fixtures covering unsigned, previously signed and multi-revision PDFs; verify each prior revision hash after append.
 - [ ] Exercise the LibPDF adapter against the exact 0.5.4 peer version, including actual ByteRange token offsets, fixed Contents sizing, xref/trailer correctness and package/runtime exports.
-- [ ] Demonstrate that PDF parser allocation/resource limits are enforced before unsafe parsing allocations; current object-number/page checks occur after LibPDF has parsed the document; strict parsing and the input-size limit do not bound all decompressed-stream or parser allocations.
+- [ ] Establish and record an accepted parser resource-risk mitigation: measure memory/time, test compressed-stream expansion and excessive object graphs, and use upstream limits, stronger isolation or a maintained fork where required. Current object-number/page checks occur after parsing; strict mode and the input-size cap do not bound all decompressed-stream or parser allocations.
 - [ ] Test encrypted, malformed xref/trailer, oversized-object, form/widget, DocMDP and FieldMDP fixtures; document unsupported behavior.
 - [ ] Add independent CMS/ASN.1 vectors and verify exact DER output against a second implementation.
 - [ ] Validate algorithm-identifier parameters against the registry; current CMS structure validation preserves parameters but does not decide their algorithm-specific validity.

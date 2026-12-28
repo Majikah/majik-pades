@@ -20,7 +20,7 @@
 | @libpdf/core | Optional peer, exact version 0.5.4 | Isolated PDF parser/object-model/form/incremental-writer candidate behind PdfBackend. Exact pin is intentional while the library remains beta. |
 | asn1js | Not a MajikPAdES runtime dependency in Phase 2 | Possible independent parser/vector oracle and possible future X.509 structure dependency; evaluate separately. |
 | pkijs | Not a MajikPAdES runtime dependency in Phase 2 | Candidate for later X.509, CRL, OCSP and RFC 3161 data-structure workflows; must preserve Majik Signature as the signing authority. |
-| @noble/ciphers, @noble/hashes, @scure/base, lru-cache, pako | Not direct MajikPAdES dependencies | Leave as LibPDF internals unless first-party source imports them for an owned capability. |
+| @noble/ciphers, @noble/hashes, @scure/base, lru-cache, pako | Not direct MajikPAdES dependencies | Leave as LibPDF internals unless first-party source imports them for an owned capability. The ranges in LibPDF 0.5.4 are recorded in the [PDF engine boundary](pdf-engine-boundary.md). |
 
 The package's lockfile records the optional peer metadata. Because the peer is optional, pure ASN.1/CMS consumers do not need to install a PDF engine. Consumers that instantiate LibPdfBackend must install the exact peer version.
 
@@ -32,7 +32,7 @@ The package's lockfile records the optional peer metadata. Because the peer is o
 | @cantoo/pdf-lib | Previous adapter candidate removed from PR #6 | Not selected for this integration. |
 | First-party PDF engine / Majik-maintained fork | Not implemented | Revisit only if concrete parser resource-control or standards requirements cannot be met through upstream LibPDF and a narrow adapter. |
 
-LibPDF is currently beta software, and its public API may change between minor versions. It provides a high-level PDF API and low-level PDF object APIs; the adapter pins the candidate version and protects the rest of the package from LibPDF-specific types. See [LibPDF's package and API overview](https://www.npmjs.com/package/@libpdf/core).
+LibPDF is currently beta software, and its public API may change between minor versions. Its package manifest lists @cantoo/pdf-lib as a development dependency rather than a runtime dependency. It provides a high-level PDF API and low-level PDF object APIs; the adapter pins the candidate version and protects the rest of the package from LibPDF-specific types. See [LibPDF's package and API overview](https://www.npmjs.com/package/@libpdf/core).
 
 ## 4. PDF engine boundary
 

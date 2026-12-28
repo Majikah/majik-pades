@@ -38,13 +38,17 @@ The dependency list below is LibPDF's implementation dependency set, not a subst
 
 | Package | Role in LibPDF | MajikPAdES decision |
 |---|---|---|
-| @noble/ciphers | Cipher primitives used by LibPDF's PDF security/encryption features | Do not add merely to mirror LibPDF. Add only if MajikPAdES itself begins importing it for an explicitly owned feature. |
-| @noble/hashes | Hash, MAC and KDF primitives | Majik Signature remains the cryptographic authority. Do not create a parallel signing/hash provider by copying LibPDF's dependency graph. |
-| @scure/base | Base encoding/decoding helpers | Existing MajikPAdES byte/Base64 utilities remain the package's utility boundary. No direct dependency is required. |
-| asn1js | General ASN.1 BER/DER representation and encoding/decoding | Do not replace StrictAsn1Codec during Phase 2. Evaluate as an independent vector/oracle and possible future X.509 parsing substrate. |
-| lru-cache | Internal caching | Leave as a PDF-engine implementation detail. |
-| pako | Deflate compression/decompression for PDF streams | Leave stream filter handling to the PDF engine unless a first-party parser is approved. |
-| pkijs | Higher-level X.509, CMS, PKCS#12, OCSP, CRL and timestamp structures | Evaluate separately for certificate/trust/revocation/TSP workflows. Do not let it replace Majik Signature for private-key operations or silently redefine algorithm support. |
+| Package | LibPDF manifest range | Role in LibPDF | MajikPAdES decision |
+|---|---|---|---|
+| @noble/ciphers | ^2.2.0 | Cipher primitives used by PDF security/encryption features | Do not add merely to mirror LibPDF. Add only if MajikPAdES itself imports it for an explicitly owned feature. |
+| @noble/hashes | ^2.2.0 | Hash, MAC and KDF primitives | Majik Signature remains the cryptographic authority. Do not create a parallel signing/hash provider by copying LibPDF's dependency graph. |
+| @scure/base | ^2.2.0 | Base encoding/decoding helpers | Existing MajikPAdES byte/Base64 utilities remain the package's utility boundary. No direct dependency is required. |
+| asn1js | ^3.0.10 | General ASN.1 BER/DER representation and encoding/decoding | Do not replace StrictAsn1Codec during Phase 2. Evaluate as an independent vector/oracle and possible future X.509 parsing substrate. Do not copy this version range without a separate compatibility review. |
+| lru-cache | ^11.5.1 | Internal caching | Leave as a PDF-engine implementation detail. |
+| pako | ^2.1.0 | Deflate compression/decompression for PDF streams | Leave stream filter handling to the PDF engine unless a first-party parser is approved. |
+| pkijs | ^3.4.0 | Higher-level X.509, CMS, PKCS#12, OCSP, CRL and timestamp structures | Evaluate separately for certificate/trust/revocation/TSP workflows. Do not let it replace Majik Signature for private-key operations or silently redefine algorithm support. |
+
+The current LibPDF package manifest also lists @cantoo/pdf-lib as a development dependency, not a runtime dependency. The removed Cantoo adapter is not reintroduced by LibPDF's runtime dependency graph.
 
 A package is added as a direct dependency only when MajikPAdES source imports it directly and the dependency has a documented owner, security boundary, version policy and tests. Never import a transitive dependency merely because it happens to be present below another package.
 
