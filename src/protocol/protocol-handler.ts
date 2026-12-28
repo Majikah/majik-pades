@@ -23,7 +23,7 @@ export interface PAdESProtocolHandler {
     options?: PAdESVerifyOptions,
   ): Promise<readonly PAdESVerificationReport[]>;
   /** Create two serial PAdES signatures using the required Ed25519 and ML-DSA-65 slots. */
-  signHybrid(document: Uint8Array, signer: PAdESHybridSigner, options: PAdESHybridSignOptions): Promise<PAdESHybridSignResult>;
+  signHybrid?(document: Uint8Array, signer: PAdESHybridSigner, options: PAdESHybridSignOptions): Promise<PAdESHybridSignResult>;
   /** Verify both named component signatures of a MajikPAdES hybrid document. */
-  verifyHybrid(document: Uint8Array, options: PAdESHybridVerifyOptions): Promise<PAdESHybridVerificationReport>;
+  verifyHybrid?(document: Uint8Array, options: PAdESHybridVerifyOptions): Promise<PAdESHybridVerificationReport>;
 }
