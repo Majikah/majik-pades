@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { TrustProvider } from "../certificate/trust-provider.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
+import { copyAlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
 import type {
@@ -498,7 +499,7 @@ function snapshotTimestampProviders(input: unknown): readonly SignatureProvider[
     }
     return Object.freeze({
       id,
-      algorithm: Object.freeze({ ...algorithm as import("../crypto/algorithm-identifiers.js").AlgorithmIdentifier }),
+      algorithm: copyAlgorithmIdentifier(algorithm as import("../crypto/algorithm-identifiers.js").AlgorithmIdentifier),
       sign: (sign as SignatureProvider["sign"]).bind(candidate),
       verify: (verify as SignatureProvider["verify"]).bind(candidate),
     });
