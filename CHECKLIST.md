@@ -152,7 +152,8 @@ A release must not claim a PAdES level unless every applicable normative require
 
 - [ ] Add a version-pinned test matrix for Adobe Acrobat / Reader desktop.
 - [ ] Add a version-pinned test matrix for LibreOffice PDF signing/export and validation.
-- [ ] Add the European Commission DSS (or equivalent ETSI-focused independent validator) as a reference test target.
+- [ ] Add the European Commission DSS 6.5.1 as an additional interoperability reference (its documentation currently cites PAdES Part 1 V1.2.1).
+- [ ] Add an independent validator/conformance suite that implements the target ETSI EN 319 142-1 V1.3.1 edition.
 - [ ] For each advertised profile and eligible Majik Key-backed algorithm, test Majik-created PDF → platform validation.
 - [ ] For each supported platform signing workflow, test platform-created PDF → MajikPAdES validation.
 - [ ] Record exact product edition, build, OS, PDF version, PAdES level, SubFilter, signature OID/parameters, digest, certificate profile, and result.
