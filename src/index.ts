@@ -48,6 +48,26 @@ export type {
   PAdESLongTermValidationResult,
   PAdESLongTermSignatureResult,
 } from "./core/pades/long-term-validation-service.js";
+export { PAdESDocumentTimeStampService } from "./core/pades/document-timestamp-service.js";
+export type {
+  PAdESDocumentTimeStampOptions,
+  PAdESDocumentTimeStampVerifyOptions,
+  PAdESDocumentTimeStampReport,
+  PAdESDocumentTimeStampResult,
+} from "./core/pades/document-timestamp-service.js";
+export { PAdESArchivalValidationService } from "./core/pades/archival-validation-service.js";
+export type {
+  PAdESArchivalValidationOptions,
+  PAdESArchivalVerifyOptions,
+  PAdESArchivalVerificationResult,
+  PAdESArchivalValidationResult,
+} from "./core/pades/archival-validation-service.js";
+export { evaluatePAdESBaselineBLTA } from "./core/pades/baseline-b-lta.js";
+export type {
+  PAdESBaselineBLTAInput,
+  PAdESBaselineBLTASignatureInput,
+  PAdESBaselineBLTADocumentTimeStampInput,
+} from "./core/pades/baseline-b-lta.js";
 export * from "./core/pades/baseline-bb.js";
 export type {
   PAdESDiagnostic,

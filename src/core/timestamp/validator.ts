@@ -5,7 +5,7 @@ import { strictAsn1Codec } from "../asn1/strict-codec.js";
 import type { Asn1Value } from "../asn1/types.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../certificate/types.js";
-import type { TrustProvider } from "../certificate/trust-provider.js";
+import type { TrustProvider, TrustValidationResult } from "../certificate/trust-provider.js";
 import { algorithmIdentifierMatches, type AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
@@ -36,6 +36,10 @@ export interface TimeStampTokenValidationOptions {
   readonly trustAnchors?: readonly Uint8Array[];
   readonly intermediates?: readonly Uint8Array[];
   readonly expectedRequest?: TimeStampRequest;
+  /** When supplied, the messageImprint is checked against these exact bytes rather than SignerInfo.signature. */
+  readonly messageImprintTarget?: Uint8Array;
+  /** OCSP/CRL evidence forwarded to the explicit TSA trust provider. */
+  readonly revocationEvidence?: readonly Uint8Array[];
   readonly codec?: Asn1Codec;
 }
 
@@ -45,6 +49,11 @@ export interface TimeStampTokenValidationResult {
   readonly generationTime?: Date;
   readonly policyOid?: string;
   readonly tsaCertificate?: Uint8Array;
+  /** Ordered TSA path returned by the explicit TrustProvider. */
+  readonly certificateChain?: readonly Uint8Array[];
+  /** Certificates carried inside the TimeStampToken CMS SignedData. */
+  readonly embeddedCertificates?: readonly Uint8Array[];
+  readonly revocationStatus?: TrustValidationResult["revocationStatus"];
   readonly diagnostics: readonly PAdESDiagnostic[];
 }
 
@@ -455,6 +464,10 @@ export async function validateTimeStampToken(
 
   try {
     const signedData = decodeCmsSignedData(tokenDer, codec, DEFAULT_ASN1_LIMITS);
+    const embeddedCertificateValues: readonly Asn1Value[] = signedData.certificates ?? [];
+    const embeddedCertificates: readonly Uint8Array[] = Object.freeze(
+      embeddedCertificateValues.map((certificate): Uint8Array => codec.encodeDer(certificate)),
+    );
     if (signedData.encapContentInfo.contentType !== RFC3161_OIDS.contentTypeTstInfo ||
         signedData.encapContentInfo.content === undefined) {
       throw new TypeError("RFC 3161 TimeStampToken must encapsulate id-ct-TSTInfo content.");
@@ -509,10 +522,16 @@ export async function validateTimeStampToken(
     }
 
     const info: TimeStampInfo = parseTimeStampInfo(signedData.encapContentInfo.content, codec);
-    const imprint = createDigest(info.digestAlgorithmOid, signatureValue);
+    const imprintTarget = options.messageImprintTarget ?? signatureValue;
+    if (!(imprintTarget instanceof Uint8Array) || imprintTarget.length === 0) {
+      throw new TypeError("RFC 3161 messageImprint target must be a non-empty byte sequence.");
+    }
+    const imprint = createDigest(info.digestAlgorithmOid, imprintTarget);
     validateTimeStampMessageImprint(info.digestAlgorithmOid, info.messageImprint);
     if (!equalBytes(imprint, info.messageImprint)) {
-      throw new TypeError("RFC 3161 messageImprint does not hash the SignerInfo.signature octets.");
+      throw new TypeError(options.messageImprintTarget === undefined
+        ? "RFC 3161 messageImprint does not hash the SignerInfo.signature octets."
+        : "RFC 3161 messageImprint does not hash the supplied PDF document-timestamp ByteRange bytes.");
     }
 
     if (options.expectedRequest) {
@@ -618,14 +637,14 @@ export async function validateTimeStampToken(
         diagnostics: Object.freeze(diagnostics),
       });
     }
-    const embeddedIntermediates = (signedData.certificates ?? [])
-      .filter((certificate) =>
+    const embeddedIntermediates = embeddedCertificateValues
+      .filter((certificate): boolean =>
         certificate.tagClass === 0 &&
         certificate.tagNumber === UNIVERSAL.sequence &&
         certificate.constructed,
       )
-      .map((certificate) => codec.encodeDer(certificate))
-      .filter((certificate) => !equalBytes(certificate, tsaCertificate.der));
+      .map((certificate): Uint8Array => codec.encodeDer(certificate))
+      .filter((certificate): boolean => !equalBytes(certificate, tsaCertificate.der));
     let trust: Awaited<ReturnType<TrustProvider["validate"]>>;
     try {
       trust = await trustProvider.validate({
@@ -636,6 +655,9 @@ export async function validateTimeStampToken(
         ]),
         trustAnchors: Object.freeze(trustAnchors.map((item) => new Uint8Array(item))),
         validationTime: new Date(info.generationTime),
+        ...(options.revocationEvidence === undefined
+          ? {}
+          : { revocationEvidence: Object.freeze(options.revocationEvidence.map((item) => new Uint8Array(item))) }),
       });
     } catch (error: unknown) {
       add(
@@ -651,6 +673,11 @@ export async function validateTimeStampToken(
         diagnostics: Object.freeze(diagnostics),
       });
     }
+    if (trust.status === "valid" &&
+        (trust.chain.length === 0 ||
+          !trust.chain.some((certificate) => equalBytes(certificate, tsaCertificate.der)))) {
+      throw new TypeError("TSA TrustProvider returned valid without a certificate path containing the timestamp-authority certificate.");
+    }
     if (trust.status !== "valid") {
       add(
         "TSA_CERTIFICATE_PATH_" + trust.status.toUpperCase(),
@@ -662,6 +689,9 @@ export async function validateTimeStampToken(
         generationTime: info.generationTime,
         policyOid: info.policyOid,
         tsaCertificate: new Uint8Array(tsaCertificate.der),
+        certificateChain: Object.freeze(trust.chain.map((item) => new Uint8Array(item))),
+        embeddedCertificates,
+        revocationStatus: trust.revocationStatus ?? "not-evaluated",
         diagnostics: Object.freeze(diagnostics),
       });
     }
@@ -671,6 +701,9 @@ export async function validateTimeStampToken(
       generationTime: info.generationTime,
       policyOid: info.policyOid,
       tsaCertificate: new Uint8Array(tsaCertificate.der),
+      certificateChain: Object.freeze(trust.chain.map((item) => new Uint8Array(item))),
+      embeddedCertificates,
+      revocationStatus: trust.revocationStatus ?? "not-evaluated",
       diagnostics: Object.freeze(diagnostics),
     });
   } catch (error: unknown) {

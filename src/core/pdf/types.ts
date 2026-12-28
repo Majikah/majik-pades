@@ -50,8 +50,24 @@ export interface PdfDocumentSnapshot {
   readonly revisionCount: number;
   readonly encrypted: boolean;
   readonly signatures: readonly PdfSignatureSnapshot[];
+  /** RFC 3161 document timestamps are distinct from CMS signer signatures. */
+  readonly documentTimeStamps?: readonly PdfDocumentTimeStampSnapshot[];
   readonly fields: readonly PdfSignatureFieldOptions[];
 }
+
+/** One RFC 3161 PDF document timestamp signature dictionary. */
+export interface PdfDocumentTimeStampSnapshot {
+  readonly fieldName: string;
+  readonly subFilter: "ETSI.RFC3161";
+  readonly byteRange: readonly [number, number, number, number];
+  /** DER TimeStampToken inside the PDF Contents hex string (including zero padding). */
+  readonly contents: Uint8Array;
+  /** One-based PDF revision at which this document timestamp was created. */
+  readonly revision: number;
+}
+
+/** Prepared append-only PDF revision containing a /DocTimeStamp dictionary. */
+export type PreparedPdfDocumentTimeStamp = PreparedPdfSignature;
 /**
  * Append-only PDF revision with a reserved Contents placeholder.
  * contentsOffset identifies the opening '<' byte of the full hexadecimal token.

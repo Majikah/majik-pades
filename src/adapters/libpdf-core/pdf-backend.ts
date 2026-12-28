@@ -16,7 +16,9 @@ import {
   type PdfFieldLock,
   type PdfSignatureFieldOptions,
   type PdfSignatureSnapshot,
+  type PdfDocumentTimeStampSnapshot,
   type PreparedPdfSignature,
+  type PreparedPdfDocumentTimeStamp,
   type PdfDssValidationData,
 } from "../../core/pdf/types.js";
 import { createPdfSignatureFieldOptions } from "../../core/utils/constructors.js";
@@ -26,6 +28,7 @@ import {
 } from "../../core/cms/codec.js";
 import { validatePadesCmsStructure } from "../../core/cms/validate.js";
 import { strictAsn1Codec } from "../../core/asn1/strict-codec.js";
+import { RFC3161_OIDS } from "../../core/timestamp/rfc3161.js";
 
 interface LibPdfByteWriter {
   writeBytes(bytes: Uint8Array): void;
@@ -236,6 +239,18 @@ export class LibPdfBackend implements PdfBackend {
     }
 
     const existingSnapshot = this.inspectLoaded(document, pdf);
+    const catalog = pdf.context.catalog.getDict();
+    const resolve = (reference: LibPdfReference): LibPdfObject | null =>
+      pdf.getObject(reference);
+    const effectivePdfVersion = catalog.getName("Version", resolve)?.value ?? existingSnapshot.pdfVersion;
+    if (effectivePdfVersion !== "1.7" && !isPdf20(effectivePdfVersion)) {
+      throw new TypeError("PAdES signature creation currently supports PDF 1.7 and PDF 2.0 documents only.");
+    }
+    if (!isPdf20(effectivePdfVersion)) {
+      // ETSI EN 319 142-1 V1.3.1, 5.6.1: ExtensionLevel 2 declares
+      // use of ETSI.CAdES.detached (6.3 requirement l) in PDF 1.7.
+      ensurePdf17DssExtension(catalog, resolve, this.library, 2);
+    }
     for (const signature of existingSnapshot.signatures) {
       if (signature.docMdpPermission !== undefined) {
         throw new Error(
@@ -321,8 +336,6 @@ export class LibPdfBackend implements PdfBackend {
       throw new TypeError("LibPDF did not register the signature widget.");
     }
 
-    const resolve = (reference: LibPdfReference): LibPdfObject | null =>
-      pdf.getObject(reference);
     let pageAnnotations = targetPage.dict.getArray("Annots", resolve);
     if (!pageAnnotations) {
       pageAnnotations = new this.library.PdfArray();
@@ -401,6 +414,143 @@ export class LibPdfBackend implements PdfBackend {
   }
 
   /**
+   * Prepare an invisible ETSI.RFC3161 /DocTimeStamp dictionary as an incremental
+   * revision. Document timestamps are not subject to DocMDP signature-field
+   * restrictions and intentionally contain no signer identity or reason fields.
+   */
+  async prepareDocumentTimeStamp(
+    document: Uint8Array,
+    fieldName: string,
+    contentsCapacity: number,
+  ): Promise<PreparedPdfDocumentTimeStamp> {
+    this.assertDocumentSize(document);
+    if (typeof fieldName !== "string" || fieldName.trim().length === 0 || fieldName.length > 256) {
+      throw new TypeError("Document timestamp field name must be a non-empty string of at most 256 characters.");
+    }
+    if (!Number.isSafeInteger(contentsCapacity) || contentsCapacity <= 0 ||
+        contentsCapacity > this.limits.maxContentsBytes || !Number.isSafeInteger(contentsCapacity * 2)) {
+      throw new RangeError("Document timestamp Contents capacity is outside the configured bounds.");
+    }
+    const pdf = await this.load(document);
+    if (pdf.isEncrypted) throw new Error("Document timestamps for encrypted PDFs require an explicit decryption workflow.");
+    const catalog = pdf.context.catalog.getDict();
+    const resolve = (reference: LibPdfReference): LibPdfObject | null =>
+      pdf.getObject(reference);
+    const effectivePdfVersion = catalog.getName("Version", resolve)?.value ?? readPdfVersion(document);
+    if (effectivePdfVersion !== "1.7" && !isPdf20(effectivePdfVersion)) {
+      throw new TypeError("PAdES document timestamps currently support PDF 1.7 and PDF 2.0 documents only.");
+    }
+    const existingSnapshot = this.inspectLoaded(document, pdf);
+    if (!isPdf20(effectivePdfVersion)) {
+      // ESIC ExtensionLevel 1 declares PDF 1.7 DSS/DocTimeStamp extensions.
+      // When this document already contains ETSI.CAdES.detached signatures,
+      // ExtensionLevel 2 must also be declared for the signature SubFilter.
+      const requiredExtensionLevel = existingSnapshot.signatures.some(
+        (signature) => signature.subFilter === "ETSI.CAdES.detached",
+      ) ? 2 : 1;
+      ensurePdf17DssExtension(catalog, resolve, this.library, requiredExtensionLevel);
+    }
+    const blocker = pdf.canSaveIncrementally();
+    if (blocker !== null) throw new Error("LibPDF cannot safely append a document timestamp (" + blocker + ").");
+    const pages = pdf.getPages();
+    this.assertObjectAndPageLimits(pdf, pages.length);
+    const page = pages[0];
+    if (!page) throw new TypeError("A PDF document timestamp requires at least one page for its invisible widget.");
+    const form = pdf.getOrCreateForm();
+    if (form.getField(fieldName)) {
+      throw new TypeError('PDF form field "' + fieldName + '" already exists; choose a unique document timestamp field name.');
+    }
+    const signatureField = form.createSignatureField(fieldName);
+    const fieldDictionary = signatureField.getDict();
+    const fieldReference = signatureField.getRef();
+    if (!fieldReference) throw new TypeError("LibPDF did not create a reference for the document timestamp field.");
+
+    const signatureDictionary = new this.library.PdfDict();
+    signatureDictionary.set("Type", this.library.PdfName.of("DocTimeStamp"));
+    signatureDictionary.set("Filter", this.library.PdfName.of("Adobe.PPKLite"));
+    signatureDictionary.set("SubFilter", this.library.PdfName.of("ETSI.RFC3161"));
+    signatureDictionary.set("ByteRange", new LibPdfRaw(new TextEncoder().encode(BYTE_RANGE_MARKER)));
+    const contentsMarker = new Uint8Array(contentsCapacity);
+    contentsMarker.fill(CONTENTS_MARKER_OCTET);
+    signatureDictionary.set("Contents", this.library.PdfString.fromBytes(contentsMarker));
+    fieldDictionary.set("V", pdf.context.registry.register(signatureDictionary));
+
+    const widgetDictionary = new this.library.PdfDict();
+    widgetDictionary.set("Type", this.library.PdfName.of("Annot"));
+    widgetDictionary.set("Subtype", this.library.PdfName.of("Widget"));
+    widgetDictionary.set("Parent", fieldReference);
+    widgetDictionary.set("P", page.ref);
+    widgetDictionary.set("F", this.library.PdfNumber.of(4));
+    const rectangle = new this.library.PdfArray();
+    rectangle.push(this.library.PdfNumber.of(0), this.library.PdfNumber.of(0),
+      this.library.PdfNumber.of(0), this.library.PdfNumber.of(0));
+    widgetDictionary.set("Rect", rectangle);
+    const widget = signatureField.addWidget(widgetDictionary);
+    if (!widget.ref) throw new TypeError("LibPDF did not register the invisible document timestamp widget.");
+    let annotations = page.dict.getArray("Annots", resolve);
+    if (!annotations) {
+      annotations = new this.library.PdfArray();
+      page.dict.set("Annots", annotations);
+    }
+    annotations.push(widget.ref);
+
+    const appendedDocument = await pdf.save({ incremental: true });
+    this.assertDocumentSize(appendedDocument);
+    assertOriginalPrefixUnchanged(document, appendedDocument);
+    const byteRangeMarker = new TextEncoder().encode(BYTE_RANGE_MARKER);
+    const byteRangeMarkerOffset = findUniqueBytes(appendedDocument, byteRangeMarker, document.length);
+    const contentsPayloadOffset = findUniqueHexContentsPayload(appendedDocument, contentsCapacity, document.length);
+    const gap: PdfContentsGap = {
+      start: contentsPayloadOffset - 1,
+      end: contentsPayloadOffset + (contentsCapacity * 2) + 1,
+    };
+    const byteRange = createPdfByteRange(appendedDocument.length, gap);
+    const byteRangeText = formatByteRange(byteRange);
+    if (byteRangeText.length !== byteRangeMarker.length) {
+      throw new RangeError("Document timestamp ByteRange offsets exceed the fixed-width placeholder.");
+    }
+    const preparedDocument = new Uint8Array(appendedDocument);
+    preparedDocument.set(new TextEncoder().encode(byteRangeText), byteRangeMarkerOffset);
+    validatePdfByteRange(byteRange, preparedDocument.length, gap);
+    return Object.freeze({
+      document: preparedDocument,
+      byteRange,
+      contentsOffset: gap.start,
+      contentsCapacity,
+      fieldName,
+      revision: countPdfRevisions(preparedDocument),
+    });
+  }
+
+  /** Embed a bare RFC 3161 TimeStampToken into the prepared document timestamp slot. */
+  async embedDocumentTimeStamp(
+    prepared: PreparedPdfDocumentTimeStamp,
+    timeStampToken: Uint8Array,
+  ): Promise<Uint8Array> {
+    this.assertDocumentSize(prepared.document);
+    if (!(timeStampToken instanceof Uint8Array) || timeStampToken.length === 0 ||
+        timeStampToken.length > this.limits.maxContentsBytes) {
+      throw new RangeError("RFC 3161 TimeStampToken is empty or exceeds the configured Contents limit.");
+    }
+    const derLength = getDerElementLength(timeStampToken);
+    if (derLength !== timeStampToken.length) {
+      throw new TypeError("RFC 3161 TimeStampToken must be one complete DER ContentInfo value without padding.");
+    }
+    const token = decodeCmsSignedData(timeStampToken, strictAsn1Codec);
+    if (token.version !== 3 || token.encapContentInfo.contentType !== RFC3161_OIDS.contentTypeTstInfo ||
+        token.encapContentInfo.content === undefined || token.signerInfos.length !== 1) {
+      throw new TypeError("PDF /DocTimeStamp Contents must contain one RFC 3161 TimeStampToken with id-ct-TSTInfo.");
+    }
+    const gap: PdfContentsGap = {
+      start: prepared.contentsOffset,
+      end: prepared.contentsOffset + (prepared.contentsCapacity * 2) + 2,
+    };
+    validatePdfByteRange(prepared.byteRange, prepared.document.length, gap);
+    extractPdfSignedBytes(prepared.document, prepared.byteRange, prepared.document.length, gap);
+    return embedPdfContents(prepared.document, gap, timeStampToken);
+  }
+
+  /**
    * Append certificate and revocation evidence as a DSS-only incremental update.
    * PDF 1.x documents use document-wide DSS arrays without VRI; PDF 2.0 may
    * additionally receive a VRI entry for the signature.
@@ -422,7 +572,10 @@ export class LibPdfBackend implements PdfBackend {
     }
     this.assertObjectAndPageLimits(pdf, pdf.getPages().length);
     const snapshot = this.inspectLoaded(document, pdf);
-    const signature = snapshot.signatures.find((item) => item.fieldName === signatureFieldName);
+    const signature = [
+      ...snapshot.signatures,
+      ...(snapshot.documentTimeStamps ?? []),
+    ].find((item) => item.fieldName === signatureFieldName);
     if (!signature) {
       throw new TypeError('No supported PDF signature exists for field "' + signatureFieldName + '".');
     }
@@ -527,7 +680,10 @@ export class LibPdfBackend implements PdfBackend {
     }
     this.assertObjectAndPageLimits(pdf, pdf.getPages().length);
     const snapshot = this.inspectLoaded(document, pdf);
-    const signature = snapshot.signatures.find((item) => item.fieldName === signatureFieldName);
+    const signature = [
+      ...snapshot.signatures,
+      ...(snapshot.documentTimeStamps ?? []),
+    ].find((item) => item.fieldName === signatureFieldName);
     if (!signature) {
       throw new TypeError('No supported PDF signature exists for field "' + signatureFieldName + '".');
     }
@@ -633,6 +789,7 @@ export class LibPdfBackend implements PdfBackend {
 
     const fields: PdfSignatureFieldOptions[] = [];
     const signatures: PdfSignatureSnapshot[] = [];
+    const documentTimeStamps: PdfDocumentTimeStampSnapshot[] = [];
 
     for (const field of signatureFields) {
       const widgets = field.getWidgets();
@@ -683,7 +840,30 @@ export class LibPdfBackend implements PdfBackend {
 
       const cmsLength = getDerElementLength(contentBytes);
       assertZeroPadding(contentBytes, cmsLength);
+      const signatureType = signatureDictionary.getName("Type", resolve)?.value;
+      const subFilter = signatureDictionary.getName("SubFilter", resolve)?.value ?? "unknown";
+      const signedRevision = document.subarray(0, revisionLength);
+      const signatureRevision = countPdfRevisions(signedRevision);
+      if (signatureRevision === 0 || !endsAtPdfRevisionBoundary(signedRevision)) {
+        throw new TypeError('PDF signature "' + field.name + '" ByteRange does not terminate at the exact end of a recognized PDF revision.');
+      }
       const cms = decodeCmsSignedData(contentBytes.subarray(0, cmsLength), strictAsn1Codec);
+      if (signatureType === "DocTimeStamp") {
+        if (subFilter !== "ETSI.RFC3161" || cms.version !== 3 ||
+            cms.encapContentInfo.contentType !== RFC3161_OIDS.contentTypeTstInfo ||
+            cms.encapContentInfo.content === undefined || cms.signerInfos.length !== 1) {
+          throw new TypeError('PDF document timestamp "' + field.name + '" must contain one valid RFC 3161 TSTInfo token.');
+        }
+        documentTimeStamps.push(Object.freeze({
+          fieldName: field.name,
+          subFilter: "ETSI.RFC3161",
+          byteRange,
+          contents: new Uint8Array(contentBytes),
+          revision: signatureRevision,
+        }));
+        continue;
+      }
+
       const signerInfoCount = cms.signerInfos.length;
       const cmsValidation = validatePadesCmsStructure(cms);
       if (!cmsValidation.valid || signerInfoCount !== 1) {
@@ -692,15 +872,8 @@ export class LibPdfBackend implements PdfBackend {
             cmsValidation.diagnostics.map((item) => item.code).join(", "),
         );
       }
-
-      const subFilter = signatureDictionary.getName("SubFilter", resolve)?.value ?? "unknown";
       const fieldLock = readFieldLock(field.getDict(), signatureDictionary, pdf);
       const docMdpPermission = readDocMdpPermission(signatureDictionary, pdf);
-      const signatureRevision = countPdfRevisions(document.subarray(0, revisionLength));
-      if (signatureRevision === 0) {
-        throw new TypeError('PDF signature "' + field.name + '" does not terminate at a recognized PDF revision boundary.');
-      }
-
       signatures.push(Object.freeze({
         fieldName: field.name,
         subFilter,
@@ -719,6 +892,7 @@ export class LibPdfBackend implements PdfBackend {
       revisionCount,
       encrypted: false,
       signatures: Object.freeze(signatures),
+      documentTimeStamps: Object.freeze(documentTimeStamps),
       fields: Object.freeze(fields),
     });
   }
@@ -815,7 +989,7 @@ function sha256Hex(bytes: Uint8Array): string {
 
 function signatureVriKey(
   document: Uint8Array,
-  signature: PdfSignatureSnapshot,
+  signature: PdfSignatureSnapshot | PdfDocumentTimeStampSnapshot,
 ): string {
   const start = signature.byteRange[1];
   const end = signature.byteRange[2];
@@ -836,6 +1010,7 @@ function ensurePdf17DssExtension(
   catalog: LibPdfDictionary,
   resolve: LibPdfResolver,
   library: LibPdfLibrary,
+  requiredExtensionLevel: 1 | 2 = 1,
 ): void {
   let extensions = catalog.getDict("Extensions", resolve);
   if (!extensions) {
@@ -855,9 +1030,12 @@ function ensurePdf17DssExtension(
   if (!Number.isSafeInteger(extensionLevel) || extensionLevel < 0) {
     throw new TypeError("Existing ESIC extension level is invalid.");
   }
+  if (requiredExtensionLevel !== 1 && requiredExtensionLevel !== 2) {
+    throw new RangeError("Unsupported ETSI ESIC extension level.");
+  }
   esic.set("BaseVersion", library.PdfName.of("1.7"));
-  if (extensionLevel < 1) {
-    esic.set("ExtensionLevel", library.PdfNumber.of(1));
+  if (extensionLevel < requiredExtensionLevel) {
+    esic.set("ExtensionLevel", library.PdfNumber.of(requiredExtensionLevel));
   }
 }
 
@@ -1287,6 +1465,19 @@ function assertOriginalPrefixUnchanged(original: Uint8Array, updated: Uint8Array
       throw new TypeError("LibPDF rewrote the original PDF revision at byte " + index + ".");
     }
   }
+}
+
+function endsAtPdfRevisionBoundary(revision: Uint8Array): boolean {
+  let end = revision.length;
+  while (end > 0 && isPdfWhitespace(revision[end - 1]!)) end -= 1;
+  const eof = new TextEncoder().encode("%%EOF");
+  if (end < eof.length) return false;
+  const offset = end - eof.length;
+  for (let index = 0; index < eof.length; index += 1) {
+    if (revision[offset + index] !== eof[index]) return false;
+  }
+  if (offset > 0 && revision[offset - 1] !== 0x0a && revision[offset - 1] !== 0x0d) return false;
+  return hasStartXrefBefore(revision, offset);
 }
 
 function countPdfRevisions(document: Uint8Array): number {

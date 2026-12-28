@@ -8,13 +8,13 @@ The library reuses the public low-level signing and verification primitives from
 
 ## Project status
 
-**Phase 0 architecture complete. Phase 1 source merged in PR #5. Phase 2 PDF/CMS foundation merged in PR #6. Phase 3 PAdES B-B source merged in PR #7. Phase 4 PAdES B-T source merged in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Phase 5 PAdES B-LT source is implemented in [PR #9](https://github.com/Majikah/majik-pades/pull/9). Runtime checks, live TSA/OCSP/CRL services, real credentials and PDFs, and independent-validator evidence remain pending for the applicable stages.**
+**Phases 0–5 source implementations are merged, including B-LT in [PR #9](https://github.com/Majikah/majik-pades/pull/9). Phase 6 adds the B-LTA document-timestamp and archival-renewal source workflow and is submitted for review. Clean runtime checks, live TSA/OCSP/CRL services, real credentials and PDFs, and independent-validator evidence remain pending for the applicable stages.**
 
 The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and a LibPDF parser/writer adapter that is installed as a direct dependency and loaded lazily when used.
 
 LibPDF is used only for PDF parsing, PDF object operations, AcroForm fields/widgets and incremental serialization. MajikPAdES retains ownership of PDF signature semantics, ByteRange and Contents placeholder policy, ASN.1, CMS, algorithm policy and Majik cryptography. The seven support packages used internally by LibPDF are not copied into MajikPAdES direct dependencies. The parser resource-control and real signed/multi-revision fixture gates remain open; strict parsing and an input-byte cap do not provide complete decompression/allocation isolation.
 
-Phase 3 adds B-B signing/verification, strict DER X.509 inspection, certificate/key binding, CMS signed-attribute signing, one-SignerInfo SignedData, incremental PDF embedding, and structured verification results. Ed25519 CMS signed attributes use SHA-512 as required by RFC 8419; signingCertificateV2 uses its separate default SHA-256 certificate hash. Phase 4 adds RFC 3161 request/response processing, nonce and policy correlation, signature-time-stamp unsigned attributes, TSA token signature and certificate-purpose validation, explicit TSA trust-path evaluation at genTime, and an HTTPS-first bounded TSA transport. Phase 5 adds B-LT augmentation and verification: a caller-supplied validation-material provider, explicit signer/TSA path and revocation decisions, DER validation data, and incremental PDF DSS persistence with PDF-version-aware VRI behavior. Embedded certificates are never implicitly trusted, and unknown revocation status is never reported as good. Runtime checks, live TSA/OCSP/CRL validation, real Majik credentials and PDFs, parser-hardening, independent vectors, and third-party interoperability evidence remain outstanding; source implementation alone does not establish PAdES conformance or platform compatibility.
+Phase 3 adds B-B signing/verification, strict DER X.509 inspection, certificate/key binding, CMS signed-attribute signing, one-SignerInfo SignedData, incremental PDF embedding, and structured verification results. Ed25519 CMS signed attributes use SHA-512 as required by RFC 8419; signingCertificateV2 uses its separate default SHA-256 certificate hash. Phase 4 adds RFC 3161 request/response processing, nonce and policy correlation, signature-time-stamp unsigned attributes, TSA token signature and certificate-purpose validation, explicit TSA trust-path evaluation at genTime, and an HTTPS-first bounded TSA transport. Phase 5 adds B-LT augmentation and verification: a caller-supplied validation-material provider, explicit signer/TSA path and revocation decisions, DER validation data, and incremental PDF DSS persistence with PDF-version-aware VRI behavior. Phase 6 adds a distinct PDF /DocTimeStamp workflow, RFC 3161 ByteRange imprint validation, B-LTA archival verification, and renewal that persists prior timestamp-authority path certificates and OCSP/CRL evidence in DSS before applying the next timestamp. Embedded certificates are never implicitly trusted, and unknown revocation status is never reported as good. Runtime checks, live TSA/OCSP/CRL validation, real Majik credentials and PDFs, parser-hardening, independent vectors, and third-party interoperability evidence remain outstanding; source implementation alone does not establish PAdES conformance or platform compatibility.
 
 See:
 
@@ -27,6 +27,7 @@ See:
 - [Phase 3 implementation status](docs/architecture/phase-3-implementation-status.md)
 - [Phase 4 implementation status](docs/architecture/phase-4-implementation-status.md)
 - [Phase 5 implementation status](docs/architecture/phase-5-implementation-status.md)
+- [Phase 6 implementation status](docs/architecture/phase-6-implementation-status.md)
 - [Dependency decisions and spike gates](docs/architecture/dependency-decisions.md)
 - [PDF engine boundary and dependency policy](docs/architecture/pdf-engine-boundary.md)
 - [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
@@ -34,6 +35,7 @@ See:
 - [Stage 3 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-3-implementation.md)
 - [Stage 4 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-4-implementation.md)
 - [Stage 5 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-5-implementation.md)
+- [Stage 6 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-6-implementation.md)
 - [Architecture design specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
 - [Standards references](docs/standards/references.md)
 - [Interoperability matrix](docs/architecture/interoperability-matrix.md)
