@@ -11,7 +11,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 4 | PAdES B-T | RFC 3161 signature timestamp support | Source merged in PR #8; clean runtime, live-TSA, real-PDF, and independent-validator evidence pending |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Source implemented in PR #9; clean runtime, real-PKI/PDF, and independent-validator evidence pending |
 | 6 | PAdES B-LTA | Archive document timestamps and renewal | Source implementation submitted for review; runtime, real-PKI/PDF, and independent-validator gates pending |
-| 7 | Majik Key-backed Ed25519 + ML-DSA-65 hybrid PAdES | One account with both existing standalone key IDs; two serial, single-SignerInfo PAdES signatures | Source implemented on the PAdES-only branch; runtime checks and independent validation pending |
+| 7 | Majik Key-backed Ed25519 + ML-DSA-65 hybrid PAdES | One account with both existing standalone key IDs; two serial, single-SignerInfo PAdES signatures | Source implemented in [PAdES-only PR #12](https://github.com/Majikah/majik-pades/pull/12); runtime checks and independent validation pending |
 | 8 | Interoperability and release | Bidirectional Adobe/LibreOffice/reference-validator matrix, per-algorithm and per-profile evidence, security hardening, package docs | Not started |
 
 ## Stage 0 — Architecture approval
