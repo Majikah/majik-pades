@@ -29,6 +29,7 @@ import {
 import { validatePadesCmsStructure } from "../../core/cms/validate.js";
 import { strictAsn1Codec } from "../../core/asn1/strict-codec.js";
 import { RFC3161_OIDS } from "../../core/timestamp/rfc3161.js";
+import { SECURITY_LIMITS } from "../../core/security/limits.js";
 
 interface LibPdfByteWriter {
   writeBytes(bytes: Uint8Array): void;
@@ -166,7 +167,7 @@ const BYTE_RANGE_MARKER = "[0 " +
   "0".repeat(BYTE_RANGE_DIGITS) + " " +
   "0".repeat(BYTE_RANGE_DIGITS) + "]";
 const CONTENTS_MARKER_OCTET = 0xa5;
-const MAX_DSS_VALIDATION_TOTAL_BYTES = 64 * 1024 * 1024;
+const MAX_DSS_VALIDATION_TOTAL_BYTES = SECURITY_LIMITS.maxDssTotalBytes;
 const PDF_WHITESPACE = new Set([0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20]);
 
 /**
@@ -181,8 +182,10 @@ export class LibPdfBackend implements PdfBackend {
     private readonly library: LibPdfLibrary,
     limits: Partial<PdfBackendLimits> = {},
   ) {
-    this.limits = Object.freeze({ ...DEFAULT_PDF_BACKEND_LIMITS, ...limits });
-    validateLimits(this.limits);
+    this.limits = normalizeLimits(limits);
+    if (!isLibPdfLibrary(library)) {
+      throw new TypeError("LibPDF backend requires the supported public library API.");
+    }
   }
 
   /** Dynamically load the pinned @libpdf/core runtime dependency on first use. */
@@ -702,9 +705,10 @@ export class LibPdfBackend implements PdfBackend {
     if (dssType !== undefined && dssType !== "DSS") {
       throw new TypeError("PDF catalog DSS dictionary has an invalid Type.");
     }
-    const globalCertificates = readDssStreamArray(dss, "Certs", resolve, this.limits.maxContentsBytes);
-    const globalOcsp = readDssStreamArray(dss, "OCSPs", resolve, this.limits.maxContentsBytes);
-    const globalCrls = readDssStreamArray(dss, "CRLs", resolve, this.limits.maxContentsBytes);
+    const globalBudget: DssReadBudget = { totalBytes: 0, totalItems: 0 };
+    const globalCertificates = readDssStreamArray(dss, "Certs", resolve, this.limits.maxContentsBytes, globalBudget);
+    const globalOcsp = readDssStreamArray(dss, "OCSPs", resolve, this.limits.maxContentsBytes, globalBudget);
+    const globalCrls = readDssStreamArray(dss, "CRLs", resolve, this.limits.maxContentsBytes, globalBudget);
     const vri = dss.getDict("VRI", resolve);
     const entry = vri?.getDict(signatureVriKey(document, signature), resolve);
     if (!entry) {
@@ -720,9 +724,10 @@ export class LibPdfBackend implements PdfBackend {
     if (vriType !== undefined && vriType !== "VRI") {
       throw new TypeError("PDF signature VRI dictionary has an invalid Type.");
     }
-    const certificates = readDssStreamArray(entry, "Cert", resolve, this.limits.maxContentsBytes);
-    const ocspResponses = readDssStreamArray(entry, "OCSP", resolve, this.limits.maxContentsBytes);
-    const crls = readDssStreamArray(entry, "CRL", resolve, this.limits.maxContentsBytes);
+    const vriBudget: DssReadBudget = { totalBytes: 0, totalItems: 0 };
+    const certificates = readDssStreamArray(entry, "Cert", resolve, this.limits.maxContentsBytes, vriBudget);
+    const ocspResponses = readDssStreamArray(entry, "OCSP", resolve, this.limits.maxContentsBytes, vriBudget);
+    const crls = readDssStreamArray(entry, "CRL", resolve, this.limits.maxContentsBytes, vriBudget);
     assertDssSubset(certificates, globalCertificates, "VRI Cert");
     assertDssSubset(ocspResponses, globalOcsp, "VRI OCSP");
     assertDssSubset(crls, globalCrls, "VRI CRL");
@@ -764,6 +769,7 @@ export class LibPdfBackend implements PdfBackend {
     this.assertObjectAndPageLimits(pdf, pages.length);
     const pageIndices = new Map<string, number>();
     const annotationPageIndices = new Map<string, number>();
+    let annotationCount = 0;
     const resolve = (reference: LibPdfReference): LibPdfObject | null =>
       pdf.getObject(reference);
 
@@ -773,6 +779,13 @@ export class LibPdfBackend implements PdfBackend {
       pageIndices.set(page.ref.toString(), index);
       const annotations = page.dict.getArray("Annots", resolve);
       if (!annotations) continue;
+      annotationCount += annotations.length;
+      if (
+        !Number.isSafeInteger(annotationCount) ||
+        annotationCount > this.limits.maxIndirectObjects
+      ) {
+        throw new RangeError("PDF annotation count exceeds the configured object ceiling.");
+      }
       for (let annotationIndex = 0; annotationIndex < annotations.length; annotationIndex += 1) {
         const annotation = annotations.at(annotationIndex);
         if (annotation && isLibPdfReference(annotation)) {
@@ -792,7 +805,18 @@ export class LibPdfBackend implements PdfBackend {
     const documentTimeStamps: PdfDocumentTimeStampSnapshot[] = [];
 
     for (const field of signatureFields) {
+      if (
+        typeof field.name !== "string" ||
+        field.name.trim().length === 0 ||
+        field.name.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+        /[\\u0000-\\u001f\\u007f]/.test(field.name)
+      ) {
+        throw new TypeError("PDF signature field name is empty, oversized, or contains control characters.");
+      }
       const widgets = field.getWidgets();
+      if (widgets.length > 64) {
+        throw new RangeError("PDF signature field widget count exceeds the supported limit.");
+      }
       const widget = widgets[0];
       if (widget) {
         const directPageIndex = widget.pageRef
@@ -1043,35 +1067,61 @@ function isPdf20(version: string): boolean {
   return version === "2.0" || version.startsWith("2.");
 }
 
+interface DssReadBudget {
+  totalBytes: number;
+  totalItems: number;
+}
+
 function validateDssInput(
   data: PdfDssValidationData,
   maxItemBytes: number,
   maxTotalBytes: number,
 ): void {
-  if (!data || !Array.isArray(data.certificates) ||
-      !Array.isArray(data.ocspResponses) || !Array.isArray(data.crls)) {
+  if (
+    !data ||
+    !Array.isArray(data.certificates) ||
+    !Array.isArray(data.ocspResponses) ||
+    !Array.isArray(data.crls)
+  ) {
     throw new TypeError("DSS validation data must contain certificate, OCSP, and CRL arrays.");
   }
-  let total = 0;
+  const budget: DssReadBudget = { totalBytes: 0, totalItems: 0 };
   const validateCollection = (
     name: string,
     values: readonly Uint8Array[],
   ): void => {
+    if (values.length > SECURITY_LIMITS.maxDssItemsPerKind) {
+      throw new RangeError("DSS " + name + " count exceeds the supported item limit.");
+    }
     for (const value of values) {
-      if (!(value instanceof Uint8Array) || value.length === 0 || value.length > maxItemBytes) {
+      if (
+        !(value instanceof Uint8Array) ||
+        value.length === 0 ||
+        value.length > maxItemBytes
+      ) {
         throw new RangeError("DSS " + name + " must be non-empty DER bytes within the configured item limit.");
+      }
+      budget.totalItems += 1;
+      budget.totalBytes += value.byteLength;
+      if (
+        !Number.isSafeInteger(budget.totalItems) ||
+        budget.totalItems > SECURITY_LIMITS.maxCollectionItems ||
+        !Number.isSafeInteger(budget.totalBytes) ||
+        budget.totalBytes > maxTotalBytes
+      ) {
+        throw new RangeError("DSS validation data exceeds the configured aggregate count or byte limit.");
       }
       try {
         const decoded = strictAsn1Codec.decodeDer(value, DEFAULT_ASN1_LIMITS);
-        if (decoded.tagClass !== 0 || decoded.tagNumber !== 16 || !decoded.constructed) {
+        if (
+          decoded.tagClass !== 0 ||
+          decoded.tagNumber !== 16 ||
+          !decoded.constructed
+        ) {
           throw new TypeError("Expected an ASN.1 SEQUENCE.");
         }
       } catch (error: unknown) {
         throw new TypeError("DSS " + name + " must be a single well-formed DER value.", { cause: error });
-      }
-      total += value.length;
-      if (total > maxTotalBytes) {
-        throw new RangeError("DSS validation data exceeds the configured aggregate document limit.");
       }
     }
   };
@@ -1085,22 +1135,45 @@ function readDssStreamArray(
   key: string,
   resolve: LibPdfResolver,
   maxItemBytes: number,
+  budget: DssReadBudget,
 ): Uint8Array[] {
   const array = dictionary.getArray(key, resolve);
   if (!array) return [];
   if (array.length === 0) {
     throw new TypeError("DSS " + key + " arrays, when present, must not be empty.");
   }
+  if (array.length > SECURITY_LIMITS.maxDssItemsPerKind) {
+    throw new RangeError("DSS " + key + " array exceeds the supported item limit.");
+  }
   const values: Uint8Array[] = [];
   for (let index = 0; index < array.length; index += 1) {
     const reference = array.at(index);
     const stream = array.at(index, resolve);
-    if (!reference || !isLibPdfReference(reference) || !stream || !isLibPdfStream(stream)) {
+    if (
+      !reference ||
+      !isLibPdfReference(reference) ||
+      !stream ||
+      !isLibPdfStream(stream)
+    ) {
       throw new TypeError("DSS " + key + " values must be indirect stream references.");
     }
     const bytes = stream.getDecodedData();
-    if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > maxItemBytes) {
+    if (
+      !(bytes instanceof Uint8Array) ||
+      bytes.length === 0 ||
+      bytes.length > maxItemBytes
+    ) {
       throw new RangeError("DSS " + key + " stream is empty or exceeds the configured size limit.");
+    }
+    budget.totalItems += 1;
+    budget.totalBytes += bytes.byteLength;
+    if (
+      !Number.isSafeInteger(budget.totalItems) ||
+      budget.totalItems > SECURITY_LIMITS.maxCollectionItems ||
+      !Number.isSafeInteger(budget.totalBytes) ||
+      budget.totalBytes > MAX_DSS_VALIDATION_TOTAL_BYTES
+    ) {
+      throw new RangeError("DSS streams exceed the aggregate item-count or byte limit.");
     }
     values.push(new Uint8Array(bytes));
   }
@@ -1149,17 +1222,59 @@ function appendUniqueReferences(
   }
 }
 
+function normalizeLimits(input: Partial<PdfBackendLimits>): PdfBackendLimits {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new TypeError("PDF backend limits must be a plain object.");
+  }
+  let prototype: object | null;
+  let descriptors: PropertyDescriptorMap;
+  try {
+    prototype = Object.getPrototypeOf(input) as object | null;
+    descriptors = Object.getOwnPropertyDescriptors(input);
+  } catch (error: unknown) {
+    throw new TypeError("PDF backend limits could not be inspected safely.", { cause: error });
+  }
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("PDF backend limits must be a plain object.");
+  }
+  const allowedKeys = new Set<keyof PdfBackendLimits>([
+    "maxDocumentBytes",
+    "maxIndirectObjects",
+    "maxPages",
+    "maxSignatures",
+    "maxContentsBytes",
+  ]);
+  const overrides: Partial<PdfBackendLimits> = {};
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowedKeys.has(key as keyof PdfBackendLimits)) {
+      throw new TypeError("PDF backend limits contain an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !("value" in descriptor) || typeof descriptor.value !== "number") {
+      throw new TypeError("PDF backend limits must use numeric data properties.");
+    }
+    Object.assign(overrides, { [key]: descriptor.value });
+  }
+  const limits = Object.freeze({ ...DEFAULT_PDF_BACKEND_LIMITS, ...overrides });
+  validateLimits(limits);
+  return limits;
+}
+
 function validateLimits(limits: PdfBackendLimits): void {
-  const values: readonly [keyof PdfBackendLimits, number][] = [
-    ["maxDocumentBytes", limits.maxDocumentBytes],
-    ["maxIndirectObjects", limits.maxIndirectObjects],
-    ["maxPages", limits.maxPages],
-    ["maxSignatures", limits.maxSignatures],
-    ["maxContentsBytes", limits.maxContentsBytes],
-  ];
-  for (const [name, value] of values) {
-    if (!Number.isSafeInteger(value) || value <= 0) {
-      throw new RangeError("PDF backend limit " + name + " must be a positive safe integer.");
+  const maximums: Readonly<Record<keyof PdfBackendLimits, number>> = Object.freeze({
+    maxDocumentBytes: SECURITY_LIMITS.maxPdfDocumentBytes,
+    maxIndirectObjects: SECURITY_LIMITS.maxPdfIndirectObjects,
+    maxPages: SECURITY_LIMITS.maxPdfPages,
+    maxSignatures: SECURITY_LIMITS.maxPdfSignatures,
+    maxContentsBytes: SECURITY_LIMITS.maxPdfContentsBytes,
+  });
+  for (const name of Object.keys(maximums) as (keyof PdfBackendLimits)[]) {
+    const value = limits[name];
+    const maximum = maximums[name];
+    if (!Number.isSafeInteger(value) || value <= 0 || value > maximum) {
+      throw new RangeError(
+        "PDF backend limit " + name + " must be a positive safe integer not exceeding " + maximum + ".",
+      );
     }
   }
 }
@@ -1207,6 +1322,9 @@ function readFieldLock(
 
   const references = signatureDictionary.getArray("Reference", resolve);
   if (!references) return undefined;
+  if (references.length > 64) {
+    throw new RangeError("PDF signature Reference array exceeds the supported limit.");
+  }
   let fieldMdpCount = 0;
   let fieldMdpLock: PdfFieldLock | undefined;
 
@@ -1247,14 +1365,21 @@ function parseFieldLock(
 
   const fields: string[] = [];
   if (fieldsArray) {
+    if (fieldsArray.length > SECURITY_LIMITS.maxDssItemsPerKind) {
+      throw new RangeError("PDF FieldMDP Fields array exceeds the supported item limit.");
+    }
     for (let index = 0; index < fieldsArray.length; index += 1) {
       const value = fieldsArray.at(index, resolve);
       if (!value || !isLibPdfString(value)) {
         throw new TypeError("PDF FieldMDP Fields array contains a non-string value.");
       }
       const text = value.asString();
-      if (text.length === 0) {
-        throw new TypeError("PDF FieldMDP Fields array contains an empty field name.");
+      if (
+        text.length === 0 ||
+        text.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+        /[\\u0000-\\u001f\\u007f]/.test(text)
+      ) {
+        throw new TypeError("PDF FieldMDP Fields array contains an invalid or oversized field name.");
       }
       fields.push(text);
     }
@@ -1545,3 +1670,10 @@ export function getPreparedPdfSignatureInput(prepared: PreparedPdfSignature): Ui
   };
   return extractPdfSignedBytes(prepared.document, prepared.byteRange, prepared.document.length, gap);
 }
+
+
+// Freeze the adapter surface so shared instances cannot be hijacked through prototype mutation.
+Object.freeze(LibPdfBackend.prototype);
+Object.freeze(LibPdfBackend);
+Object.freeze(LibPdfRaw.prototype);
+Object.freeze(LibPdfRaw);
