@@ -63,7 +63,7 @@ ASN1js may be used later as an independent parser/vector oracle or for certifica
 
 MajikPAdES owns the signature dictionary, ByteRange and Contents placeholder semantics. The built-in LibPDF signing/CMS path is not the authoritative PAdES signing path. The adapter uses strict parsing (lenient: false), checks input size before parsing, rejects recovered documents, checks canSaveIncrementally(), and rejects any signing path that would fall back to a full rewrite.
 
-The adapter checks object-number/page counts after parsing. These are not parser-internal allocation limits. The public parser API does not expose complete decompressed-stream, object-graph, nesting or CPU budgets. The PDF fixture/security gate remains open until the risk is mitigated and measured. The complete decision and fork criteria are recorded in [PDF Engine Boundary](../../architecture/pdf-engine-boundary.md).
+The adapter uses LibPDF `SignatureField.addWidget()` to keep the field widget cache synchronized, registers the widget in the page Annots array, checks the serialized output byte cap, and scans fixed placeholders in linear time. It checks object-number/page counts after parsing. These are not parser-internal allocation limits. The public parser API does not expose complete decompressed-stream, object-graph, nesting or CPU budgets. The PDF fixture/security gate remains open until the risk is mitigated and measured. The complete decision and fork criteria are recorded in [PDF Engine Boundary](../../architecture/pdf-engine-boundary.md).
 
 ### Direct dependency policy
 
@@ -108,10 +108,12 @@ Do not add LibPDF's implementation dependencies as direct MajikPAdES dependencie
 - [x] Parse in strict mode and reject permissive recovery.
 - [x] Check LibPDF's incremental-save preflight and reject full-rewrite fallback.
 - [x] Create signature dictionary, signature field/widget and fixed-size ByteRange/Contents placeholders.
-- [x] Use the incremental save path and compare the entire original byte prefix.
+- [x] Use the incremental save path, enforce the output byte cap, and compare the entire original byte prefix.
+- [x] Use LibPDF field widget APIs to keep its widget cache consistent and add page annotation references.
 - [x] Read signature fields, ByteRange, Contents, subFilter, FieldMDP locks and DocMDP permissions.
 - [x] Reject encrypted signing, locked field additions and new field creation on certified documents.
 - [x] Add prepared-signing-input helper tests.
+- [x] Locate large Contents placeholders with linear-time scanning rather than quadratic byte matching.
 - [ ] Verify the actual LibPDF 0.5.4 runtime API in a clean Node.js 22.12.0+ install.
 - [ ] Exercise real PDF fixtures: unsigned, existing signatures, multiple revisions, malformed xref/trailer, forms/widgets, encryption, DocMDP and FieldMDP; validate the xref /Prev chain rather than relying on startxref/%%EOF marker counts.
 - [ ] Prove old revision hashes and byte ranges remain unchanged after each append.

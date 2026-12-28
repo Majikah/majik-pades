@@ -32,10 +32,10 @@
 - Optional @libpdf/core@0.5.4 peer dependency, isolated behind PdfBackend.
 - Strict parsing uses PDF.load(bytes, { lenient: false }); documents recovered through brute-force parsing are rejected.
 - Reads signature fields, signature dictionaries, ByteRange, Contents, subFilter, FieldMDP locks and DocMDP permission metadata.
-- Creates an unsigned signature field/widget and a Majik-owned signature dictionary with fixed ByteRange and Contents placeholders.
+- Creates an unsigned signature field/widget and a Majik-owned signature dictionary with fixed ByteRange and Contents placeholders. The adapter uses LibPDF `SignatureField.addWidget()` to keep the field widget cache consistent and adds the widget reference to the target page Annots array.
 - Checks LibPDF's incremental-save blocker and refuses to use a full rewrite for signing preparation.
-- Uses incremental serialization and compares the entire original input byte prefix against the output.
-- Patches the ByteRange and embeds validated detached CMS using first-party MajikPAdES utilities.
+- Checks the configured document byte limit on input before parsing and on serialized output after save; uses incremental serialization and compares the entire original input byte prefix against the output.
+- Locates fixed placeholders with linear-time scanning, patches the ByteRange, validates DER length and zero padding, and embeds validated detached CMS using first-party MajikPAdES utilities.
 - Encrypted signing is rejected. New fields on DocMDP-certified documents are refused until compliant pre-existing empty-field signing is implemented.
 
 ### Dependency boundary
@@ -69,8 +69,8 @@ No CI workflow was added.
 
 ## Security and interoperability gates
 
-1. **PDF parser resource limits:** input byte length is checked before parsing. Object-number high-water mark and page limits are checked after parsing. The public LibPDF parse options do not expose complete pre-allocation caps for object graphs, decompressed stream bytes, nesting or CPU time. Strict parsing and input-byte limits are not complete hostile-input isolation.
-2. **Incremental update:** the adapter checks that output preserves the original input byte prefix; real fixtures must prove xref/trailer correctness, /Prev chain handling, placeholder offsets and the exact pinned peer runtime.
+1. **PDF parser resource limits:** input byte length is checked before parsing and the serialized output size is checked after saving. Object-number high-water mark and page limits are checked after parsing. The public LibPDF parse options do not expose complete pre-allocation caps for object graphs, decompressed stream bytes, nesting or CPU time. Strict parsing and input-byte limits are not complete hostile-input isolation.
+2. **Incremental update:** the adapter checks output size and preserves the original input byte prefix; real fixtures must prove xref/trailer correctness, /Prev chain handling, placeholder offsets and the exact pinned peer runtime.
 3. **Revision-chain validation:** exposed revision count still recognizes startxref/%%EOF pairs; it does not validate the full cross-reference /Prev chain or prove each revision boundary.
 4. **CMS algorithm parameters:** parameters are preserved as ASN.1 values. The validator does not yet enforce every algorithm-specific parameter rule from the standards registry.
 5. **Independent vectors:** CMS tests currently include internal encode/decode round trips. Independent ASN.1/CMS vectors have not yet been executed.

@@ -77,15 +77,15 @@ Reimplementing those features solely to avoid a top-level dependency would move 
 4. Reject encrypted signing and unsupported certified-document mutations.
 5. Ask LibPDF whether incremental save is available; reject when it reports a blocker. Never accept an automatic full rewrite for a signing operation.
 6. Create a signature field/widget and a PDF signature dictionary containing fixed-size raw ByteRange and hexadecimal Contents placeholders.
-7. Save incrementally and require the entire original input to remain byte-for-byte identical as the output prefix.
-8. Locate the unique placeholders within the appended revision, calculate and patch the fixed-width ByteRange, and validate its exact Contents gap.
-9. Let the first-party CMS core validate and embed detached CMS DER without shifting PDF offsets.
+7. Save incrementally, enforce maxDocumentBytes on the serialized output, and require the entire original input to remain byte-for-byte identical as the output prefix.
+8. Locate the fixed placeholders within the appended revision with linear-time scans, calculate and patch the fixed-width ByteRange, and validate its exact Contents gap.
+9. Let the first-party CMS core validate DER length and zero padding, then embed detached CMS DER without shifting PDF offsets.
 
 This prepares a signing container. It does not create the SignerInfo signature value, hash the ByteRange for signing, validate a certificate chain, verify a cryptographic signature, or establish PAdES profile conformance.
 
 ## 6. Parser safety limits and residual risk
 
-MajikPAdES enforces maxDocumentBytes before parsing. It checks the PDF object-number high-water mark, page count, signature count and CMS Contents size after parsing. LibPDF is loaded in strict mode and permissive brute-force recovery is rejected.
+MajikPAdES enforces maxDocumentBytes before parsing and again on serialized output. It checks the PDF object-number high-water mark, page count, signature count and CMS Contents size after parsing. LibPDF is loaded in strict mode and permissive brute-force recovery is rejected.
 
 **These controls do not constitute complete parser resource isolation.** The public LibPDF parse options used by this adapter do not expose all the limits needed to cap object-graph allocations, stream decompression expansion, aggregate decoded bytes, parser CPU time or nesting work before allocation. A document-byte cap alone does not prevent a compressed-stream expansion attack.
 
