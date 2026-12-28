@@ -332,6 +332,8 @@ export class PAdESBaselineService {
     let pdfIntegrity: VerificationStatus = "indeterminate";
     let cryptographicSignature: VerificationStatus = "indeterminate";
     let certificatePath: VerificationStatus = "indeterminate";
+    let timestampStatus: VerificationStatus = "unsupported";
+    let hasTimestampAttributes = false;
     let profileConformance: VerificationStatus = "indeterminate";
     let algorithmAllowed: boolean | undefined;
     let certificateBindingValid: boolean | undefined;
@@ -469,14 +471,76 @@ export class PAdESBaselineService {
         certificatePath = await this.#validateTrust(signerCertificate.der, signerCertificate.metadata, options, addDiagnostic);
       }
 
-      const profileResult = evaluatePAdESBaselineBB({
+      const timestampAttributes = (signer.unsignedAttributes ?? []).filter(
+        (attribute) => attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
+      );
+      hasTimestampAttributes = timestampAttributes.length > 0;
+      if (hasTimestampAttributes) {
+        timestampStatus = "valid";
+        for (const attribute of timestampAttributes) {
+          if (attribute.values.length !== 1) {
+            timestampStatus = "invalid";
+            addDiagnostic(
+              "SIGNATURE_TIMESTAMP_ATTRIBUTE_CARDINALITY",
+              "Each signature-time-stamp attribute must contain exactly one TimeStampToken value.",
+              "error",
+            );
+            continue;
+          }
+          try {
+            const tokenDer = this.#codec.encodeDer(attribute.values[0]!);
+            const timestampValidation = await validateTimeStampToken(
+              tokenDer,
+              signer.signature,
+              {
+                signatureProviders: options.timestampSignatureProviders ?? [],
+                certificateProvider: this.#certificates,
+                ...(options.timestampTrustProvider === undefined
+                  ? {}
+                  : { trustProvider: options.timestampTrustProvider }),
+                ...(options.timestampTrustAnchors === undefined
+                  ? {}
+                  : { trustAnchors: options.timestampTrustAnchors }),
+                ...(options.timestampIntermediates === undefined
+                  ? {}
+                  : { intermediates: options.timestampIntermediates }),
+                codec: this.#codec,
+              },
+            );
+            if (timestampValidation.status === "invalid") {
+              timestampStatus = "invalid";
+            } else if (timestampValidation.status === "unsupported" &&
+                timestampStatus !== "invalid") {
+              timestampStatus = "unsupported";
+            } else if (timestampValidation.status === "indeterminate" &&
+                timestampStatus === "valid") {
+              timestampStatus = "indeterminate";
+            }
+            for (const item of timestampValidation.diagnostics) {
+              addDiagnostic(item.code, item.message, item.severity);
+            }
+          } catch (error: unknown) {
+            timestampStatus = "invalid";
+            addDiagnostic(
+              "SIGNATURE_TIMESTAMP_VALIDATION_ERROR",
+              errorMessage(error),
+              "error",
+            );
+          }
+        }
+      }
+
+      const profileInput = {
         subFilter: signature.subFilter,
         signedData,
         certificateBindingValid,
         certificateKeyMatch,
         algorithmAllowed,
         messageDigestValid,
-      });
+      };
+      const profileResult = hasTimestampAttributes
+        ? evaluatePAdESBaselineBT({ ...profileInput, timestampStatus })
+        : evaluatePAdESBaselineBB(profileInput);
       profileConformance = profileResult.status === "conformant"
         ? "valid"
         : profileResult.status === "non-conformant"
@@ -502,17 +566,21 @@ export class PAdESBaselineService {
     if (certificatePath === "indeterminate") {
       addDiagnostic("CERTIFICATE_TRUST_NOT_ESTABLISHED", "Certificate trust is indeterminate unless the caller supplies trust anchors, validation time, and a TrustProvider. An embedded signer certificate is not a trust anchor.", "warning");
     }
-    addDiagnostic("REVOCATION_NOT_EVALUATED", "B-B verification does not perform revocation evaluation; no revocation status is asserted.", "info");
-    addDiagnostic("TIMESTAMP_NOT_EVALUATED", "B-B verification does not assert trusted time; RFC 3161 timestamp validation is part of B-T.", "info");
+    addDiagnostic("REVOCATION_NOT_EVALUATED", "This B-B/B-T verifier does not perform revocation evaluation; no revocation status is asserted.", "info");
+    if (!hasTimestampAttributes) {
+      addDiagnostic("TIMESTAMP_NOT_EVALUATED", "No RFC 3161 signature-time-stamp attribute is present; this signature is evaluated as B-B.", "info");
+    }
 
     const overall: VerificationStatus =
       pdfIntegrity === "invalid" ||
       cryptographicSignature === "invalid" ||
-      profileConformance === "invalid"
+      profileConformance === "invalid" ||
+      (hasTimestampAttributes && timestampStatus === "invalid")
         ? "invalid"
         : pdfIntegrity === "valid" &&
             cryptographicSignature === "valid" &&
-            profileConformance === "valid"
+            profileConformance === "valid" &&
+            (!hasTimestampAttributes || timestampStatus === "valid")
           ? "valid"
           : "indeterminate";
 
@@ -522,8 +590,8 @@ export class PAdESBaselineService {
       cryptographicSignature,
       certificatePath,
       revocation: "unsupported",
-      timestamp: "unsupported",
-      profileId: "B-B",
+      timestamp: timestampStatus,
+      profileId: hasTimestampAttributes ? "B-T" : "B-B",
       profileEdition: "ETSI EN 319 142-1 V1.3.1 (2026-11)",
       profileConformance,
       documentModifications,
