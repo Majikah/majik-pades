@@ -34,7 +34,7 @@ describe("standards AlgorithmIdentifier registry", () => {
     ).toEqual(["B-B", "B-T", "B-LT", "B-LTA"]);
   });
 
-  it("maps the RFC 10073 P-256 composite for PAdES and recognizes Ed25519 composite separately", () => {
+  it("recognizes RFC 10073 composite OIDs without authorizing PAdES signing", () => {
     const p256KeyId = "pq:composite-ml-dsa-65-ecdsa-p256";
     const ed25519KeyId = "pq:composite-ml-dsa-65-ed25519";
     const ed25519_44KeyId = "pq:composite-ml-dsa-44-ed25519";
