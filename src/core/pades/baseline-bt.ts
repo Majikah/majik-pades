@@ -13,13 +13,13 @@ export function evaluatePAdESBaselineBT(
 ): PAdESProfileValidationResult {
   const baseline = evaluatePAdESBaselineBB(input);
   const diagnostics = [...baseline.diagnostics];
-  if (input.timestampStatus === "invalid" || input.timestampStatus === "unsupported") {
+  if (input.timestampStatus === "invalid") {
     diagnostics.push(Object.freeze({
       code: "PADES_BT_TIMESTAMP_INVALID",
       severity: "error" as const,
-      message: "PAdES Baseline B-T requires at least one valid signature-time-stamp token.",
+      message: "PAdES Baseline B-T signature-time-stamp token validation failed.",
     }));
-  } else if (input.timestampStatus === "indeterminate") {
+  } else if (input.timestampStatus === "indeterminate" || input.timestampStatus === "unsupported") {
     diagnostics.push(Object.freeze({
       code: "PADES_BT_TIMESTAMP_INDETERMINATE",
       severity: "error" as const,
@@ -30,7 +30,7 @@ export function evaluatePAdESBaselineBT(
     ? baseline.status
     : input.timestampStatus === "valid"
       ? "conformant"
-      : input.timestampStatus === "invalid" || input.timestampStatus === "unsupported"
+      : input.timestampStatus === "invalid"
         ? "non-conformant"
         : "indeterminate";
   return Object.freeze({
