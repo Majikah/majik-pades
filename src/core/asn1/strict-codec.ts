@@ -1,12 +1,6 @@
 import type { Asn1Codec } from "./codec.js";
+import { DEFAULT_ASN1_LIMITS } from "./limits.js";
 import type { Asn1Limits, Asn1Value } from "./types.js";
-
-const DEFAULT_ENCODING_LIMITS: Asn1Limits = Object.freeze({
-  maxBytes: 16 * 1024 * 1024,
-  maxDepth: 64,
-  maxNodes: 100_000,
-  maxValueLength: 16 * 1024 * 1024,
-});
 
 type EncodingMode = "der" | "ber";
 
@@ -337,7 +331,7 @@ function parseValue(
 export class StrictAsn1Codec implements Asn1Codec {
   /** Encode one value using canonical DER, including canonical SET ordering. */
   encodeDer(value: Asn1Value): Uint8Array {
-    return encodeValue(value, 0, { count: 0 }, DEFAULT_ENCODING_LIMITS);
+    return encodeValue(value, 0, { count: 0 }, DEFAULT_ASN1_LIMITS);
   }
 
   /** Decode exactly one canonical DER element and reject trailing or non-canonical bytes. */
