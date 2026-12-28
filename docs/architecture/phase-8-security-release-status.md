@@ -2,7 +2,7 @@
 
 **Source status:** Security-hardening controls and targeted adversarial regression tests have been authored on the consolidated Phase 8 branch.
 
-**Release status:** Not release-ready. A maintainer supplied an initial `npm run check` result from the pre-fix branch; it reported type-safety and Vitest failures. The corresponding source corrections have been pushed, but the check has **not yet been rerun against this corrected head**. Package smoke, fuzzing, real-PDF/PKI/TSA testing, RFC 9882 vectors, and independent PAdES validation remain unverified.
+**Release status:** Not release-ready. The first post-correction `npm run check` attempt passed strong typing for 95 TypeScript files, then reported 20 TypeScript errors. The fixes for those errors have now been pushed, but `npm run check` has **not yet been rerun against this newest head**. Package smoke, fuzzing, real-PDF/PKI/TSA testing, RFC 9882 vectors, and independent PAdES validation remain unverified.
 
 ## First local check attempt and corrections
 
@@ -16,6 +16,18 @@ On 2026-12-28, the maintainer provided output from an initial `npm run check` at
 The current branch includes concrete annotations and typed array snapshots; valid control-character/OID checks; one-time snapshotting of inherited readonly `SignatureProvider.algorithm` getters while continuing to reject own accessors; and the compatible rectangle error wording. **These are source corrections only: rerun `npm run check` on the current branch before treating the failures as resolved.**
 
 
+
+## Second local check attempt and TypeScript corrections
+
+On 2026-12-28, the maintainer reran `npm run check` after the first set of corrections. **Strong typing passed for all 95 TypeScript files.** TypeScript compilation then reported 20 errors, grouped as follows:
+
+- Defaulted CMS collection and stream chunk limits were inferred as literal types instead of `number`.
+- Array descriptor objects were annotated as `PropertyDescriptorMap`, which requires a symbol index signature not supplied by the array overload of `Object.getOwnPropertyDescriptors`.
+- The timestamp backend snapshot claimed to return the full `PdfBackend` interface despite only exposing the timestamp-specific subset actually used by that service.
+- The hybrid signing module used `PAdESSignOptions` without importing the type.
+- The TSA accessor test fixture omitted the required `timeoutMs` property.
+
+The current branch widens the numeric parameters, uses string-keyed `Record<string, PropertyDescriptor>` for array descriptor maps, narrows the document-timestamp backend to the methods the service consumes, imports `PAdESSignOptions`, and supplies the required timeout in the test fixture. **These are source corrections; the updated typecheck and complete `npm run check` still need to be executed.**
 
 ## Implemented source controls
 
