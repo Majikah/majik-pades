@@ -581,9 +581,27 @@ type TimestampPdfBackend = Pick<
   "inspect" | "prepareDocumentTimeStamp" | "embedDocumentTimeStamp" | "readDssValidationData"
 >;
 
+function assertPreparedDocumentTimeStampUnchanged(
+  expected: PreparedPdfDocumentTimeStamp,
+  candidate: PreparedPdfDocumentTimeStamp,
+): void {
+  const actual = snapshotPreparedPdfSignature(candidate);
+  if (
+    actual.fieldName !== expected.fieldName ||
+    actual.contentsOffset !== expected.contentsOffset ||
+    actual.contentsCapacity !== expected.contentsCapacity ||
+    actual.revision !== expected.revision ||
+    actual.byteRange.some((offset, index) => offset !== expected.byteRange[index]) ||
+    !equalBytes(actual.document, expected.document)
+  ) {
+    throw new TypeError("Prepared PDF document timestamp changed after the backend returned it.");
+  }
+}
+
 function snapshotTimestampPdfBackend(input: PdfBackend): TimestampPdfBackend {
   if (typeof input !== "object" || input === null) throw new TypeError("A PdfBackend instance is required.");
   const inspectRaw = readTimestampBoundMethod<PdfBackend["inspect"]>(input, "inspect", "PdfBackend.inspect");
+  const preparedBySnapshot = new WeakMap<PreparedPdfDocumentTimeStamp, PreparedPdfDocumentTimeStamp>();
   const inspect: PdfBackend["inspect"] = async (document) => {
     assertTimestampDocument(document);
     const stable = new Uint8Array(document);
@@ -601,12 +619,20 @@ function snapshotTimestampPdfBackend(input: PdfBackend): TimestampPdfBackend {
   const prepareDocumentTimeStamp: PdfBackend["prepareDocumentTimeStamp"] = prepareRaw === undefined ? undefined : async (document, fieldName, capacity) => {
     assertTimestampDocument(document);
     if (typeof fieldName !== "string" || fieldName.length === 0 || fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || !Number.isSafeInteger(capacity) || capacity < 1 || capacity > SECURITY_LIMITS.maxPdfContentsBytes) throw new RangeError("PDF document timestamp preparation options exceed supported limits.");
-    return snapshotPreparedPdfSignature(await prepareRaw.call(input, new Uint8Array(document), fieldName, capacity));
+    const rawPrepared = await prepareRaw.call(input, new Uint8Array(document), fieldName, capacity);
+    const safePrepared = snapshotPreparedPdfSignature(rawPrepared);
+    preparedBySnapshot.set(safePrepared, rawPrepared);
+    return safePrepared;
   };
   const embedDocumentTimeStamp: PdfBackend["embedDocumentTimeStamp"] = embedRaw === undefined ? undefined : async (prepared, token) => {
-    const safePrepared = snapshotPreparedPdfSignature(prepared);
+    const rawPrepared = preparedBySnapshot.get(prepared);
+    if (!rawPrepared) {
+      throw new TypeError("PDF document timestamp revision was not prepared by this backend instance.");
+    }
+    assertPreparedDocumentTimeStampUnchanged(prepared, rawPrepared);
     const safeToken = readTimestampBytes(token, "RFC 3161 TimeStampToken", SECURITY_LIMITS.maxTsaResponseBytes);
-    const result = await embedRaw.call(input, safePrepared, safeToken);
+    preparedBySnapshot.delete(prepared);
+    const result = await embedRaw.call(input, rawPrepared, safeToken);
     assertTimestampDocument(result);
     return new Uint8Array(result);
   };
