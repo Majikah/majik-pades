@@ -7,8 +7,8 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 0 | Architecture approval | Approved core/profile designs, Majik capability policy, pure utility boundaries, pinned standards map, source tree, interoperability strategy, repository docs, Stage 1 implementation plan | Complete |
 | 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters, profile registry, capability resolver and pure utility exports | Source merged in PR #5; runtime checks and dependency evidence pending |
 | 2 | PDF/CMS foundation | Bounded ASN.1/CMS core, strict ByteRange helpers and LibPDF-backed incremental PDF adapter | Source in PR #6; runtime, parser-hardening, independent-vector and PDF fixture gates pending |
-| 3 | PAdES B-B | Baseline PDF signature creation and validation | Source implementation submitted in PR #7; runtime, real-PDF, and independent-validator evidence pending |
-| 4 | PAdES B-T | RFC 3161 signature timestamp support | Not started |
+| 3 | PAdES B-B | Baseline PDF signature creation and validation | Source merged in PR #7; runtime, real-PDF, and independent-validator evidence pending |
+| 4 | PAdES B-T | RFC 3161 signature timestamp support | Source implemented in the Phase 4 branch; runtime, live-TSA, and independent-validator evidence pending |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Not started |
 | 6 | PAdES B-LTA | Archive document timestamps and renewal | Not started |
 | 7 | Composite hybrid PAdES | RFC 10073/10082 Composite ML-DSA through Majik Key/Signature | Blocked by cross-repo key and handler support |
@@ -90,7 +90,7 @@ For every supported profile and eligible Majik Key-backed algorithm, test both c
 
 ## Stage 3 — PAdES B-B
 
-**Status: Source implementation submitted in PR #7. Stage 3 is not Complete until runtime, real-PDF, and independent-validator evidence is recorded.**
+**Status: Source merged in PR #7. Stage 3 remains open until runtime, real-PDF, and independent-validator evidence is recorded.**
 
 Implemented in source:
 - Strict DER X.509 certificate inspection, signer metadata, KeyUsage, SubjectKeyIdentifier, and certificate public-key extraction.
@@ -109,7 +109,7 @@ Still required:
 - Completion of the separate Stage 2 parser-resource, independent ASN.1/CMS vector, and real-PDF integration gates.
 
 Implementation limitations:
-- V1 implements B-B only; B-T, B-LT, and B-LTA remain future stages.
+- Stage 3 delivered B-B only. Stage 4 adds B-T; B-LT and B-LTA remain future stages.
 - Verification requires explicit SignatureProvider instances. Third-party algorithms require an explicit additional-permitted-algorithm policy.
 - Trust validation requires an injected TrustProvider, explicit trust anchors, and validation time. Embedded certificates are never trust anchors.
 - B-B does not establish revocation status or trusted time.
@@ -119,10 +119,26 @@ See [Phase 3 implementation status](docs/architecture/phase-3-implementation-sta
 
 ## Stage 4 — PAdES B-T
 
-- Add RFC 3161 TSA request and response handling.
-- Validate timestamp tokens and TSA certificate paths.
-- Add signature timestamp attributes.
-- Add timeout, retry, nonce, malformed-token, and unavailable-TSA tests.
+**Status:** RFC 3161 B-T signing and verification source, HTTP transport, and regression tests are implemented in the Phase 4 branch. Stage 4 remains open pending clean runtime execution, live TSA/credential validation, real PDF fixtures, and independent-validator evidence.
+
+Implemented in source:
+- DER TimeStampReq creation with bounded digest/MessageImprint, fresh nonce, optional policy, and certReq.
+- TimeStampResp status parsing and strict TSTInfo parsing, including nonce, policy, imprint, time, Accuracy, TSA name, and extensions.
+- Token validation for CMS signed content, TSA SignerInfo, SigningCertificate/SigningCertificateV2, SignerIdentifier, TSA signature, and raw SignerInfo.signature imprint.
+- TSA certificate purpose checks for critical exclusive id-kp-timeStamping EKU, KeyUsage, and validity at genTime.
+- Explicit TrustProvider and trust-anchor validation at genTime; embedded TSA certificates are never trust anchors.
+- Signature-time-stamp unsigned CMS attribute creation and verification for one or more tokens.
+- HTTPS-first bounded HTTP TSA transport, redirect rejection, media-type validation, streamed response limits, hard timeout, and bounded transient transport retries.
+- Service-level and token-level regression tests, including B-T signing/verification and fail-closed timeout/trust handling.
+
+Remaining acceptance evidence:
+- Run clean install, type-safety, typecheck, tests, build, package smoke, and aggregate check on Node.js 22.12.0+.
+- Add retry-count/fresh-nonce regression tests.
+- Validate against a live TSA and real TSA certificate chain under an explicit production trust policy.
+- Run real LibPDF-backed B-T fixtures and validate timestamp Contents reservation, incremental xref/trailer behavior, ByteRange, and prior-revision hash preservation.
+- Run bidirectional B-T tests against exact-version Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator implementing ETSI EN 319 142-1 V1.3.1.
+
+See [Phase 4 implementation status](docs/architecture/phase-4-implementation-status.md), [Stage 4 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-4-implementation.md), and the [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 ## Stage 5 — PAdES B-LT
 
