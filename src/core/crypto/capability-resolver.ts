@@ -159,7 +159,10 @@ export function createSigningCapabilityResolver(
           mapping.subjectPublicKeyInfoAlgorithm.oid
         )
           continue;
-        if (!metadata.keyUsage.includes("digitalSignature")) continue;
+        if (
+          !metadata.keyUsage.includes("digitalSignature") &&
+          !metadata.keyUsage.includes("contentCommitment")
+        ) continue;
         if (
           !(await certificateProvider.matchesPublicKey(
             candidate.certificate,

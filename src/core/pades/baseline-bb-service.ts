@@ -41,7 +41,7 @@ import { validateTimeStampToken } from "../timestamp/validator.js";
 import { createSignatureTimeStampAttribute } from "../timestamp/attributes.js";
 import type {
   PAdESSigner,
-  PAdESSignOptions,
+  PAdESBaselineSignOptions,
   PAdESSignResult,
   PAdESTimestampOptions,
   PAdESVerifyOptions,
@@ -125,7 +125,7 @@ export class PAdESBaselineService {
   async sign(
     document: Uint8Array,
     rawSigner: PAdESSigner,
-    rawOptions: PAdESSignOptions,
+    rawOptions: PAdESBaselineSignOptions,
   ): Promise<PAdESSignResult> {
     assertPdfDocument(document);
     const stableDocument = new Uint8Array(document);
@@ -1462,7 +1462,7 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
     throw new TypeError("PdfBackend.inspect must return a fields array.");
   }
   const rawFields = readDenseDataArray(value.fields, "PDF fields", SECURITY_LIMITS.maxCollectionItems, false)!;
-  const fields = Object.freeze(rawFields.map((field: unknown) => createPdfSignatureFieldOptions(field as PAdESSignOptions["field"])));
+  const fields = Object.freeze(rawFields.map((field: unknown) => createPdfSignatureFieldOptions(field as PAdESBaselineSignOptions["field"])));
   return Object.freeze({
     pdfVersion: value.pdfVersion,
     byteLength: value.byteLength as number,
@@ -1634,7 +1634,7 @@ function snapshotCertificateMetadata(input: CertificateMetadata): CertificateMet
     ...(value.extendedKeyUsageCritical === undefined ? {} : { extendedKeyUsageCritical: value.extendedKeyUsageCritical }),
   });
 }
-function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
+function snapshotSignOptions(input: PAdESBaselineSignOptions): PAdESBaselineSignOptions {
   const value = readPlainDataProperties(
     input,
     ["profile", "field", "contentsCapacity", "allowExperimentalAlgorithms", "timestamp"],
@@ -1658,7 +1658,7 @@ function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
   ) {
     throw new TypeError("allowExperimentalAlgorithms must be a boolean.");
   }
-  const field = createPdfSignatureFieldOptions(value.field as PAdESSignOptions["field"]);
+  const field = createPdfSignatureFieldOptions(value.field as PAdESBaselineSignOptions["field"]);
   const timestamp = value.timestamp === undefined
     ? undefined
     : snapshotTimestampOptions(value.timestamp as PAdESTimestampOptions);

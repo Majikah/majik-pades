@@ -1,4 +1,6 @@
-import type { MajikKey } from "@majikah/majik-key";
+import type { MajikKey, KeyId as MajikKeyId } from "@majikah/majik-key";
+import type { FileLike } from "@majikah/majik-signature";
+export type { FileLike } from "@majikah/majik-signature";
 import type { PAdESProfileId } from "../../core/pades/profiles.js";
 import type {
   SIGNATURE_PROFILE_PADES_ED25519_MLDSA65,
@@ -19,7 +21,7 @@ import type {
   VerificationStatus,
 } from "../../core/validation/types.js";
 
-/** Signer inputs for one PDF signature; each PAdES signature contains one SignerInfo. */
+/** Low-level signing inputs used by the CMS/PDF service boundary. */
 export interface PAdESSigner {
   /** DER-encoded X.509 end-entity signing certificate. */
   readonly certificate: Uint8Array;
@@ -42,10 +44,10 @@ export interface PAdESTimestampOptions extends TimestampOptions {
   readonly intermediates?: readonly Uint8Array[];
 }
 
-/** Options for a PAdES signing operation. */
-export interface PAdESSignOptions {
+/** Internal service options after file and MajikKey inputs have been normalized. */
+export interface PAdESBaselineSignOptions {
   /** B-B, or B-T when a complete RFC 3161 timestamp policy is supplied. */
-  readonly profile: PAdESProfileId;
+  readonly profile: "B-B" | "B-T";
   /** Required visible or invisible signature-widget placement. */
   readonly field: PdfSignatureFieldOptions;
   /** Fixed CMS reservation in octets; defaults to the protocol's conservative capacity. */
@@ -54,6 +56,21 @@ export interface PAdESSignOptions {
   readonly allowExperimentalAlgorithms?: boolean;
   /** Required for B-T; prohibited for B-B. */
   readonly timestamp?: PAdESTimestampOptions;
+}
+
+/**
+ * High-level signing options for MajikPAdES.sign().
+ *
+ * The certificate must be an end-entity X.509 certificate whose public key
+ * matches an eligible signing key held by the supplied unlocked MajikKey.
+ */
+export interface PAdESSignOptions extends PAdESBaselineSignOptions {
+  /** DER X.509 signer certificate; accepts Majik Signature FileLike inputs. */
+  readonly certificate: FileLike;
+  /** Select one exact Majik Key signing algorithm; omitted selects the first eligible one. */
+  readonly keyId?: MajikKeyId;
+  /** Require a post-quantum-capable PAdES algorithm; no classical fallback is allowed. */
+  readonly quantumResistanceRequired?: boolean;
 }
 
 /** Result of a PDF signing operation. */
@@ -116,27 +133,21 @@ export interface PAdESVerificationReport {
 }
 
 /**
- * One Majik Key account and the two matching X.509 certificates required by
- * the serial Ed25519 + ML-DSA-65 PAdES hybrid workflow.
+ * Options for the explicit two-revision Ed25519 + ML-DSA-65 workflow.
+ *
+ * One MajikKey account is supplied as the method's second argument; separate
+ * certificates are required because each CMS SignerInfo has one SubjectPublicKeyInfo.
  */
-export interface PAdESHybridSigner {
-  /** Unlocked account containing both KeyId.ED25519 and KeyId.ML_DSA_65. */
-  readonly account: MajikKey;
-  /** Each certificate must bind the corresponding standalone public key. */
-  readonly certificates: Readonly<{
-    /** Certificate whose SubjectPublicKeyInfo is Ed25519. */
-    readonly ed25519: Uint8Array;
-    /** Certificate whose SubjectPublicKeyInfo is ML-DSA-65. */
-    readonly mlDsa65: Uint8Array;
-  }>;
-}
-
-/** Component options must use the same B-B or B-T profile and distinct field names. */
 export interface PAdESHybridSignOptions {
+  /** One matching end-entity certificate per standalone component key. */
+  readonly certificates: Readonly<{
+    readonly ed25519: FileLike;
+    readonly mlDsa65: FileLike;
+  }>;
   /** Ed25519 signing configuration. */
-  readonly ed25519: PAdESSignOptions;
+  readonly ed25519: PAdESBaselineSignOptions;
   /** ML-DSA-65 signing configuration. */
-  readonly mlDsa65: PAdESSignOptions;
+  readonly mlDsa65: PAdESBaselineSignOptions;
 }
 
 /** Result of the two-revision MajikPAdES hybrid signing operation. */
