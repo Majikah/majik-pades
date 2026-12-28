@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Architecture and planning  
+**Project stage:** Phase 0 complete; Stage 1 not started  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -25,6 +25,7 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 | PDF signature encoding | ISO 32000 signature dictionary with DER CMS/CAdES SignedData |
 | Primary SubFilter | ETSI.CAdES.detached |
 | Baseline | ETSI EN 319 142-1 V1.3.1 (2026-11) |
+| Cryptographic policy baseline | ETSI TS 119 312 V2.2.1 (2026-12) |
 | Revision handling | Incremental PDF updates; preserve previous revisions |
 | PAdES signer count | Exactly one SignerInfo per PDF signature |
 | Multi-party document signing | Separate sequential PDF signatures/revisions |
@@ -43,12 +44,19 @@ PDF parsing/incremental writing and ASN.1 DER/BER processing are behind adapters
 
 ### Stage 0 — Architecture and repository foundation
 
-Deliver:
-- Design specification.
-- Standards reference inventory.
-- Exact target folder structure.
-- Master plan, roadmap, checklist, and PR template.
-- Repository guidance and interoperability matrix.
+**Status: Complete after the Phase 0 close-out PR is merged.**
+
+Accepted deliverables:
+- Approved architecture and profile/utilities design specifications.
+- Published standards inventory with exact editions and draft monitoring notes.
+- Exact target source/test folder structure and package export design.
+- Master plan, roadmap, checklist, README, PR template, and repository guidance.
+- Majik Key / Majik Signature capability policy and fail-closed algorithm eligibility model.
+- PAdES baseline profile registry/conformance design and DRY pure utility architecture.
+- Bidirectional platform interoperability strategy and matrix.
+- Stage 1 implementation plan.
+
+See docs/architecture/phase-0-closeout.md for the accepted Phase 0 record.
 
 ### Stage 1 — Protocol and adapter foundation
 
@@ -149,7 +157,7 @@ The canonical file-by-file tree is in the design specification, section 15. At t
 - docs/architecture/: integration, hybrid, PDF revision, verification, profile policy, pure utilities, and interoperability guidance.
 - docs/standards/: normative references.
 - docs/superpowers/specs/: approved design.
-- docs/superpowers/plans/: implementation task plan created after design approval.
+- docs/superpowers/plans/: approved, task-by-task implementation plans created after design approval.
 - src/protocol/: versioned public protocol handlers.
 - src/core/: ASN.1, CMS, PDF, PAdES profile registry/conformance, crypto provider registry, certificate/trust evidence, timestamps, DSS, validation, streaming, security, and pure utility facade.
 - src/adapters/: Majik Signature, Majik Key, X.509, TSA, and PDF backend adapters.
@@ -159,6 +167,10 @@ The canonical file-by-file tree is in the design specification, section 15. At t
 ## Completion criteria
 
 The project is not considered PAdES-ready until supported profiles are validated with independent tools. Internal round-trip tests are necessary but not sufficient. Every release must publish the exact ETSI edition, PDF version, algorithms, PAdES levels, and third-party validators tested.
+
+## Stage 1 implementation handoff
+
+The first implementation milestone is documented in [the Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). It covers package/protocol foundation, profile descriptors, provider contracts, Majik adapters, registry-derived algorithm capabilities, PDF/ASN.1 dependency spikes, and package exports. It does not authorize later PDF/CMS/PAdES implementation milestones or platform compatibility claims.
 
 ## Cross-platform interoperability objective
 
