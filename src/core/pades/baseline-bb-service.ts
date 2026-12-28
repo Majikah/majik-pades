@@ -72,6 +72,7 @@ import type {
 } from "../validation/types.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
 import { createPdfSignatureFieldOptions } from "../utils/constructors.js";
+const UNSAFE_CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 const DEFAULT_CONTENTS_CAPACITY = 16 * 1024;
 
@@ -1254,7 +1255,7 @@ function snapshotCertificateMetadata(input: CertificateMetadata): CertificateMet
     "CertificateMetadata",
   );
   const boundedText = (candidate: unknown, label: string, maximum: number): string => {
-    if (typeof candidate !== "string" || candidate.length === 0 || candidate.length > maximum || /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/.test(candidate)) {
+    if (typeof candidate !== "string" || candidate.length === 0 || candidate.length > maximum || UNSAFE_CONTROL_CHARACTERS.test(candidate)) {
       throw new TypeError(label + " must be a bounded string without unsafe control characters.");
     }
     return candidate;
@@ -1644,7 +1645,7 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
     oid: algorithmRecord.oid,
     ...(algorithmRecord.parameters === undefined ? {} : { parameters: new Uint8Array(algorithmRecord.parameters as Uint8Array) }),
   });
-  if (typeof providerId !== "string" || providerId.trim().length === 0 || providerId.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(providerId)) {
+  if (typeof providerId !== "string" || providerId.trim().length === 0 || providerId.length > 256 || UNSAFE_CONTROL_CHARACTERS.test(providerId)) {
     throw new TypeError("SignatureProvider.id must be a bounded non-empty string.");
   }
   const sign = readBoundMethod<SignatureProvider["sign"]>(providerValue, "sign", "SignatureProvider.sign");
@@ -1654,8 +1655,8 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
   const keyReferenceValue = readPlainDataProperties(value.keyReference, ["id", "keyId"], "Signing key reference");
   if (
     !(certificate instanceof Uint8Array) || certificate.length === 0 || certificate.length > 1024 * 1024 ||
-    typeof keyReferenceValue.id !== "string" || keyReferenceValue.id.length === 0 || keyReferenceValue.id.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(keyReferenceValue.id) ||
-    typeof keyReferenceValue.keyId !== "string" || keyReferenceValue.keyId.length === 0 || keyReferenceValue.keyId.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(keyReferenceValue.keyId)
+    typeof keyReferenceValue.id !== "string" || keyReferenceValue.id.length === 0 || keyReferenceValue.id.length > 256 || UNSAFE_CONTROL_CHARACTERS.test(keyReferenceValue.id) ||
+    typeof keyReferenceValue.keyId !== "string" || keyReferenceValue.keyId.length === 0 || keyReferenceValue.keyId.length > 128 || UNSAFE_CONTROL_CHARACTERS.test(keyReferenceValue.keyId)
   ) {
     throw new TypeError("PAdES signer contains invalid or oversized certificate or key-reference inputs.");
   }
