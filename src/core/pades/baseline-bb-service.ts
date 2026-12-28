@@ -1284,6 +1284,170 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
   });
 }
 
+function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
+  const value = readPlainDataProperties(
+    input,
+    [
+      "trustProvider",
+      "trustAnchors",
+      "intermediates",
+      "validationTime",
+      "signatureProviders",
+      "additionalPermittedAlgorithms",
+      "allowExperimentalAlgorithms",
+      "timestampSignatureProviders",
+      "timestampTrustProvider",
+      "timestampTrustAnchors",
+      "timestampIntermediates",
+    ],
+    "PAdES verification options",
+  );
+  const copyCertificateList = (
+    candidate: unknown,
+    label: string,
+    required: boolean,
+  ): readonly Uint8Array[] | undefined => {
+    if (candidate === undefined && !required) return undefined;
+    if (
+      !Array.isArray(candidate) ||
+      candidate.length > SECURITY_LIMITS.maxCollectionItems ||
+      (required && candidate.length === 0)
+    ) {
+      throw new RangeError(label + " must be an array within the configured item limit.");
+    }
+    return Object.freeze(candidate.map((item: unknown) => {
+      if (
+        !(item instanceof Uint8Array) ||
+        item.length === 0 ||
+        item.length > 1024 * 1024
+      ) {
+        throw new RangeError(label + " entries must be non-empty certificate bytes within 1 MiB.");
+      }
+      return new Uint8Array(item);
+    }));
+  };
+  const copyProviders = (
+    candidate: unknown,
+    label: string,
+  ): readonly SignatureProvider[] | undefined => {
+    if (candidate === undefined) return undefined;
+    if (
+      !Array.isArray(candidate) ||
+      candidate.length > SECURITY_LIMITS.maxCollectionItems
+    ) {
+      throw new RangeError(label + " exceeds the provider count limit.");
+    }
+    return Object.freeze(candidate.map((provider: unknown) => {
+      if (
+        typeof provider !== "object" ||
+        provider === null ||
+        typeof Reflect.get(provider, "verify") !== "function" ||
+        typeof Reflect.get(provider, "sign") !== "function"
+      ) {
+        throw new TypeError(label + " contains an invalid SignatureProvider.");
+      }
+      return provider as SignatureProvider;
+    }));
+  };
+  const copyTrustProvider = (
+    candidate: unknown,
+    label: string,
+  ): PAdESVerifyOptions["trustProvider"] => {
+    if (candidate === undefined) return undefined;
+    if (
+      typeof candidate !== "object" ||
+      candidate === null ||
+      typeof Reflect.get(candidate, "validate") !== "function"
+    ) {
+      throw new TypeError(label + " must implement TrustProvider.validate.");
+    }
+    return candidate as NonNullable<PAdESVerifyOptions["trustProvider"]>;
+  };
+  const validationTime = value.validationTime;
+  if (
+    validationTime !== undefined &&
+    (!(validationTime instanceof Date) ||
+      !Number.isFinite(validationTime.getTime()))
+  ) {
+    throw new TypeError("PAdES validationTime must be a valid Date.");
+  }
+  if (
+    value.allowExperimentalAlgorithms !== undefined &&
+    typeof value.allowExperimentalAlgorithms !== "boolean"
+  ) {
+    throw new TypeError("allowExperimentalAlgorithms must be a boolean.");
+  }
+  const additional = value.additionalPermittedAlgorithms;
+  if (additional !== undefined && (
+    !Array.isArray(additional) ||
+    additional.length > 256
+  )) {
+    throw new RangeError("additionalPermittedAlgorithms exceeds the supported item limit.");
+  }
+
+  return Object.freeze({
+    ...(value.trustProvider === undefined
+      ? {}
+      : { trustProvider: copyTrustProvider(value.trustProvider, "trustProvider") }),
+    ...(value.trustAnchors === undefined
+      ? {}
+      : { trustAnchors: copyCertificateList(value.trustAnchors, "trustAnchors", false)! }),
+    ...(value.intermediates === undefined
+      ? {}
+      : { intermediates: copyCertificateList(value.intermediates, "intermediates", false)! }),
+    ...(validationTime === undefined
+      ? {}
+      : { validationTime: new Date((validationTime as Date).getTime()) }),
+    ...(value.signatureProviders === undefined
+      ? {}
+      : { signatureProviders: copyProviders(value.signatureProviders, "signatureProviders")! }),
+    ...(additional === undefined
+      ? {}
+      : {
+          additionalPermittedAlgorithms: Object.freeze(
+            (additional as readonly AlgorithmIdentifier[]).map(copyIdentifier),
+          ),
+        }),
+    ...(value.allowExperimentalAlgorithms === undefined
+      ? {}
+      : { allowExperimentalAlgorithms: value.allowExperimentalAlgorithms as boolean }),
+    ...(value.timestampSignatureProviders === undefined
+      ? {}
+      : {
+          timestampSignatureProviders: copyProviders(
+            value.timestampSignatureProviders,
+            "timestampSignatureProviders",
+          )!,
+        }),
+    ...(value.timestampTrustProvider === undefined
+      ? {}
+      : {
+          timestampTrustProvider: copyTrustProvider(
+            value.timestampTrustProvider,
+            "timestampTrustProvider",
+          )!,
+        }),
+    ...(value.timestampTrustAnchors === undefined
+      ? {}
+      : {
+          timestampTrustAnchors: copyCertificateList(
+            value.timestampTrustAnchors,
+            "timestampTrustAnchors",
+            false,
+          )!,
+        }),
+    ...(value.timestampIntermediates === undefined
+      ? {}
+      : {
+          timestampIntermediates: copyCertificateList(
+            value.timestampIntermediates,
+            "timestampIntermediates",
+            false,
+          )!,
+        }),
+  });
+}
+
 function snapshotSigner(input: PAdESSigner): PAdESSigner {
   const value = readPlainDataProperties(
     input,
