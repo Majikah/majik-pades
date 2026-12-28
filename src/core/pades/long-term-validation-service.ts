@@ -190,11 +190,21 @@ export class PAdESLongTermValidationService {
     }
 
     const baselineOptions: PAdESVerifyOptions = {
-      ...options,
+      trustProvider: options.trustProvider,
+      trustAnchors: options.trustAnchors,
       intermediates: mergeBytes(
         options.intermediates ?? [],
         acquiredCertificates,
       ),
+      validationTime: options.validationTime,
+      signatureProviders: options.signatureProviders,
+      additionalPermittedAlgorithms: options.additionalPermittedAlgorithms,
+      allowExperimentalAlgorithms: options.allowExperimentalAlgorithms,
+      timestampSignatureProviders: options.timestampSignatureProviders,
+      timestampTrustProvider: options.timestampTrustProvider,
+      timestampTrustAnchors: options.timestampTrustAnchors,
+      ed25519FieldName: options.ed25519FieldName,
+      mlDsa65FieldName: options.mlDsa65FieldName,
       timestampIntermediates: mergeBytes(
         options.timestampIntermediates ?? [],
         acquiredCertificates,
