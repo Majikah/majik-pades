@@ -247,12 +247,16 @@ export class HttpTsaProvider implements TsaProvider {
       if (reader) {
         if (!completed) {
           try {
-            await reader.cancel("RFC 3161 TSA response was interrupted.");
+            void reader.cancel("RFC 3161 TSA response was interrupted.").catch(() => undefined);
           } catch {
             // Preserve the original protocol, timeout, or transport error.
           }
         }
-        reader.releaseLock();
+        try {
+          reader.releaseLock();
+        } catch {
+          // A pending read may still hold the lock; cancellation is best-effort.
+        }
       }
     }
   }
