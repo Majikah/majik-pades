@@ -262,12 +262,11 @@ export class PAdESHybridSigningService {
         "Hybrid verification requires a PDF and two distinct, non-empty signature field names.",
       );
     }
-    const signatureProviders =
-      options.signatureProviders ??
-      Object.freeze([
-        createVerificationProvider(KeyId.ED25519),
-        createVerificationProvider(KeyId.ML_DSA_65),
-      ]);
+    const signatureProviders = Object.freeze([
+      ...(options.signatureProviders ?? []),
+      createVerificationProvider(KeyId.ED25519),
+      createVerificationProvider(KeyId.ML_DSA_65),
+    ]);
     const reports = await this.#baseline.verify(document, {
       ...options,
       signatureProviders,
