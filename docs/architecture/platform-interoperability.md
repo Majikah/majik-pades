@@ -27,14 +27,14 @@ A pass in one dimension must not be generalized to the others. In particular, op
 |---|---|---|---|
 | Adobe Acrobat / Acrobat Reader desktop | Create and validate | Adobe documents `ETSI.CAdES.detached` as a supported format. Its Acrobat/Reader SDK exposes a PAdES signing/verification capability and requires the `ETSI.CAdES.detached` format. | Test Majik-created signatures in Reader and Pro/Standard; test Acrobat-created signatures in MajikPAdES. Pin product edition, build, OS, algorithm, and profile. |
 | LibreOffice 26.2 and later supported stable releases | Create and validate | LibreOffice 26.2 help states that PDF signatures are PAdES and its signature UI lists and validates document signatures. | Test PDF export/signing from Writer, Calc, Impress, and Draw where applicable; test Majik-generated PDFs in LibreOffice and LibreOffice-generated PDFs in MajikPAdES. |
-| European Commission Digital Signature Service (DSS) | Independent standards reference | DSS documents PAdES compliance with ETSI EN 319 142 Parts 1 and 2, as well as PAdES creation and validation operations. | Use as a standards-oriented reference for baseline profile creation and validation. Pin the DSS release and validation policy. DSS is a reference service, not a desktop PDF reader. |
+| European Commission Digital Signature Service (DSS) 6.5.1 | Independent interoperability/reference validator | DSS documents PAdES creation and validation and ETSI compliance. Its 6.5.1 documentation currently cites ETSI EN 319 142-1 V1.2.1 (2024-01), not our target V1.3.1 (2026-11). | Pin DSS 6.5.1 for repeatable interoperability tests, but do not use it as the sole evidence of V1.3.1 conformance. Add a validator/test suite that implements the exact target edition. DSS is a reference service, not a desktop PDF reader. |
 
 Official documentation used to establish these targets:
 - Adobe Acrobat Desktop Digital Signatures — [Supported Standards](https://www.adobe.com/devnet-docs/acrobatetk/tools/DigSigDC/standards.html).
 - Adobe Acrobat SDK — [Digital Signatures / PubSec API](https://opensource.adobe.com/dc-acrobat-sdk-docs/acrobatsdk/apireference/Digital_Signatures/PubSec.html).
 - Adobe — [Acrobat PAdES support FAQ](https://helpx.adobe.com/acrobat/faq.html).
 - LibreOffice 26.2 — [Digital Signatures](https://help.libreoffice.org/latest/en-GB/text/shared/01/digitalsignatures.html).
-- European Commission — [Digital Signature Service documentation](https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/doc/dss-documentation.html).
+- European Commission — [Digital Signature Service 6.5.1 documentation](https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/doc/dss-documentation.html). Its references table currently lists PAdES Part 1 V1.2.1 (2024-01); use it as an additional interoperability oracle, not as proof of target V1.3.1 conformance.
 - ETSI — [EN 319 142-1 V1.3.1 (2026-11)](https://www.etsi.org/deliver/etsi_en/319100_319199/31914201/01.03.01_60/en_31914201v010301p.pdf).
 
 Additional applications such as Foxit PDF Reader/Editor and PDF-XChange Editor may be secondary targets. Their inclusion in a candidate list is not a compatibility claim; add them only with pinned versions and real test evidence.
@@ -49,7 +49,7 @@ Additional applications such as Foxit PDF Reader/Editor and PDF-XChange Editor m
 - Test PDF 1.7 and PDF 2.0 where applicable.
 - Do not use proprietary OIDs, non-standard algorithm parameters, custom PDF keys, private SubFilters, or product-specific shortcuts.
 
-ETSI EN 319 142-1 V1.3.1 recommends `ETSI.CAdES.detached` for maximum interoperability across PDF versions. Adobe documents support for that format, while LibreOffice documents PAdES signatures for PDF. Those facts justify the initial format choice; they do not replace version-specific product tests.
+ETSI EN 319 142-1 V1.3.1 recommends `ETSI.CAdES.detached` for maximum interoperability across PDF versions. Adobe documents support for that format, while LibreOffice documents PAdES signatures for PDF. Those facts justify the initial format choice; they do not establish that a given application implements the target EN 319 142-1 V1.3.1 edition or supports every PAdES level and algorithm. They do not replace version-specific product tests.
 
 ## Algorithm compatibility is independent
 
@@ -121,7 +121,7 @@ Before claiming broad compatibility:
 1. Each advertised profile passes its ETSI conformance tests for the named edition.
 2. Each supported Majik algorithm has separate CMS/X.509/PAdES vectors and independent verification evidence.
 3. Adobe Acrobat/Reader and LibreOffice have at least one tested version/build and OS recorded for every advertised profile/algorithm combination claimed as supported.
-4. DSS or an equivalent ETSI-focused independent validator is included.
+4. DSS or an equivalent ETSI-focused independent validator is included as an additional reference; at least one independent conformance validator/test suite must cover the exact target ETSI EN 319 142-1 V1.3.1 edition.
 5. Both creation and validation directions are tested.
 6. Sequential signatures and incremental revisions are verified.
 7. Unsupported application/profile/algorithm combinations are documented.
