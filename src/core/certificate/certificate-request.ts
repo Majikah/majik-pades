@@ -101,7 +101,7 @@ function readSubject(input: unknown): PAdESCertificateRequestSubject {
     ],
     "Certificate request subject",
   );
-  const result: Record<string, string> = Object.create(null) as Record<string, string>;
+  const result: Partial<PAdESCertificateRequestSubject> = {};
 
   for (const field of SUBJECT_FIELDS) {
     const raw = values[field.key];
@@ -146,7 +146,11 @@ function readSubject(input: unknown): PAdESCertificateRequestSubject {
     result[field.key] = normalized;
   }
 
-  return Object.freeze({ ...result }) as PAdESCertificateRequestSubject;
+  const commonName = result.commonName;
+  if (typeof commonName !== "string") {
+    throw new TypeError("Certificate request subject requires commonName.");
+  }
+  return Object.freeze({ ...result, commonName });
 }
 
 function encodeAlgorithmIdentifier(identifier: AlgorithmIdentifier) {
