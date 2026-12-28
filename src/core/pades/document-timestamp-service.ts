@@ -515,3 +515,7 @@ function errorMessage(error: unknown): string {
     ? error.message
     : "Unknown RFC 3161 document timestamp error.";
 }
+
+
+Object.freeze(PAdESDocumentTimeStampService.prototype);
+Object.freeze(PAdESDocumentTimeStampService);
