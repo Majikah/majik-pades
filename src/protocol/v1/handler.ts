@@ -116,3 +116,7 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     });
   }
 }
+
+
+Object.freeze(MajikPAdESV1.prototype);
+Object.freeze(MajikPAdESV1);
