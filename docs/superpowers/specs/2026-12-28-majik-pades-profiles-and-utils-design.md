@@ -295,3 +295,14 @@ These paths are an approved design target only. Files are introduced with their 
 ## 9. Review gate
 
 This document is the proposed architectural contract for the next implementation phases. Reviewers should focus on the separation between profile conformance and algorithm policy, the registry-derived capability intersection, and the rule that utilities are pure facades over canonical `src/core` domain logic. Implementation planning begins after this design is accepted.
+
+
+## 10. Cross-platform interoperability requirement
+
+Cross-platform compatibility is a design and release requirement. MajikPAdES must target major PDF signing and validation applications, initially Adobe Acrobat/Reader desktop and LibreOffice, with the European Commission Digital Signature Service (DSS) as an ETSI-oriented independent reference validator. The detailed product evidence, target roles, test dimensions, and release gates are defined in [platform-interoperability.md](../../architecture/platform-interoperability.md).
+
+The implementation must test both directions: MajikPAdES-created signatures validated by each target, and target-created signatures validated by MajikPAdES. Test every advertised PAdES level independently and every eligible Majik Key-backed algorithm separately. Also test sequential signatures, incremental saves, timestamps, DSS/validation evidence, PDF 1.7 and PDF 2.0 where applicable, and trust/post-signature-modification reporting.
+
+A platform's recognition of `ETSI.CAdES.detached` proves only that the signature container/SubFilter is a supported format; it does not prove that the platform supports each algorithm, OID, parameter set, certificate profile, or PAdES level. These dimensions require separate evidence. Never introduce an algorithm outside the Majik Key capability policy to satisfy a platform. If a target product cannot validate a supported Majik algorithm, record the precise limitation and do not make a broad compatibility claim.
+
+The release compatibility matrix must name product edition, exact version/build, OS, PDF version, PAdES profile, algorithm OID/parameters, operation direction, trust policy, and test result. Product documentation selects test targets; only actual version-specific tests establish compatibility.
