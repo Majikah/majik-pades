@@ -60,7 +60,66 @@
 - [ ] Step 5: Run npm run typecheck, npm test, npm run build, and npm run package:smoke. Expected: PASS; root ESM imports and declarations resolve.
 - [ ] Step 6: Commit the package scaffold.
 
-### Task 2: Protocol contracts, registry, and public facade
+### Task 2: Immutable baseline profile descriptors and profile subpath
+
+**Files**
+
+- Create: src/core/pades/profiles.ts and profile-registry.ts
+- Defer: baseline-requirements.ts, profile-validator.ts, and attribute-builder.ts until PDF/CMS validation inputs are implemented in later stages
+- Test: test/unit/pades/profiles.test.ts
+- Modify: src/index.ts and package.json
+
+**Interfaces**
+
+- PAdESProfileId is the union of the four stable profile IDs: B-B, B-T, B-LT, and B-LTA.
+- Each immutable descriptor records id, name, standard, standardEdition = V1.3.1 (2026-11), level, and canonical requirementSetId.
+- PADES_PROFILES is a readonly tuple containing the four descriptors; PADES_PROFILE_REGISTRY is immutable and constructed from this tuple.
+- getPAdESProfile(id: string) returns a descriptor or undefined; requirePAdESProfile(id: string) returns a descriptor or throws; listPAdESProfiles() returns a frozen snapshot.
+- Export the ./profiles package subpath from dist/core/pades/profiles.js and dist/core/pades/profiles.d.ts.
+
+- [ ] Step 1: Write tests for the four profile IDs/edition, cumulative ordering, canonical registry lookup, unknown-ID rejection, and mutation protection for descriptors and nested requirement data.
+- [ ] Step 2: Run npm test -- --run test/unit/pades/profiles.test.ts. Expected: FAIL because profile modules do not exist.
+- [ ] Step 3: Implement the four ETSI profile descriptors once in profiles.ts. Do not add algorithm IDs or cryptographic presets to these document-conformance descriptors.
+- [ ] Step 4: Implement the registry as an immutable view over the canonical descriptors; do not maintain a second catalogue.
+- [ ] Step 5: Keep complete baseline requirement evaluation, the profile validator, and attribute builder deferred until the PDF/CMS snapshot contracts exist; do not create placeholder validators.
+- [ ] Step 6: Add ./profiles export and package-smoke coverage for ESM and declaration resolution.
+- [ ] Step 7: Run targeted tests, typecheck, build, and package smoke. Expected: PASS.
+- [ ] Step 8: Commit the profile foundation.
+
+### Task 3: Provider contracts and Majik adapters
+
+**Files**
+
+- Create: src/core/crypto/signer-provider.ts and provider-registry.ts
+- Create: src/core/certificate/certificate-provider.ts and trust-provider.ts
+- Create: src/core/timestamp/tsa-provider.ts
+- Create: src/core/pdf/pdf-backend.ts
+- Create: src/adapters/majik-signature/index.ts, signer-provider.ts, and algorithm-map.ts
+- Create: src/adapters/majik-key/index.ts and key-provider.ts
+- Test: test/integration/majik-signature/handler-adapter.test.ts
+- Test: test/integration/majik-key/key-provider.test.ts and provider registry unit tests
+
+**Interfaces**
+
+- AlgorithmIdentifier is { oid: string; parameters?: Uint8Array }.
+- SigningKeyReference is an opaque immutable reference { id: string; keyId?: string }; it contains no private-key material.
+- SignatureProvider exposes algorithm: AlgorithmIdentifier; sign(message: Uint8Array, keyReference: SigningKeyReference): Promise<Uint8Array>; verify(message: Uint8Array, signature: Uint8Array, publicKey: Uint8Array): Promise<boolean>.
+- CertificateProvider exposes inspect(certificate: Uint8Array): Promise<CertificateMetadata> and matchesPublicKey(certificate: Uint8Array, publicKey: Uint8Array): Promise<boolean>; it does not issue certificates.
+- TrustProvider exposes validate(input: TrustValidationInput): Promise<TrustValidationResult> against explicit caller trust inputs and policy; it does not discover implicit system roots.
+- TsaProvider exposes timestamp(messageImprint: Uint8Array, options: TimestampOptions): Promise<Uint8Array>; networking stays outside core.
+- PdfBackend exposes inspect(document: Uint8Array): Promise<PdfDocumentSnapshot> and prepareIncrementalSignature(document: Uint8Array, field: PdfSignatureFieldOptions, contentsCapacity: number): Promise<PreparedPdfSignature>; PDF library types do not leak into core.
+- MajikSignatureAdapter consumes only public SignatureHandler and SIGNATURE_HANDLER_REGISTRY exports.
+- MajikKeyAdapter consumes only public MajikKey, KeyId, and KEY_ALGORITHMS exports.
+
+- [ ] Step 1: Write tests for duplicate provider identifiers, missing provider errors, immutable registry snapshots, exact message-byte pass-through, and injected providers.
+- [ ] Step 2: Run targeted provider and adapter tests. Expected: FAIL because contracts/adapters do not exist.
+- [ ] Step 3: Implement focused provider interfaces and registries. Do not implement PDF parsing, CMS encoding, TSA HTTP, a certificate authority, or a PKI.
+- [ ] Step 4: Implement the Majik Signature adapter. Resolve public handlers and pass the exact caller-supplied bytes. Never invoke the high-level native payload-signing API.
+- [ ] Step 5: Implement the Majik Key adapter. Retrieve private bytes only at operation time after unlocked-state checks; do not cache or persist private material.
+- [ ] Step 6: Run targeted unit/integration tests and typecheck. Expected: PASS.
+- [ ] Step 7: Commit the provider and adapter contracts.
+
+### Task 4: Protocol contracts, registry, and public facade
 
 **Files**
 
@@ -89,63 +148,6 @@
 - [ ] Step 5: Implement facade delegation. Do not duplicate V1 signing/verification policy in the facade.
 - [ ] Step 6: Run npm test -- --run test/unit/protocol, npm run typecheck, and npm test. Expected: PASS.
 - [ ] Step 7: Commit the protocol foundation.
-
-### Task 3: Immutable baseline profile descriptors and profile subpath
-
-**Files**
-
-- Create: src/core/pades/profiles.ts and profile-registry.ts
-- Defer: baseline-requirements.ts, profile-validator.ts, and attribute-builder.ts until PDF/CMS validation inputs are implemented in later stages
-- Test: test/unit/pades/profiles.test.ts
-- Modify: src/index.ts and package.json
-
-**Interfaces**
-
-- PAdESProfileId is the union of the four stable profile IDs: B-B, B-T, B-LT, and B-LTA.
-- Each immutable descriptor records id, name, standard, standardEdition = V1.3.1 (2026-11), level, and canonical requirementSetId.
-- PADES_PROFILES is a readonly tuple containing the four descriptors; PADES_PROFILE_REGISTRY is immutable and constructed from this tuple.
-- getPAdESProfile(id: string) returns a descriptor or undefined; requirePAdESProfile(id: string) returns a descriptor or throws; listPAdESProfiles() returns a frozen snapshot.
-- Export the ./profiles package subpath from dist/core/pades/profiles.js and dist/core/pades/profiles.d.ts.
-
-- [ ] Step 1: Write tests for the four profile IDs/edition, cumulative ordering, canonical registry lookup, unknown-ID rejection, and mutation protection for descriptors and nested requirement data.
-- [ ] Step 2: Run npm test -- --run test/unit/pades/profiles.test.ts. Expected: FAIL because profile modules do not exist.
-- [ ] Step 3: Implement the four ETSI profile descriptors once in profiles.ts. Do not add algorithm IDs or cryptographic presets to these document-conformance descriptors.
-- [ ] Step 4: Implement the registry as an immutable view over the canonical descriptors; do not maintain a second catalogue.
-- [ ] Step 5: Keep complete baseline requirement evaluation, the profile validator, and attribute builder deferred until the PDF/CMS snapshot contracts exist; do not create placeholder validators.
-- [ ] Step 6: Add ./profiles export and package-smoke coverage for ESM and declaration resolution.
-- [ ] Step 7: Run targeted tests, typecheck, build, and package smoke. Expected: PASS.
-- [ ] Step 8: Commit the profile foundation.
-
-### Task 4: Provider contracts and Majik adapters
-
-**Files**
-
-- Create: src/core/crypto/signer-provider.ts and provider-registry.ts
-- Create: src/core/certificate/certificate-provider.ts and trust-provider.ts
-- Create: src/core/timestamp/tsa-provider.ts
-- Create: src/core/pdf/pdf-backend.ts
-- Create: src/adapters/majik-signature/index.ts, signer-provider.ts, and algorithm-map.ts
-- Create: src/adapters/majik-key/index.ts and key-provider.ts
-- Test: test/integration/majik-signature/handler-adapter.test.ts
-- Test: test/integration/majik-key/key-provider.test.ts and provider registry unit tests
-
-**Interfaces**
-
-- SignatureProvider exposes a standards AlgorithmIdentifier and sign/verify operations over Uint8Array messages. It accepts an opaque key reference, not caller-owned raw private bytes.
-- CertificateProvider parses and returns certificate metadata/public-key material for algorithm and key matching; it does not issue certificates.
-- TrustProvider evaluates paths against explicit caller trust inputs and policy; it does not discover implicit system roots.
-- TsaProvider abstracts RFC 3161 operations; networking stays outside core.
-- PdfBackend abstracts bounded parsing and incremental-update operations; PDF library types do not leak into core.
-- MajikSignatureAdapter consumes only public SignatureHandler and SIGNATURE_HANDLER_REGISTRY exports.
-- MajikKeyAdapter consumes only public MajikKey, KeyId, and KEY_ALGORITHMS exports.
-
-- [ ] Step 1: Write tests for duplicate provider identifiers, missing provider errors, immutable registry snapshots, exact message-byte pass-through, and injected providers.
-- [ ] Step 2: Run targeted provider and adapter tests. Expected: FAIL because contracts/adapters do not exist.
-- [ ] Step 3: Implement focused provider interfaces and registries. Do not implement PDF parsing, CMS encoding, TSA HTTP, a certificate authority, or a PKI.
-- [ ] Step 4: Implement the Majik Signature adapter. Resolve public handlers and pass the exact caller-supplied bytes. Never invoke the high-level native payload-signing API.
-- [ ] Step 5: Implement the Majik Key adapter. Retrieve private bytes only at operation time after unlocked-state checks; do not cache or persist private material.
-- [ ] Step 6: Run targeted unit/integration tests and typecheck. Expected: PASS.
-- [ ] Step 7: Commit the provider and adapter contracts.
 
 ### Task 5: Registry-derived algorithm capability resolver
 
