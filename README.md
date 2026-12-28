@@ -8,7 +8,7 @@ The library reuses the public low-level signing and verification primitives from
 
 ## Project status
 
-**Phases 0–6 source implementations are merged, including B-LTA in [PR #10](https://github.com/Majikah/majik-pades/pull/10). Phase 7's MajikPAdES-only hybrid implementation is in [PR #12](https://github.com/Majikah/majik-pades/pull/12); it uses one unlocked Majik Key account that must contain both `KeyId.ED25519` and `KeyId.ML_DSA_65`. It creates two ordinary PAdES signatures in separate incremental revisions (Ed25519 first, ML-DSA-65 second), each with one CMS SignerInfo and its own matching X.509 certificate. This is an orchestration profile over standalone algorithms, not an RFC 10073 composite algorithm or a new ETSI baseline level. No changes or unpublished dependencies are required in Majik Key or Majik Signature. Runtime checks, real credentials and PDFs, RFC 9882 vectors, parser hardening, and independent validator evidence remain release gates. Live TSA/OCSP/CRL services and third-party interoperability evidence also remain pending for the applicable stages.**
+**Phases 0–6 source implementations are merged, including B-LTA in [PR #10](https://github.com/Majikah/majik-pades/pull/10). Phase 7's MajikPAdES-only hybrid implementation is merged in [PR #12](https://github.com/Majikah/majik-pades/pull/12), with post-merge hybrid integration coverage and verification hardening in [PR #13](https://github.com/Majikah/majik-pades/pull/13). It uses one unlocked Majik Key account containing both `KeyId.ED25519` and `KeyId.ML_DSA_65`, and creates two ordinary PAdES signatures in separate incremental revisions (Ed25519 first, ML-DSA-65 second), each with one CMS SignerInfo and its own matching X.509 certificate. This is an orchestration profile over standalone algorithms, not an RFC 10073 composite algorithm or a new ETSI baseline level. No changes or unpublished dependencies are required in Majik Key or Majik Signature. Phase 8 security-hardening source and adversarial tests are being consolidated; runtime checks, clean package smoke, fuzzing, real PDFs/credentials, RFC 9882 vectors, live TSA/OCSP/CRL validation, and independent validator evidence remain release gates.**
 
 The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and a LibPDF parser/writer adapter that is installed as a direct dependency and loaded lazily when used.
 
@@ -29,6 +29,9 @@ See:
 - [Phase 5 implementation status](docs/architecture/phase-5-implementation-status.md)
 - [Phase 6 implementation status](docs/architecture/phase-6-implementation-status.md)
 - [Phase 7 implementation status](docs/architecture/phase-7-implementation-status.md)
+- [Phase 8 security and release status](docs/architecture/phase-8-security-release-status.md)
+- [Phase 8 security hardening plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-8-security-hardening.md)
+- [Security policy](SECURITY.md)
 - [Ed25519 + ML-DSA-65 hybrid signing profile](docs/architecture/hybrid-signing-profile.md)
 - [Stage 7 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-7-implementation.md)
 - [Dependency decisions and spike gates](docs/architecture/dependency-decisions.md)
