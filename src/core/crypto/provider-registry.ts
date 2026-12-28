@@ -13,8 +13,14 @@ export class SignatureProviderRegistry {
    }
    if(map.has(provider.id))throw new MajikPAdESError("ERR_DUPLICATE_PROVIDER","Duplicate signature provider: "+provider.id);
    const algorithm=copyAlgorithmIdentifier(provider.algorithm);
-   const sign=provider.sign.bind(provider);const verify=provider.verify.bind(provider);
-   const snapshot:SignatureProvider=Object.freeze({id:provider.id,get algorithm(){return copyAlgorithmIdentifier(algorithm);},sign:(message,keyReference)=>sign(message,keyReference),verify:(message,signature,publicKey)=>verify(message,signature,publicKey)});
+   const sign:SignatureProvider["sign"]=provider.sign.bind(provider);
+   const verify:SignatureProvider["verify"]=provider.verify.bind(provider);
+   const snapshot:SignatureProvider=Object.freeze({
+    id:provider.id,
+    get algorithm(){return copyAlgorithmIdentifier(algorithm);},
+    sign,
+    verify
+   });
    map.set(provider.id,snapshot);
   }
   this.#providers=map;Object.freeze(this);
