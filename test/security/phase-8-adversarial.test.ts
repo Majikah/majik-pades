@@ -345,7 +345,7 @@ describe("Phase 8 adversarial resource boundaries", () => {
     });
     let invoked = false;
     const options = Object.defineProperty(
-      { signal: new AbortController().signal },
+      { timeoutMs: 100, signal: new AbortController().signal },
       "timeoutMs",
       {
         enumerable: true,
