@@ -57,6 +57,14 @@ function containsAnyType(type, checker, seen = new Set(), depth = 0) {
     }
   }
 
+  for (const signature of type.getCallSignatures()) {
+    if (containsAnyType(signature.getReturnType(), checker, seen, depth + 1)) return true;
+  }
+
+  for (const signature of type.getConstructSignatures()) {
+    if (containsAnyType(signature.getReturnType(), checker, seen, depth + 1)) return true;
+  }
+
   return false;
 }
 
