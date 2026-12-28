@@ -117,3 +117,8 @@ export class MajikKeyAdapter implements KeyProvider {
     }
   }
 }
+
+
+// Keep the key-custody adapter's public method surface stable at runtime.
+Object.freeze(MajikKeyAdapter.prototype);
+Object.freeze(MajikKeyAdapter);
