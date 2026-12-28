@@ -1,5 +1,6 @@
 import type { Asn1Codec } from "./codec.js";
 import { DEFAULT_ASN1_LIMITS } from "./limits.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 import type { Asn1Limits, Asn1Value } from "./types.js";
 
 type EncodingMode = "der" | "ber";
@@ -18,9 +19,14 @@ function assertLimits(limits: Asn1Limits): void {
     ["maxValueLength", limits.maxValueLength],
   ];
   for (const [name, value] of entries) {
-    if (!Number.isSafeInteger(value) || value <= 0) {
+    const maximum = name === "maxDepth"
+      ? SECURITY_LIMITS.maxAsn1Depth
+      : name === "maxNodes"
+        ? SECURITY_LIMITS.maxAsn1Nodes
+        : SECURITY_LIMITS.maxAsn1Bytes;
+    if (!Number.isSafeInteger(value) || value <= 0 || value > maximum) {
       throw new RangeError(
-        `ASN.1 limit ${name} must be a positive safe integer.`,
+        `ASN.1 limit ${name} must be a positive safe integer not exceeding ${maximum}.`,
       );
     }
   }
@@ -196,6 +202,9 @@ function encodeValue(
   if (nodes.count > limits.maxNodes)
     throw new RangeError("ASN.1 encoding exceeded maxNodes.");
 
+  if (typeof value !== "object" || value === null) {
+    throw new TypeError("ASN.1 value must be an object.");
+  }
   const children = isAsn1Children(value.value) ? value.value : undefined;
   if (value.constructed !== (children !== undefined)) {
     throw new TypeError("ASN.1 constructed flag and value shape do not match.");
@@ -228,7 +237,10 @@ function encodeValue(
     }
     content = concatenate(encodedChildren, contentLength);
   } else {
-    const primitive = value.value as Uint8Array;
+    if (!(value.value instanceof Uint8Array)) {
+      throw new TypeError("ASN.1 primitive value must be a Uint8Array.");
+    }
+    const primitive = value.value;
     if (primitive.length > limits.maxValueLength) {
       throw new RangeError("ASN.1 primitive value exceeded maxValueLength.");
     }
@@ -446,6 +458,9 @@ export class StrictAsn1Codec implements Asn1Codec {
     limits: Asn1Limits,
     mode: EncodingMode,
   ): Asn1Value {
+    if (!(bytes instanceof Uint8Array)) {
+      throw new TypeError("ASN.1 input must be a Uint8Array.");
+    }
     assertLimits(limits);
     if (bytes.length > limits.maxBytes)
       throw new RangeError("ASN.1 input exceeded maxBytes.");
@@ -465,3 +480,8 @@ export class StrictAsn1Codec implements Asn1Codec {
 
 /** Default stateless strict ASN.1 codec. */
 export const strictAsn1Codec: Asn1Codec = Object.freeze(new StrictAsn1Codec());
+
+
+// Prevent runtime replacement of the parser/encoder methods after module initialization.
+Object.freeze(StrictAsn1Codec.prototype);
+Object.freeze(StrictAsn1Codec);
