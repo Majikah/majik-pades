@@ -33,7 +33,7 @@ import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js
 
 const DEFAULT_CONTENTS_CAPACITY = 16 * 1024;
 
-export const HYBRID_COMPONENT_PROFILES = Object.freeze(["B-B", "B-T"] as const);
+const HYBRID_COMPONENT_PROFILES = Object.freeze(["B-B", "B-T"] as const);
 const ALGORITHM_REGISTRY_OVERRIDE = Symbol("pades-algorithm-registry-override");
 
 interface PAdESBaselineServiceOptions {
