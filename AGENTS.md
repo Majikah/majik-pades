@@ -42,6 +42,16 @@ Engineering instructions for contributors and automated coding agents working in
 - Hybrid cryptography may be represented by one recognized composite algorithm and one SignerInfo only when its certificate, CMS encoding, algorithm identifier, keys, and validator support are all available.
 - Do not claim B-T, B-LT, or B-LTA from the presence of a timestamp or certificate list alone. Validate all profile requirements.
 
+## Cross-platform interoperability
+
+- Treat cross-platform compatibility as a release requirement, not an assumption from standards conformance alone.
+- Use `docs/architecture/platform-interoperability.md` and keep the product/version/OS/profile/algorithm matrix updated.
+- Test both directions: Majik-created PDFs in target applications, and application-created PDFs in MajikPAdES.
+- Adobe Acrobat/Reader and LibreOffice are initial end-user targets; European Commission DSS 6.5.1 is an additional interoperability reference, not sole conformance evidence for ETSI EN 319 142-1 V1.3.1 because its published documentation currently cites V1.2.1.
+- Require at least one independent validator or conformance suite for the exact ETSI edition being claimed. Record each validator's supported edition and policy.
+- Distinguish PDF/CMS/SubFilter recognition from cryptographic-algorithm support and PAdES level support. Never generalize a platform result beyond the exact algorithm, profile, version, OS, and tested workflow.
+- Never introduce an algorithm outside Majik Key to satisfy an application's preferences or silently downgrade to a different algorithm.
+
 ## Verification and trust
 
 - Report PDF integrity, cryptographic signature validity, certificate/path status, revocation status, timestamp status, profile conformance, and post-signature modifications separately.
@@ -86,5 +96,6 @@ For standards work, include independent interoperability evidence in addition to
 - Keep MASTERPLAN.md, ROADMAP.md, and CHECKLIST.md synchronized with implementation state.
 - Mark unsupported or untested standards as such. Do not convert roadmap items into feature claims.
 - Keep the interoperability matrix tied to named validator versions, algorithm identifiers, PDF versions, and PAdES profiles.
+- Keep the platform interoperability matrix bidirectional, version-pinned, and explicit about the ETSI edition each validator implements.
 - Keep PAdES profile requirements separate from algorithm eligibility. Algorithm support must be derived from Majik Key and Majik Signature public registries plus standards and certificate gates.
 - Every PR must use the repository pull request template and describe security and standards impact.
