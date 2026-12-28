@@ -53,10 +53,10 @@
 - Package scripts: build, typecheck, test, test:watch, and package:smoke.
 - Peer dependencies: @majikah/majik-key (minimum public API 1.4.0) and @majikah/majik-signature (minimum public API 2.3.0); install compatible pinned versions as dev dependencies.
 
-- [ ] Step 1: Write the failing package smoke test. Assert that built root ESM exports MajikPAdES, MAJIK_PADES_PROTOCOL_VERSION, and the public error base.
+- [ ] Step 1: Write the failing package smoke test. Assert that the built root ESM module imports successfully and exports the MajikPAdES facade shell.
 - [ ] Step 2: Run npm test -- --run test/package/root-exports.test.ts. Expected: FAIL because the package entry point does not exist.
 - [ ] Step 3: Create the package and TypeScript/Vitest configuration. Set type=module, engines.node >=22.12.0, src/index.ts as the build entry, dist as output, strict checking, declarations, and Node/Vitest test configuration.
-- [ ] Step 4: Create explicit root exports and a minimal MajikPAdES class shell. Protocol delegation is implemented in Task 2.
+- [ ] Step 4: Create explicit root exports and a minimal MajikPAdES class shell. Protocol delegation and version/error exports are implemented in Task 4.
 - [ ] Step 5: Run npm run typecheck, npm test, npm run build, and npm run package:smoke. Expected: PASS; root ESM imports and declarations resolve.
 - [ ] Step 6: Commit the package scaffold.
 
@@ -75,9 +75,9 @@
 - Each immutable descriptor records id, name, standard, standardEdition = V1.3.1 (2026-11), level, and canonical requirementSetId.
 - PADES_PROFILES is a readonly tuple containing the four descriptors; PADES_PROFILE_REGISTRY is immutable and constructed from this tuple.
 - getPAdESProfile(id: string) returns a descriptor or undefined; requirePAdESProfile(id: string) returns a descriptor or throws; listPAdESProfiles() returns a frozen snapshot.
-- Export the ./profiles package subpath from dist/core/pades/profiles.js and dist/core/pades/profiles.d.ts.
+- Export the ./profiles package subpath from dist/core/pades/profiles.js and dist/core/pades/profiles.d.ts. Add these targets to package.json in this task.
 
-- [ ] Step 1: Write tests for the four profile IDs/edition, cumulative ordering, canonical registry lookup, unknown-ID rejection, and mutation protection for descriptors and nested requirement data.
+- [ ] Step 1: Write tests for the four profile IDs/edition, cumulative ordering, canonical registry lookup, unknown-ID rejection, and mutation protection for descriptors and returned list snapshots.
 - [ ] Step 2: Run npm test -- --run test/unit/pades/profiles.test.ts. Expected: FAIL because profile modules do not exist.
 - [ ] Step 3: Implement the four ETSI profile descriptors once in profiles.ts. Do not add algorithm IDs or cryptographic presets to these document-conformance descriptors.
 - [ ] Step 4: Implement the registry as an immutable view over the canonical descriptors; do not maintain a second catalogue.
@@ -135,7 +135,7 @@
 - PAdESSignOptions is { profile: PAdESProfileId; field?: PdfSignatureFieldOptions; allowExperimentalAlgorithms?: boolean }.
 - PAdESSignResult is { document: Uint8Array; profile: PAdESProfileId; signatureFieldName: string }.
 - PAdESVerifyOptions contains optional explicit TrustProvider, algorithm policy, and validation time.
-- PAdESVerificationReport contains PDF integrity, cryptographic validity, certificate/path status, revocation status, timestamp status, PAdES profile/edition, modification status, overall valid/invalid/indeterminate status, and diagnostics.
+- PAdESVerificationReport contains signatureFieldName, integrityStatus, cryptographicStatus, certificatePathStatus, revocationStatus, timestampStatus, profileId, profileEdition, profileStatus, modificationStatus, overallStatus (valid/invalid/indeterminate), and readonly diagnostics. Each status is an explicit valid/invalid/indeterminate/unsupported value where applicable.
 - PAdESProtocolHandler exposes version, sign(document: Uint8Array, signer: PAdESSigner, options: PAdESSignOptions): Promise<PAdESSignResult>, and verify(document: Uint8Array, options?: PAdESVerifyOptions): Promise<readonly PAdESVerificationReport[]>.
 - ProtocolHandlerRegistry accepts a non-empty readonly handler list and exposes get(version: number), require(version: number), and list(): readonly PAdESProtocolHandler[].
 - MajikPAdES exposes sign(document, signer, options) and verify(document, options), delegating through the selected protocol handler. Its current protocol version is MAJIK_PADES_PROTOCOL_VERSION = 1.
@@ -213,7 +213,7 @@
 - [ ] Step 1: Write purity, determinism, input non-mutation, stream-limit, and export-resolution tests.
 - [ ] Step 2: Run npm test -- --run test/unit/utils test/package. Expected: FAIL because utility modules and subpath exports do not exist.
 - [ ] Step 3: Implement byte, Base64, stream, and constructor helpers with explicit limits and no I/O, key access, or duplicated PDF/CMS parsing.
-- [ ] Step 4: Add the exact ./profiles and ./utils export map; verify root exports re-export the same implementations.
+- [ ] Step 4: Add the exact ./utils export map; verify ./profiles and ./utils plus root exports re-export the same canonical implementations.
 - [ ] Step 5: Add JSDoc for public APIs and document protocol selection, profile descriptors, capability resolution, experimental opt-in, utility purity, and unimplemented signing operations.
 - [ ] Step 6: Run npm run typecheck, npm test, npm run build, and npm run package:smoke. Run npm run lint if the security-lint script exists. Expected: all applicable commands exit 0.
 - [ ] Step 7: Update the implementation checklist and commit.
