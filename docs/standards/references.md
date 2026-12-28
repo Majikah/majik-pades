@@ -55,10 +55,10 @@ This file records the normative standards baseline for MajikPAdES. A cited stand
   - https://www.rfc-editor.org/rfc/rfc9882.html
 - **RFC 10073 (2026-11)** — Composite ML-DSA for X.509/PKIX.
   - https://www.rfc-editor.org/rfc/rfc10073.html
-  - Defines algorithm-level composite identifiers including id-MLDSA65-ECDSA-P256-SHA512 (OID 1.3.6.1.5.5.7.6.45) and id-MLDSA65-Ed25519-SHA512 (OID 1.3.6.1.5.5.7.6.48). The P-256 composite public key concatenates the ML-DSA-65 public key and an uncompressed SEC 1 P-256 point; its signature concatenates the ML-DSA signature and DER Ecdsa-Sig-Value.
+  - Defines id-MLDSA44-Ed25519-SHA512 (OID 1.3.6.1.5.5.7.6.39), id-MLDSA65-ECDSA-P256-SHA512 (OID 1.3.6.1.5.5.7.6.45), and id-MLDSA65-Ed25519-SHA512 (OID 1.3.6.1.5.5.7.6.48), among other composites. Section 10.4 recommends ML-DSA-44 + Ed25519 for performance/bandwidth-sensitive use cases. The P-256 composite public key concatenates the ML-DSA-65 public key and an uncompressed SEC 1 P-256 point; its signature concatenates the ML-DSA signature and DER Ecdsa-Sig-Value.
 - **RFC 10082 (2026-11)** — Composite ML-DSA for CMS.
   - https://www.rfc-editor.org/rfc/rfc10082.html
-  - CMS encodes the composite as one signature AlgorithmIdentifier in one SignerInfo. Parameters are absent; the CMS digest algorithm is SHA-512 for these composite profiles. Do not split the composite into separate SignerInfo entries or substitute a private algorithm identifier.
+  - CMS encodes each composite as one signature AlgorithmIdentifier in one SignerInfo. Parameters are absent. The CMS digest for .39, .45, and .48 is SHA-512 per RFC 10082 Table 1. Do not split the composite into separate SignerInfo entries or substitute a private algorithm identifier.
 
 Certificate issuance is not part of MajikPAdES. The library consumes certificates and delegates issuance to MajikX509 or another PKI. A standardized OID does not itself imply Majik Key support, PAdES eligibility, or application interoperability.
 
