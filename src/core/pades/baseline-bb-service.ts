@@ -66,6 +66,8 @@ import type {
   PAdESDiagnostic,
   VerificationStatus,
 } from "../validation/types.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
+import { createPdfSignatureFieldOptions } from "../utils/constructors.js";
 
 const DEFAULT_CONTENTS_CAPACITY = 16 * 1024;
 
@@ -114,9 +116,13 @@ export class PAdESBaselineService {
   /** Create a detached CMS signature in a new incremental PDF revision. */
   async sign(
     document: Uint8Array,
-    signer: PAdESSigner,
-    options: PAdESSignOptions,
+    rawSigner: PAdESSigner,
+    rawOptions: PAdESSignOptions,
   ): Promise<PAdESSignResult> {
+    assertPdfDocument(document);
+    const stableDocument = new Uint8Array(document);
+    const options = snapshotSignOptions(rawOptions);
+    const signer = snapshotSigner(rawSigner);
     const isBaselineBT = options.profile === "B-T";
     if (options.profile !== "B-B" && !isBaselineBT) {
       throw new UnsupportedOperationError(
@@ -130,29 +136,8 @@ export class PAdESBaselineService {
           : "Timestamp options are only valid when signing PAdES B-T.",
       );
     }
-    if (!(document instanceof Uint8Array) || document.length === 0) {
-      throw new TypeError("PDF document must be a non-empty Uint8Array.");
-    }
-    if (
-      !signer ||
-      !signer.provider ||
-      !signer.keyProvider ||
-      !signer.keyReference
-    ) {
-      throw new TypeError(
-        "PAdES signing requires a certificate, signature provider, key provider, and key reference.",
-      );
-    }
-    if (
-      !(signer.certificate instanceof Uint8Array) ||
-      signer.certificate.length === 0
-    ) {
-      throw new TypeError(
-        "A DER-encoded X.509 signer certificate is required.",
-      );
-    }
-
-    const metadata = await this.#certificates.inspect(signer.certificate);
+    const certificate = new Uint8Array(signer.certificate);
+    const metadata = await this.#certificates.inspect(certificate);
     this.#assertCertificateTime(metadata, this.#now());
     if (metadata.isCa === true) {
       throw new TypeError(
@@ -243,7 +228,7 @@ export class PAdESBaselineService {
       !(publicKey instanceof Uint8Array) ||
       publicKey.length === 0 ||
       !(await this.#certificates.matchesPublicKey(
-        signer.certificate,
+        certificate,
         publicKey,
       ))
     ) {
@@ -253,7 +238,7 @@ export class PAdESBaselineService {
     }
 
     const prepared = await this.#pdf.prepareIncrementalSignature(
-      document,
+      stableDocument,
       options.field,
       options.contentsCapacity ?? DEFAULT_CONTENTS_CAPACITY,
     );
@@ -264,7 +249,10 @@ export class PAdESBaselineService {
         "The selected digest implementation returned an invalid output length.",
       );
     }
-    const certificateHash = hashSha256(signer.certificate);
+    if (signature.length > SECURITY_LIMITS.maxPdfContentsBytes) {
+      throw new RangeError("Signature provider output exceeds the package hard signature byte ceiling.");
+    }
+    const certificateHash = hashSha256(certificate);
     const attributes = createPadesSignedAttributes(digest, certificateHash);
     const signedAttributes = encodeSignedAttributesForSignature(
       attributes,
@@ -300,7 +288,7 @@ export class PAdESBaselineService {
           );
 
     const certificateValue = this.#codec.decodeDer(
-      signer.certificate,
+      certificate,
       DEFAULT_ASN1_LIMITS,
     );
     const issuerNameDer = metadata.issuerNameDer;
@@ -365,6 +353,7 @@ export class PAdESBaselineService {
 
     const cmsDer = encodeCmsSignedData(signedData, this.#codec);
     const updatedDocument = await this.#pdf.embedSignature(prepared, cmsDer);
+    assertPdfDocument(updatedDocument);
     return Object.freeze({
       document: new Uint8Array(updatedDocument),
       profile: options.profile,
@@ -479,9 +468,12 @@ export class PAdESBaselineService {
 
   /** Verify every recognized PDF signature and preserve separate trust/profile results. */
   async verify(
-    document: Uint8Array,
+    rawDocument: Uint8Array,
     options: PAdESVerifyOptions = {},
   ): Promise<readonly PAdESVerificationReport[]> {
+    assertPdfDocument(rawDocument);
+    const document = new Uint8Array(rawDocument);
+    const safeOptions = snapshotVerifyOptions(options);
     const snapshot = await this.#pdf.inspect(document);
     const reports: PAdESVerificationReport[] = [];
     for (const signature of snapshot.signatures) {
@@ -490,7 +482,7 @@ export class PAdESBaselineService {
           document,
           snapshot.revisionCount,
           signature,
-          options,
+          safeOptions,
         ),
       );
     }
@@ -1115,6 +1107,232 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
   return difference === 0;
 }
 
+function readPlainDataProperties(
+  input: unknown,
+  allowed: readonly string[],
+  label: string,
+): Readonly<Record<string, unknown>> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new TypeError(label + " must be a plain object.");
+  }
+  let prototype: object | null;
+  let descriptors: PropertyDescriptorMap;
+  try {
+    prototype = Object.getPrototypeOf(input) as object | null;
+    descriptors = Object.getOwnPropertyDescriptors(input);
+  } catch (error: unknown) {
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(label + " must be a plain object.");
+  }
+  const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.includes(key)) {
+      throw new TypeError(label + " contains an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError(label + " must not contain accessor properties.");
+    }
+    result[key] = descriptor.value;
+  }
+  return Object.freeze(result);
+}
+
+function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
+  const value = readPlainDataProperties(
+    input,
+    ["profile", "field", "contentsCapacity", "allowExperimentalAlgorithms", "timestamp"],
+    "PAdES signing options",
+  );
+  if (value.profile !== "B-B" && value.profile !== "B-T") {
+    throw new TypeError("PAdES signing profile must be B-B or B-T.");
+  }
+  const capacity = value.contentsCapacity;
+  if (
+    capacity !== undefined &&
+    (!Number.isSafeInteger(capacity) ||
+      (capacity as number) < 1024 ||
+      (capacity as number) > SECURITY_LIMITS.maxPdfContentsBytes)
+  ) {
+    throw new RangeError("PAdES Contents capacity must be between 1024 and the package hard ceiling.");
+  }
+  if (
+    value.allowExperimentalAlgorithms !== undefined &&
+    typeof value.allowExperimentalAlgorithms !== "boolean"
+  ) {
+    throw new TypeError("allowExperimentalAlgorithms must be a boolean.");
+  }
+  const field = createPdfSignatureFieldOptions(value.field as PAdESSignOptions["field"]);
+  const timestamp = value.timestamp === undefined
+    ? undefined
+    : snapshotTimestampOptions(value.timestamp);
+  return Object.freeze({
+    profile: value.profile,
+    field,
+    ...(capacity === undefined ? {} : { contentsCapacity: capacity as number }),
+    ...(value.allowExperimentalAlgorithms === undefined
+      ? {}
+      : { allowExperimentalAlgorithms: value.allowExperimentalAlgorithms as boolean }),
+    ...(timestamp === undefined ? {} : { timestamp }),
+  });
+}
+
+function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampOptions {
+  const value = readPlainDataProperties(
+    input,
+    [
+      "tsaProvider",
+      "signatureProviders",
+      "trustProvider",
+      "trustAnchors",
+      "intermediates",
+      "policyOid",
+      "nonce",
+      "timeoutMs",
+      "maxAttempts",
+    ],
+    "PAdES timestamp options",
+  );
+  if (
+    !value.tsaProvider ||
+    typeof (value.tsaProvider as PAdESTimestampOptions["tsaProvider"]).timestamp !== "function" ||
+    !value.trustProvider ||
+    typeof (value.trustProvider as PAdESTimestampOptions["trustProvider"]).validate !== "function"
+  ) {
+    throw new TypeError("PAdES B-T options require valid TSA and trust providers.");
+  }
+  const signatureProviders = value.signatureProviders;
+  const trustAnchors = value.trustAnchors;
+  const intermediates = value.intermediates;
+  if (
+    !Array.isArray(signatureProviders) ||
+    signatureProviders.length === 0 ||
+    signatureProviders.length > SECURITY_LIMITS.maxCollectionItems ||
+    !Array.isArray(trustAnchors) ||
+    trustAnchors.length === 0 ||
+    trustAnchors.length > SECURITY_LIMITS.maxCollectionItems ||
+    (intermediates !== undefined &&
+      (!Array.isArray(intermediates) ||
+        intermediates.length > SECURITY_LIMITS.maxCollectionItems))
+  ) {
+    throw new RangeError("PAdES B-T provider and certificate collections exceed supported bounds.");
+  }
+  const copyCertificates = (
+    values: readonly Uint8Array[],
+    label: string,
+  ): readonly Uint8Array[] => Object.freeze(values.map((item) => {
+    if (
+      !(item instanceof Uint8Array) ||
+      item.length === 0 ||
+      item.length > 1024 * 1024
+    ) {
+      throw new RangeError(label + " must contain non-empty certificates within 1 MiB.");
+    }
+    return new Uint8Array(item);
+  }));
+  const timeoutMs = value.timeoutMs;
+  const maxAttempts = value.maxAttempts ?? 1;
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    (timeoutMs as number) < 100 ||
+    (timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs ||
+    !Number.isSafeInteger(maxAttempts) ||
+    (maxAttempts as number) < 1 ||
+    (maxAttempts as number) > 3
+  ) {
+    throw new RangeError("PAdES B-T timeout and retry settings exceed supported bounds.");
+  }
+  if (
+    value.policyOid !== undefined &&
+    (typeof value.policyOid !== "string" || value.policyOid.length > 256)
+  ) {
+    throw new TypeError("TSA policy OID must be a bounded string.");
+  }
+  if (
+    value.nonce !== undefined &&
+    (!(value.nonce instanceof Uint8Array) ||
+      value.nonce.length === 0 ||
+      value.nonce.length > 32)
+  ) {
+    throw new RangeError("Caller-supplied TSA nonce must contain between 1 and 32 bytes.");
+  }
+  const providers = Object.freeze(signatureProviders.map((provider) => {
+    if (
+      !provider ||
+      typeof provider.id !== "string" ||
+      typeof provider.sign !== "function" ||
+      typeof provider.verify !== "function"
+    ) {
+      throw new TypeError("TSA signature provider has an invalid contract.");
+    }
+    return provider;
+  }));
+  return Object.freeze({
+    tsaProvider: value.tsaProvider as PAdESTimestampOptions["tsaProvider"],
+    signatureProviders: providers,
+    trustProvider: value.trustProvider as PAdESTimestampOptions["trustProvider"],
+    trustAnchors: copyCertificates(trustAnchors as readonly Uint8Array[], "Trust anchors"),
+    ...(intermediates === undefined
+      ? {}
+      : { intermediates: copyCertificates(intermediates as readonly Uint8Array[], "Intermediates") }),
+    ...(value.policyOid === undefined ? {} : { policyOid: value.policyOid as string }),
+    ...(value.nonce === undefined ? {} : { nonce: new Uint8Array(value.nonce as Uint8Array) }),
+    timeoutMs: timeoutMs as number,
+    maxAttempts: maxAttempts as number,
+  });
+}
+
+function snapshotSigner(input: PAdESSigner): PAdESSigner {
+  const value = readPlainDataProperties(
+    input,
+    ["certificate", "provider", "keyReference", "keyProvider"],
+    "PAdES signer",
+  );
+  const certificate = value.certificate;
+  const provider = value.provider as SignatureProvider | undefined;
+  const keyProvider = value.keyProvider as PAdESSigner["keyProvider"] | undefined;
+  const keyReferenceValue = readPlainDataProperties(
+    value.keyReference,
+    ["id", "keyId"],
+    "Signing key reference",
+  );
+  if (
+    !(certificate instanceof Uint8Array) ||
+    certificate.length === 0 ||
+    certificate.length > 1024 * 1024 ||
+    !provider ||
+    typeof provider.sign !== "function" ||
+    typeof provider.verify !== "function" ||
+    !keyProvider ||
+    typeof keyProvider.getPublicKey !== "function" ||
+    typeof keyProvider.withPrivateKey !== "function" ||
+    typeof keyReferenceValue.id !== "string" ||
+    typeof keyReferenceValue.keyId !== "string"
+  ) {
+    throw new TypeError("PAdES signer contains invalid or oversized inputs.");
+  }
+  return Object.freeze({
+    certificate: new Uint8Array(certificate),
+    provider,
+    keyProvider,
+    keyReference: Object.freeze({
+      id: keyReferenceValue.id,
+      keyId: keyReferenceValue.keyId,
+    }),
+  });
+}
+
+function assertPdfDocument(document: unknown): asserts document is Uint8Array {
+  if (!(document instanceof Uint8Array) || document.length === 0) {
+    throw new TypeError("PDF document must be a non-empty Uint8Array.");
+  }
+  if (document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF document exceeds the package hard document byte ceiling.");
+  }
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
@@ -1188,3 +1406,8 @@ export function createHybridPAdESBaselineService(
     [ALGORITHM_REGISTRY_OVERRIDE]: algorithmIdentifiers,
   });
 }
+
+
+// Freeze the service implementation surface to prevent prototype-level method replacement.
+Object.freeze(PAdESBaselineService.prototype);
+Object.freeze(PAdESBaselineService);
