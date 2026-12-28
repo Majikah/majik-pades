@@ -1,6 +1,6 @@
 # Phase 6 Implementation Status — PAdES Baseline B-LTA
 
-**Source status:** Phase 6 B-LTA implementation is included in the pull request for review. The source work adds PDF document timestamps, RFC 3161 ByteRange imprint validation, archival verification, and renewal that preserves prior timestamp-authority evidence in DSS.
+**Source status:** Phase 6 B-LTA implementation was merged in [PR #10](https://github.com/Majikah/majik-pades/pull/10). The source work adds PDF document timestamps, RFC 3161 ByteRange imprint validation, archival verification, and renewal that preserves prior timestamp-authority evidence in DSS.
 
 **Release status:** Phase 6 is not externally release-closed. Clean package execution, real PDF 1.7/PDF 2.0 fixtures, live TSA/PKI and revocation tests, and independent-validator evidence are still required. No build, test, or interoperability pass is claimed by this status record.
 

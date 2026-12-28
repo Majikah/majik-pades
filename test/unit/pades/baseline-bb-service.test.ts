@@ -6,6 +6,8 @@ import {
   verify as nodeVerify,
 } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { MajikKey, KEY_ALGORITHMS, KeyId } from "@majikah/majik-key";
+import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import type { CertificateProvider } from "../../../src/core/certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../../../src/core/certificate/types.js";
 import type {
@@ -64,7 +66,6 @@ import {
 } from "../../../src/core/cms/types.js";
 import { RFC3161_OIDS } from "../../../src/core/timestamp/rfc3161.js";
 import type { TsaProvider } from "../../../src/core/timestamp/tsa-provider.js";
-import { KeyId } from "@majikah/majik-key";
 import type {
   PAdESSigner,
   PAdESSignOptions,
@@ -75,6 +76,12 @@ const PUBLIC_KEY = new Uint8Array(
   keyPair.publicKey.export({ format: "der", type: "spki" }).subarray(-32),
 );
 const PUBLIC_KEY_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
+const COMPOSITE_P256_KEY_ID =
+  "pq:composite-ml-dsa-65-ecdsa-p256" as unknown as keyof typeof KEY_ALGORITHMS;
+const COMPOSITE_P256_KEY_ID_VALUE =
+  "pq:composite-ml-dsa-65-ecdsa-p256" as unknown as KeyId;
+const COMPOSITE_P256_OID = "1.3.6.1.5.5.7.6.45";
+
 const publicKeyObject = createPublicKey({
   key: Buffer.concat([PUBLIC_KEY_SPKI_PREFIX, Buffer.from(PUBLIC_KEY)]),
   format: "der",
@@ -500,6 +507,125 @@ describe("PAdES Baseline B-B service", () => {
     expect(reports[0]?.certificatePath).toBe("indeterminate");
     expect(reports[0]?.overall).toBe("valid");
   });
+
+
+  it.skipIf(
+    !KEY_ALGORITHMS[COMPOSITE_P256_KEY_ID] ||
+    !SIGNATURE_HANDLER_REGISTRY.get(COMPOSITE_P256_KEY_ID),
+  )(
+    "signs and verifies the ETSI-recommended composite P-256 PDF through one CMS SignerInfo",
+    async () => {
+      const account = await MajikKey.create(
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "Phase7-Composite-Test-Passphrase-2026!",
+        "phase-7-composite-p256",
+        { keys: [COMPOSITE_P256_KEY_ID_VALUE] },
+      );
+      const keypair = account.getKeypair(COMPOSITE_P256_KEY_ID_VALUE);
+      const handler = SIGNATURE_HANDLER_REGISTRY.require(COMPOSITE_P256_KEY_ID);
+      const reference: SigningKeyReference = Object.freeze({
+        id: "phase-7-composite-p256-key",
+        keyId: COMPOSITE_P256_KEY_ID_VALUE,
+      });
+      const compositeKeyProvider: KeyProvider = Object.freeze({
+        async getPublicKey(): Promise<Uint8Array> {
+          return new Uint8Array(keypair.public);
+        },
+        async withPrivateKey<T>(
+          _reference: SigningKeyReference,
+          use: (privateKey: Uint8Array) => Promise<T>,
+        ): Promise<T> {
+          const temporary = new Uint8Array(keypair.private);
+          try {
+            return await use(temporary);
+          } finally {
+            temporary.fill(0);
+          }
+        },
+      });
+      const compositeProvider: SignatureProvider = Object.freeze({
+        id: "majik-signature:" + COMPOSITE_P256_KEY_ID,
+        algorithm: Object.freeze({ oid: COMPOSITE_P256_OID }),
+        async sign(
+          message: Uint8Array,
+          keyReference: SigningKeyReference,
+        ): Promise<Uint8Array> {
+          return compositeKeyProvider.withPrivateKey(
+            keyReference,
+            async (privateKey) => handler.sign({ message, privateKey }),
+          );
+        },
+        async verify(
+          message: Uint8Array,
+          signature: Uint8Array,
+          publicKey: Uint8Array,
+        ): Promise<boolean> {
+          return handler.verify({ message, signature, publicKey });
+        },
+      });
+      const compositeCertificateProvider: CertificateProvider = Object.freeze({
+        async inspect(_certificate: Uint8Array): Promise<CertificateMetadata> {
+          return Object.freeze({
+            subject: "CN=MajikPAdES Composite Test Signer",
+            issuer: "CN=MajikPAdES Composite Test CA",
+            serialNumber: Uint8Array.of(7, 0, 7),
+            notBefore: new Date("2026-01-01T00:00:00.000Z"),
+            notAfter: new Date("2028-01-01T00:00:00.000Z"),
+            publicKeyAlgorithm: Object.freeze({ oid: COMPOSITE_P256_OID }),
+            publicKey: new Uint8Array(keypair.public),
+            keyUsage: Object.freeze(["digitalSignature"]),
+            isCa: false,
+            issuerNameDer: new Uint8Array(ISSUER_DER),
+            subjectNameDer: new Uint8Array(ISSUER_DER),
+            extendedKeyUsage: Object.freeze([]),
+            extendedKeyUsageCritical: false,
+          });
+        },
+        async matchesPublicKey(
+          _certificate: Uint8Array,
+          publicKey: Uint8Array,
+        ): Promise<boolean> {
+          return equalBytes(publicKey, keypair.public);
+        },
+      });
+      const compositeSigner: PAdESSigner = Object.freeze({
+        certificate: new Uint8Array(CERTIFICATE),
+        provider: compositeProvider,
+        keyReference: reference,
+        keyProvider: compositeKeyProvider,
+      });
+      const backend = new MemoryPdfBackend();
+      const service = new PAdESBaselineService(
+        backend,
+        compositeCertificateProvider,
+        { now: () => new Date("2026-12-28T00:00:00.000Z") },
+      );
+      try {
+        const signed = await service.sign(
+          new TextEncoder().encode("%PDF-1.7\n"),
+          compositeSigner,
+          signOptions,
+        );
+        expect(signed.signatureAlgorithm).toEqual({ oid: COMPOSITE_P256_OID });
+        expect(signed.digestAlgorithm.oid).toBe("2.16.840.1.101.3.4.2.3");
+
+        const snapshot = await backend.inspect(signed.document);
+        expect(snapshot.signatures).toHaveLength(1);
+        expect(snapshot.signatures[0]?.signerInfoCount).toBe(1);
+
+        const reports = await service.verify(signed.document, {
+          signatureProviders: [compositeProvider],
+        });
+        expect(reports).toHaveLength(1);
+        expect(reports[0]?.pdfIntegrity).toBe("valid");
+        expect(reports[0]?.cryptographicSignature).toBe("valid");
+        expect(reports[0]?.profileConformance).toBe("valid");
+        expect(reports[0]?.overall).toBe("valid");
+      } finally {
+        account.lock();
+      }
+    },
+  );
 
   it("detects changes to bytes covered by the PDF ByteRange", async () => {
     const backend = new MemoryPdfBackend();
