@@ -464,6 +464,9 @@ export async function validateTimeStampToken(
 
   try {
     const signedData = decodeCmsSignedData(tokenDer, codec, DEFAULT_ASN1_LIMITS);
+    const embeddedCertificates: readonly Uint8Array[] = Object.freeze(
+      (signedData.certificates ?? []).map((certificate) => codec.encodeDer(certificate)),
+    );
     if (signedData.encapContentInfo.contentType !== RFC3161_OIDS.contentTypeTstInfo ||
         signedData.encapContentInfo.content === undefined) {
       throw new TypeError("RFC 3161 TimeStampToken must encapsulate id-ct-TSTInfo content.");
@@ -633,14 +636,9 @@ export async function validateTimeStampToken(
         diagnostics: Object.freeze(diagnostics),
       });
     }
-    const embeddedIntermediates = (signedData.certificates ?? [])
-      .filter((certificate) =>
-        certificate.tagClass === 0 &&
-        certificate.tagNumber === UNIVERSAL.sequence &&
-        certificate.constructed,
-      )
-      .map((certificate) => codec.encodeDer(certificate))
-      .filter((certificate) => !equalBytes(certificate, tsaCertificate.der));
+    const embeddedIntermediates = embeddedCertificates.filter((certificate): boolean =>
+      !equalBytes(certificate, tsaCertificate.der),
+    );
     let trust: Awaited<ReturnType<TrustProvider["validate"]>>;
     try {
       trust = await trustProvider.validate({
@@ -686,7 +684,7 @@ export async function validateTimeStampToken(
         policyOid: info.policyOid,
         tsaCertificate: new Uint8Array(tsaCertificate.der),
         certificateChain: Object.freeze(trust.chain.map((item) => new Uint8Array(item))),
-        embeddedCertificates: Object.freeze(signedData.certificates.map((item) => new Uint8Array(item))),
+        embeddedCertificates,
         revocationStatus: trust.revocationStatus ?? "not-evaluated",
         diagnostics: Object.freeze(diagnostics),
       });
@@ -698,7 +696,7 @@ export async function validateTimeStampToken(
       policyOid: info.policyOid,
       tsaCertificate: new Uint8Array(tsaCertificate.der),
       certificateChain: Object.freeze(trust.chain.map((item) => new Uint8Array(item))),
-      embeddedCertificates: Object.freeze(signedData.certificates.map((item) => new Uint8Array(item))),
+      embeddedCertificates,
       revocationStatus: trust.revocationStatus ?? "not-evaluated",
       diagnostics: Object.freeze(diagnostics),
     });

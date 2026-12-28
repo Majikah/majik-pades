@@ -237,11 +237,11 @@ export class PAdESDocumentTimeStampService {
         revocationEvidence: Object.freeze(revocationEvidence),
       });
       const validationMaterialEmbedded = validation.certificateChain !== undefined &&
-        validation.certificateChain.every((certificate) =>
+        validation.certificateChain.every((certificate): boolean =>
           equalBytes(certificate, validation.tsaCertificate!) ||
-          options.trustAnchors.some((anchor) => equalBytes(anchor, certificate)) ||
-          (validation.embeddedCertificates ?? []).some((embedded) => equalBytes(embedded, certificate)) ||
-          validationData.certificates.some((embedded) => equalBytes(embedded, certificate)),
+          options.trustAnchors.some((anchor): boolean => equalBytes(anchor, certificate)) ||
+          (validation.embeddedCertificates ?? []).some((embedded): boolean => equalBytes(embedded, certificate)) ||
+          validationData.certificates.some((embedded): boolean => equalBytes(embedded, certificate)),
         );
       const revocationEvidenceEmbedded = validationData.ocspResponses.length > 0 ||
         validationData.crls.length > 0;
@@ -380,7 +380,7 @@ function digestBytes(oid: string, bytes: Uint8Array): Uint8Array {
   return digest;
 }
 
-async async function requestWithTimeout(
+async function requestWithTimeout(
   provider: TsaProvider,
   requestDer: Uint8Array,
   timeoutMs: number,
