@@ -201,6 +201,41 @@ describe("Phase 8 adversarial resource boundaries", () => {
     expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
   });
 
+  it("rejects PDF inspection snapshots with accessor-backed fields without invoking getters", async () => {
+    let getterInvoked = false;
+    const inspection = {
+      pdfVersion: "1.7",
+      byteLength: 4,
+      revisionCount: 1,
+      encrypted: false,
+      signatures: [],
+    };
+    Object.defineProperty(inspection, "fields", {
+      enumerable: true,
+      get(): readonly PdfSignatureFieldOptions[] {
+        getterInvoked = true;
+        return [];
+      },
+    });
+    const pdf = {
+      inspect: vi.fn<PdfBackend["inspect"]>(async () =>
+        inspection as unknown as Awaited<ReturnType<PdfBackend["inspect"]>>
+      ),
+      prepareIncrementalSignature: vi.fn<PdfBackend["prepareIncrementalSignature"]>(),
+      embedSignature: vi.fn<PdfBackend["embedSignature"]>(),
+    } as unknown as PdfBackend;
+    const certificates = {
+      inspect: vi.fn<CertificateProvider["inspect"]>(),
+      matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
+    } as unknown as CertificateProvider;
+    const service = new PAdESBaselineService(pdf, certificates);
+
+    await expect(
+      service.verify(Uint8Array.of(0x25, 0x50, 0x44, 0x46)),
+    ).rejects.toThrow(/accessor/);
+    expect(getterInvoked).toBe(false);
+  });
+
   it("rejects certificate metadata accessors before key access or PDF mutation", async () => {
     const pdf = {
       inspect: vi.fn<PdfBackend["inspect"]>(),
