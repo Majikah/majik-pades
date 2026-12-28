@@ -74,7 +74,7 @@ Algorithm support should be recorded by operation and evidence state, not one br
 
 ## Platform interoperability matrix
 
-The detailed method is in [platform-interoperability.md](platform-interoperability.md). Initial targets are Adobe Acrobat/Reader desktop, LibreOffice 26.2+, and the European Commission DSS reference validator. Their documented support establishes why they are test targets, not proof of compatibility for any particular Majik algorithm or profile.
+The detailed method is in [platform-interoperability.md](platform-interoperability.md). Initial targets are Adobe Acrobat/Reader desktop, LibreOffice 26.2+, and the European Commission DSS 6.5.1 reference validator. DSS 6.5.1 currently documents PAdES Part 1 V1.2.1 (2024-01), so it is an additional interoperability oracle, not sole evidence for our target V1.3.1 (2026-11). A separate validator or conformance suite must cover the exact target edition. Documented support establishes why products are test targets, not proof of compatibility for any particular Majik algorithm or profile.
 
 | Platform | Version/build | OS | Direction | PDF version | Profile | Algorithm OID/parameters | Result | Evidence |
 |---|---|---|---|---|---|---|---|---|
@@ -82,8 +82,8 @@ The detailed method is in [platform-interoperability.md](platform-interoperabili
 | Adobe Acrobat / Reader | Not tested | — | Platform → Majik | — | — | — | Not tested | — |
 | LibreOffice | 26.2 documentation target; runtime not tested | — | Majik → platform | — | — | — | Not tested | — |
 | LibreOffice | 26.2 documentation target; runtime not tested | — | Platform → Majik | — | — | — | Not tested | — |
-| European Commission DSS | Version to pin at implementation | — | Majik → DSS | — | — | — | Not tested | — |
-| European Commission DSS | Version to pin at implementation | — | DSS → Majik | — | — | — | Not tested | — |
+| European Commission DSS | 6.5.1 docs; runtime not tested | — | Majik → DSS | — | — | — | Not tested | Docs cite PAdES Part 1 V1.2.1 |
+| European Commission DSS | 6.5.1 docs; runtime not tested | — | DSS → Majik | — | — | — | Not tested | Docs cite PAdES Part 1 V1.2.1 |
 
 ## Required interpretation
 
@@ -92,3 +92,4 @@ The detailed method is in [platform-interoperability.md](platform-interoperabili
 - **Creation** and **validation** are separate directions and must be tested independently.
 - **Trust display** is policy-dependent and must be reported separately from cryptographic integrity and ETSI profile conformance.
 - Mark compatibility only for the exact tested version, OS, profile, algorithm, and workflow. Do not extrapolate to all versions or algorithm combinations.
+- Do not treat DSS 6.5.1's documented PAdES Part 1 V1.2.1 reference as evidence of conformance to the target V1.3.1 edition.
