@@ -212,7 +212,6 @@ export class PAdESLongTermValidationService {
         ? {}
         : { allowExperimentalAlgorithms: options.allowExperimentalAlgorithms }),
       ...(options.ed25519FieldName === undefined ? {} : { ed25519FieldName: options.ed25519FieldName }),
-      ...(options.mlDsa65FieldName === undefined ? {} : { mlDsa65FieldName: options.mlDsa65FieldName }),
     };
     const baseReports = await this.#baseline.verify(document, baselineOptions);
     const reportByField = indexReports(baseReports);
@@ -309,9 +308,16 @@ export class PAdESLongTermValidationService {
     for (const signature of snapshot.signatures) {
       const targets = this.#extractTargets(signature);
       const baselineOptions: PAdESVerifyOptions = {
-        ...options,
-        validationTime: new Date(targets.signerValidationTime),
+        trustProvider: options.trustProvider,
+        trustAnchors: options.trustAnchors,
         intermediates: embeddedIntermediates,
+        validationTime: new Date(targets.signerValidationTime),
+        signatureProviders: options.signatureProviders,
+        additionalPermittedAlgorithms: options.additionalPermittedAlgorithms,
+        allowExperimentalAlgorithms: options.allowExperimentalAlgorithms,
+        timestampSignatureProviders: options.timestampSignatureProviders,
+        timestampTrustProvider: options.timestampTrustProvider,
+        timestampTrustAnchors: options.timestampTrustAnchors,
         timestampIntermediates: embeddedIntermediates,
       };
       const baseReports = await this.#baseline.verify(
