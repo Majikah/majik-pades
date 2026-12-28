@@ -68,7 +68,7 @@ function readPdfSignatureRect(
   if (!Array.isArray(value) || value.length !== 4) {
     throw new TypeError("Signature field rect must contain exactly four finite coordinates.");
   }
-  let descriptors: PropertyDescriptorMap;
+  let descriptors: Record<string, PropertyDescriptor>;
   let keys: readonly PropertyKey[];
   try {
     descriptors = Object.getOwnPropertyDescriptors(value);
