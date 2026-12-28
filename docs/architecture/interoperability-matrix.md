@@ -14,6 +14,7 @@ This is the authoritative record of source implementation and independently test
 | Sequential signatures | ISO 32000 / ETSI EN 319 142-1 | 3+ | Not implemented | None |
 | CMS/DER validation | RFC 5652 / ETSI EN 319 122-1 | 2+ | Source foundation in PR #6; execution and independent-vector gates pending | None |
 | Composite ML-DSA-65 + ECDSA P-256 | RFC 10073 / RFC 10082; ETSI TS 119 312 V2.2.1 | 7 | PAdES OID/parameter mapping and one-SignerInfo source path authored in Phase 7 branch; upstream key/handler releases pending | None |
+| Composite ML-DSA-44 + Ed25519 | RFC 10073 / RFC 10082 | 7 | General-purpose OID `.39` recognized for parsing; not enabled for PAdES signing | None |
 | Composite ML-DSA-65 + Ed25519 | RFC 10073 / RFC 10082 | 7 | General-purpose OID recognized for parsing; explicitly not enabled for PAdES signing | None |
 
 B-LTA source coverage now includes separate document timestamps, ByteRange imprint validation, and DSS-preserving renewal. It remains unverified against actual PDF 1.7/PDF 2.0 fixtures and independent validators; do not infer Adobe, LibreOffice, or DSS interoperability from source implementation.
@@ -29,6 +30,7 @@ The rows below are intended targets, not claims of current support.
 | ML-DSA-65 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-65 key and matching certificate | Not implemented |
 | ML-DSA-87 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-87 key and matching certificate | Not implemented |
 | Composite ML-DSA-65 + ECDSA P-256 | RFC 10073 / RFC 10082 | One algorithm-level composite operation and one CMS SignerInfo | Dedicated fresh ML-DSA-65 + P-256 composite keypair | PAdES mapping and one-SignerInfo structure authored; companion key/handler PRs and external tests pending |
+| Composite ML-DSA-44 + Ed25519 | RFC 10073 / RFC 10082 | General-purpose composite, performance/bandwidth-sensitive use | Dedicated fresh ML-DSA-44 + Ed25519 composite keypair | OID `.39` recognized; no PAdES signing eligibility |
 | Composite ML-DSA-65 + Ed25519 | RFC 10073 / RFC 10082 | General-purpose composite, not PAdES signing | Dedicated fresh ML-DSA-65 + Ed25519 composite keypair | Recognized by OID only; no PAdES signing eligibility |
 | RSA / ECDSA | Applicable PKIX/CMS algorithms | Primarily third-party PDF verification through an additional provider | Certificate public key and compatible verifier provider | Not implemented |
 | SLH-DSA | Applicable PKIX/CMS algorithm identifiers and profile policy | Add only after exact profile/validator requirements are confirmed | Matching standalone key and certificate | Not implemented |
@@ -37,7 +39,7 @@ The rows below are intended targets, not claims of current support.
 
 The PAdES-recommended Phase 7 profile is RFC 10073 id-MLDSA65-ECDSA-P256-SHA512, OID 1.3.6.1.5.5.7.6.45. ETSI TS 119 312 V2.2.1 Table 3.3 recommends the ECDSA P-256/P-384 + ML-DSA-65 combinations for CAdES/XAdES/PAdES. RFC 10073 encodes its public value as ML-DSA-65 public key followed by an uncompressed SEC 1 P-256 point, and its signature as ML-DSA-65 signature followed by DER Ecdsa-Sig-Value.
 
-The RFC 10073 id-MLDSA65-Ed25519-SHA512 profile, OID 1.3.6.1.5.5.7.6.48, is a separate general-purpose hybrid. This MajikPAdES mapping recognizes it but gives it no permitted PAdES signing profiles. Do not infer PAdES eligibility from the existence of a standardized OID.
+The RFC 10073 id-MLDSA44-Ed25519-SHA512 profile, OID 1.3.6.1.5.5.7.6.39, is a general-purpose hybrid that RFC 10073 Section 10.4 recommends for performance- and bandwidth-sensitive applications. The id-MLDSA65-Ed25519-SHA512 profile, OID 1.3.6.1.5.5.7.6.48, is another general-purpose hybrid. This MajikPAdES mapping recognizes both but gives neither permitted PAdES signing profiles. Do not infer PAdES eligibility from the existence of a standardized OID.
 
 For the .45 CMS form, use one SignerInfo and one composite signature AlgorithmIdentifier with absent parameters. The CMS digestAlgorithms SET and SignerInfo.digestAlgorithm both identify SHA-512. The ECDSA component's internal SHA-256 operation does not replace the outer CMS SHA-512 digest identifier.
 
