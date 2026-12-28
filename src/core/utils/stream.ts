@@ -9,7 +9,7 @@ import { SECURITY_LIMITS } from "../security/limits.js";
 export async function collectBytes(
   source: AsyncIterable<Uint8Array>,
   maxBytes: number,
-  maxChunks = SECURITY_LIMITS.maxStreamChunks,
+  maxChunks: number = SECURITY_LIMITS.maxStreamChunks,
 ): Promise<Uint8Array> {
   if (
     !Number.isSafeInteger(maxBytes) ||
