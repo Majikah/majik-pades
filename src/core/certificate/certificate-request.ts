@@ -127,7 +127,7 @@ function readSubject(input: unknown): PAdESCertificateRequestSubject {
     }
     if (
       field.encoding === "printable" &&
-      !/^[A-Za-z0-9 '()+,\-./:=?]+$/.test(normalized)
+      !/^[A-Za-z0-9 '()+,\-.\/:=?]+$/.test(normalized)
     ) {
       throw new TypeError(
         "Certificate request subject " + field.key + " contains characters outside ASN.1 PrintableString.",
@@ -174,6 +174,29 @@ function encodeSubjectName(subject: PAdESCertificateRequestSubject) {
     return [constructed(UNIVERSAL.set, [attribute])];
   });
   return constructed(UNIVERSAL.sequence, rdns);
+}
+
+/** Request a critical digitalSignature KeyUsage from the issuing CA. */
+function encodeCertificateRequestAttributes() {
+  const keyUsageDer = strictAsn1Codec.encodeDer(
+    primitive(UNIVERSAL.bitString, Uint8Array.of(7, 0x80)),
+  );
+  const keyUsageExtension = constructed(UNIVERSAL.sequence, [
+    primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier("2.5.29.15")),
+    primitive(UNIVERSAL.boolean, Uint8Array.of(0xff)),
+    primitive(UNIVERSAL.octetString, keyUsageDer),
+  ]);
+  const extensionRequest = constructed(UNIVERSAL.sequence, [
+    primitive(
+      UNIVERSAL.objectIdentifier,
+      encodeObjectIdentifier("1.2.840.113549.1.9.14"),
+    ),
+    constructed(UNIVERSAL.set, [
+      constructed(UNIVERSAL.sequence, [keyUsageExtension]),
+    ]),
+  ]);
+  // PKCS#10 attributes are [0] IMPLICIT SET OF Attribute.
+  return contextConstructed(0, [extensionRequest]);
 }
 
 function toPem(der: Uint8Array): string {
@@ -274,7 +297,7 @@ export async function createPAdESCertificateSigningRequest(
     primitive(UNIVERSAL.integer, encodeInteger(0)),
     encodeSubjectName(subject),
     subjectPublicKeyInfo,
-    contextConstructed(0, []),
+    encodeCertificateRequestAttributes(),
   ]);
   const certificationRequestInfoDer = strictAsn1Codec.encodeDer(certificationRequestInfo);
   const signature = await provider.sign(certificationRequestInfoDer, keyReference);
