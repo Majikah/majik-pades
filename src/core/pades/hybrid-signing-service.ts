@@ -284,6 +284,7 @@ export interface PAdESHybridSigningServiceOptions {
  */
 export class PAdESHybridSigningService {
   readonly #baseline: PAdESBaselineService;
+  readonly #certificates: CertificateProvider;
 
   /**
    * @param pdf Incremental PDF backend.
@@ -295,6 +296,7 @@ export class PAdESHybridSigningService {
     certificates: CertificateProvider,
     options: PAdESHybridSigningServiceOptions = {},
   ) {
+    this.#certificates = certificates;
     this.#baseline = createHybridPAdESBaselineService(
       pdf,
       certificates,
