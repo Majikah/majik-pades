@@ -30,6 +30,7 @@ This file records the normative standards baseline for MajikPAdES. A cited stand
 
 - **ETSI TS 119 312 V2.2.1 (2026-12)** — Cryptographic Suites. This is the algorithm-policy baseline for the initial design. It includes signature algorithms, post-quantum algorithms, hybrid suites, and use-specific algorithm recommendations.
   - https://www.etsi.org/deliver/etsi_ts/119300_119399/119312/02.02.01_60/ts_119312v020201p.pdf
+  - Table 3.3 recommends ML-DSA-65 with ECDSA P-256/P-384 for CAdES, XAdES, and PAdES. The Ed25519 + ML-DSA-65 composite is categorized as general-purpose and is not the PAdES-recommended choice.
   - Pin this edition for the initial implementation. Reassess it before release if ETSI publishes a newer edition or applicable policy changes.
 - **NIST FIPS 204** — Module-Lattice-Based Digital Signature Standard (ML-DSA).
   - https://csrc.nist.gov/pubs/fips/204/final
@@ -54,8 +55,10 @@ This file records the normative standards baseline for MajikPAdES. A cited stand
   - https://www.rfc-editor.org/rfc/rfc9882.html
 - **RFC 10073 (2026-11)** — Composite ML-DSA for X.509/PKIX.
   - https://www.rfc-editor.org/rfc/rfc10073.html
+  - Defines algorithm-level composite identifiers including id-MLDSA65-ECDSA-P256-SHA512 (OID 1.3.6.1.5.5.7.6.45) and id-MLDSA65-Ed25519-SHA512 (OID 1.3.6.1.5.5.7.6.48). The P-256 composite public key concatenates the ML-DSA-65 public key and an uncompressed SEC 1 P-256 point; its signature concatenates the ML-DSA signature and DER Ecdsa-Sig-Value.
 - **RFC 10082 (2026-11)** — Composite ML-DSA for CMS.
   - https://www.rfc-editor.org/rfc/rfc10082.html
+  - CMS encodes the composite as one signature AlgorithmIdentifier in one SignerInfo. Parameters are absent; the CMS digest algorithm is SHA-512 for these composite profiles. Do not split the composite into separate SignerInfo entries or substitute a private algorithm identifier.
 
 Certificate issuance is not part of MajikPAdES. The library consumes certificates and delegates issuance to MajikX509 or another PKI. A standardized OID does not itself imply Majik Key support, PAdES eligibility, or application interoperability.
 
