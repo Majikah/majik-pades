@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { DEFAULT_ASN1_LIMITS } from "../../core/asn1/limits.js";
 import type { PdfBackend } from "../../core/pdf/pdf-backend.js";
 import {
   createPdfByteRange,
@@ -15,6 +17,7 @@ import {
   type PdfSignatureFieldOptions,
   type PdfSignatureSnapshot,
   type PreparedPdfSignature,
+  type PdfDssValidationData,
 } from "../../core/pdf/types.js";
 import { createPdfSignatureFieldOptions } from "../../core/utils/constructors.js";
 import {
@@ -74,6 +77,11 @@ interface LibPdfDictionary extends LibPdfObject {
   getString(key: string, resolver?: LibPdfResolver): LibPdfString | undefined;
 }
 
+interface LibPdfStream extends LibPdfDictionary {
+  readonly type: "stream";
+  getDecodedData(): Uint8Array;
+}
+
 interface LibPdfWidget {
   readonly rect: readonly [number, number, number, number];
   readonly pageRef: LibPdfReference | null;
@@ -110,6 +118,7 @@ interface LibPdfDocument {
   readonly recoveredViaBruteForce: boolean;
   readonly context: {
     readonly registry: LibPdfRegistry;
+    readonly catalog: { getDict(): LibPdfDictionary };
   };
   getPages(): LibPdfPage[];
   getForm(): LibPdfForm | null;
@@ -137,6 +146,9 @@ export interface LibPdfLibrary {
   readonly PdfString: {
     fromBytes(value: Uint8Array): LibPdfString;
     fromString(value: string): LibPdfString;
+  };
+  readonly PdfStream: {
+    fromDict(entries: Record<string, LibPdfObject>, data: Uint8Array): LibPdfStream;
   };
 }
 
@@ -387,6 +399,181 @@ export class LibPdfBackend implements PdfBackend {
     return embedPdfContents(prepared.document, gap, cmsSignedData);
   }
 
+  /**
+   * Append certificate and revocation evidence as a DSS-only incremental update.
+   * PDF 1.x documents use document-wide DSS arrays without VRI; PDF 2.0 may
+   * additionally receive a VRI entry for the signature.
+   */
+  async appendDssValidationData(
+    document: Uint8Array,
+    signatureFieldName: string,
+    data: PdfDssValidationData,
+  ): Promise<Uint8Array> {
+    this.assertDocumentSize(document);
+    validateDssInput(data, this.limits.maxContentsBytes, this.limits.maxDocumentBytes);
+    const pdf = await this.load(document);
+    if (pdf.isEncrypted) {
+      throw new Error("DSS updates for encrypted PDFs require an explicit decryption workflow.");
+    }
+    const blocker = pdf.canSaveIncrementally();
+    if (blocker !== null) {
+      throw new Error("LibPDF cannot safely append a DSS revision (" + blocker + ").");
+    }
+    this.assertObjectAndPageLimits(pdf, pdf.getPages().length);
+    const snapshot = this.inspectLoaded(document, pdf);
+    const signature = snapshot.signatures.find((item) => item.fieldName === signatureFieldName);
+    if (!signature) {
+      throw new TypeError('No supported PDF signature exists for field "' + signatureFieldName + '".');
+    }
+
+    const catalog = pdf.context.catalog.getDict();
+    const resolve = (reference: LibPdfReference): LibPdfObject | null =>
+      pdf.getObject(reference);
+    const effectivePdfVersion = catalog.getName("Version", resolve)?.value ?? snapshot.pdfVersion;
+    if (effectivePdfVersion !== "1.7" && !isPdf20(effectivePdfVersion)) {
+      throw new TypeError("PAdES DSS augmentation currently supports PDF 1.7 and PDF 2.0 documents only.");
+    }
+    if (!isPdf20(effectivePdfVersion)) {
+      ensurePdf17DssExtension(catalog, resolve, this.library);
+    }
+    let dss = catalog.getDict("DSS", resolve);
+    if (!dss) {
+      dss = new this.library.PdfDict();
+      dss.set("Type", this.library.PdfName.of("DSS"));
+      catalog.set("DSS", pdf.context.registry.register(dss));
+    } else {
+      const existingType = dss.getName("Type", resolve)?.value;
+      if (existingType !== undefined && existingType !== "DSS") {
+        throw new TypeError("PDF catalog DSS entry has an invalid Type.");
+      }
+      dss.set("Type", this.library.PdfName.of("DSS"));
+    }
+
+    const addToGlobal = (
+      key: "Certs" | "OCSPs" | "CRLs",
+      values: readonly Uint8Array[],
+    ): LibPdfReference[] => {
+      if (values.length === 0) return [];
+      let array = dss!.getArray(key, resolve);
+      if (!array) {
+        array = new this.library.PdfArray();
+        dss!.set(key, array);
+      }
+      const refs: LibPdfReference[] = [];
+      for (const value of values) {
+        const expectedHash = sha256Hex(value);
+        let match: LibPdfReference | undefined;
+        for (let index = 0; index < array.length; index += 1) {
+          const referenceValue = array.at(index);
+          const streamValue = array.at(index, resolve);
+          if (!referenceValue || !isLibPdfReference(referenceValue) ||
+              !streamValue || !isLibPdfStream(streamValue)) {
+            throw new TypeError("DSS " + key + " entries must be indirect stream references.");
+          }
+          if (sha256Hex(streamValue.getDecodedData()) === expectedHash) {
+            match = referenceValue;
+            break;
+          }
+        }
+        if (!match) {
+          const stream = this.library.PdfStream.fromDict({}, new Uint8Array(value));
+          match = pdf.context.registry.register(stream);
+          array.push(match);
+        }
+        refs.push(match);
+      }
+      return refs;
+    };
+
+    const certRefs = addToGlobal("Certs", data.certificates);
+    const ocspRefs = addToGlobal("OCSPs", data.ocspResponses);
+    const crlRefs = addToGlobal("CRLs", data.crls);
+
+    // VRI is discouraged for ISO 32000-1/PDF 1.x and optional for PDF 2.0.
+    if (isPdf20(effectivePdfVersion)) {
+      let vri = dss.getDict("VRI", resolve);
+      if (!vri) {
+        vri = new this.library.PdfDict();
+        dss.set("VRI", vri);
+      }
+      const key = signatureVriKey(document, signature);
+      let entry = vri.getDict(key, resolve);
+      if (!entry) {
+        entry = new this.library.PdfDict();
+        entry.set("Type", this.library.PdfName.of("VRI"));
+        vri.set(key, entry);
+      }
+      appendUniqueReferences(entry, "Cert", certRefs, this.library);
+      appendUniqueReferences(entry, "OCSP", ocspRefs, this.library);
+      appendUniqueReferences(entry, "CRL", crlRefs, this.library);
+    }
+
+    const updated = await pdf.save({ incremental: true });
+    this.assertDocumentSize(updated);
+    assertOriginalPrefixUnchanged(document, updated);
+    return new Uint8Array(updated);
+  }
+
+  /** Read a signature's VRI material when present, otherwise the document-wide DSS. */
+  async readDssValidationData(
+    document: Uint8Array,
+    signatureFieldName: string,
+  ): Promise<PdfDssValidationData> {
+    this.assertDocumentSize(document);
+    const pdf = await this.load(document);
+    if (pdf.isEncrypted) {
+      throw new Error("DSS inspection for encrypted PDFs requires an explicit decryption workflow.");
+    }
+    this.assertObjectAndPageLimits(pdf, pdf.getPages().length);
+    const snapshot = this.inspectLoaded(document, pdf);
+    const signature = snapshot.signatures.find((item) => item.fieldName === signatureFieldName);
+    if (!signature) {
+      throw new TypeError('No supported PDF signature exists for field "' + signatureFieldName + '".');
+    }
+    const catalog = pdf.context.catalog.getDict();
+    const resolve = (reference: LibPdfReference): LibPdfObject | null =>
+      pdf.getObject(reference);
+    const dss = catalog.getDict("DSS", resolve);
+    if (!dss) {
+      return Object.freeze({
+        certificates: Object.freeze([]),
+        ocspResponses: Object.freeze([]),
+        crls: Object.freeze([]),
+      });
+    }
+    const dssType = dss.getName("Type", resolve)?.value;
+    if (dssType !== undefined && dssType !== "DSS") {
+      throw new TypeError("PDF catalog DSS dictionary has an invalid Type.");
+    }
+    const globalCertificates = readDssStreamArray(dss, "Certs", resolve, this.limits.maxContentsBytes);
+    const globalOcsp = readDssStreamArray(dss, "OCSPs", resolve, this.limits.maxContentsBytes);
+    const globalCrls = readDssStreamArray(dss, "CRLs", resolve, this.limits.maxContentsBytes);
+    const vri = dss.getDict("VRI", resolve);
+    const entry = vri?.getDict(signatureVriKey(document, signature), resolve);
+    if (!entry) {
+      return Object.freeze({
+        certificates: Object.freeze(globalCertificates),
+        ocspResponses: Object.freeze(globalOcsp),
+        crls: Object.freeze(globalCrls),
+      });
+    }
+    const vriType = entry.getName("Type", resolve)?.value;
+    if (vriType !== undefined && vriType !== "VRI") {
+      throw new TypeError("PDF signature VRI dictionary has an invalid Type.");
+    }
+    const certificates = readDssStreamArray(entry, "Cert", resolve, this.limits.maxContentsBytes);
+    const ocspResponses = readDssStreamArray(entry, "OCSP", resolve, this.limits.maxContentsBytes);
+    const crls = readDssStreamArray(entry, "CRL", resolve, this.limits.maxContentsBytes);
+    assertDssSubset(certificates, globalCertificates, "VRI Cert");
+    assertDssSubset(ocspResponses, globalOcsp, "VRI OCSP");
+    assertDssSubset(crls, globalCrls, "VRI CRL");
+    return Object.freeze({
+      certificates: Object.freeze(certificates),
+      ocspResponses: Object.freeze(ocspResponses),
+      crls: Object.freeze(crls),
+    });
+  }
+
   private async load(document: Uint8Array): Promise<LibPdfDocument> {
     const pdf = await this.library.PDF.load(new Uint8Array(document), { lenient: false });
     if (pdf.recoveredViaBruteForce) {
@@ -608,7 +795,172 @@ function isLibPdfLibrary(value: unknown): value is LibPdfLibrary {
     hasStaticMethod(value.PdfName, "of") &&
     hasStaticMethod(value.PdfNumber, "of") &&
     hasStaticMethod(value.PdfString, "fromBytes") &&
-    hasStaticMethod(value.PdfString, "fromString");
+    hasStaticMethod(value.PdfString, "fromString") &&
+    hasStaticMethod(value.PdfStream, "fromDict");
+}
+
+function isLibPdfStream(value: LibPdfObject): value is LibPdfStream {
+  return value.type === "stream" &&
+    typeof Reflect.get(value, "getDecodedData") === "function";
+}
+
+function sha256Hex(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function signatureVriKey(
+  document: Uint8Array,
+  signature: PdfSignatureSnapshot,
+): string {
+  const start = signature.byteRange[1];
+  const end = signature.byteRange[2];
+  if (start < 0 || end > document.length || end - start < 2 ||
+      document[start] !== 0x3c || document[end - 1] !== 0x3e) {
+    throw new TypeError("Signature ByteRange does not identify the complete hexadecimal Contents string.");
+  }
+  // ETSI EN 319 142-1 V1.3.1, 5.4.2.2: hash the actual complete hexadecimal
+  // string bytes (excluding the PDF '<' and '>' delimiters), preserving case
+  // and whitespace exactly as serialized in the signed revision.
+  return createHash("sha1")
+    .update(document.subarray(start + 1, end - 1))
+    .digest("hex")
+    .toUpperCase();
+}
+
+function ensurePdf17DssExtension(
+  catalog: LibPdfDictionary,
+  resolve: LibPdfResolver,
+  library: LibPdfLibrary,
+): void {
+  let extensions = catalog.getDict("Extensions", resolve);
+  if (!extensions) {
+    extensions = new library.PdfDict();
+    catalog.set("Extensions", extensions);
+  }
+  let esic = extensions.getDict("ESIC", resolve);
+  if (!esic) {
+    esic = new library.PdfDict();
+    extensions.set("ESIC", esic);
+  }
+  const baseVersion = esic.getName("BaseVersion", resolve)?.value;
+  if (baseVersion !== undefined && baseVersion !== "1.7") {
+    throw new TypeError("Existing ESIC extension declaration uses an incompatible BaseVersion.");
+  }
+  const extensionLevel = esic.getNumber("ExtensionLevel", resolve)?.value ?? 0;
+  if (!Number.isSafeInteger(extensionLevel) || extensionLevel < 0) {
+    throw new TypeError("Existing ESIC extension level is invalid.");
+  }
+  esic.set("BaseVersion", library.PdfName.of("1.7"));
+  if (extensionLevel < 1) {
+    esic.set("ExtensionLevel", library.PdfNumber.of(1));
+  }
+}
+
+function isPdf20(version: string): boolean {
+  return version === "2.0" || version.startsWith("2.");
+}
+
+function validateDssInput(
+  data: PdfDssValidationData,
+  maxItemBytes: number,
+  maxTotalBytes: number,
+): void {
+  if (!data || !Array.isArray(data.certificates) ||
+      !Array.isArray(data.ocspResponses) || !Array.isArray(data.crls)) {
+    throw new TypeError("DSS validation data must contain certificate, OCSP, and CRL arrays.");
+  }
+  let total = 0;
+  for (const [name, values] of [
+    ["certificate", data.certificates],
+    ["OCSP response", data.ocspResponses],
+    ["CRL", data.crls],
+  ] as const) {
+    for (const value of values) {
+      if (!(value instanceof Uint8Array) || value.length === 0 || value.length > maxItemBytes) {
+        throw new RangeError("DSS " + name + " must be non-empty DER bytes within the configured item limit.");
+      }
+      try {
+        const decoded = strictAsn1Codec.decodeDer(value, DEFAULT_ASN1_LIMITS);
+        if (decoded.tagClass !== 0 || decoded.tagNumber !== 16 || !decoded.constructed) {
+          throw new TypeError("Expected an ASN.1 SEQUENCE.");
+        }
+      } catch (error: unknown) {
+        throw new TypeError("DSS " + name + " must be a single well-formed DER value.", { cause: error });
+      }
+      total += value.length;
+      if (total > maxTotalBytes) {
+        throw new RangeError("DSS validation data exceeds the configured aggregate document limit.");
+      }
+    }
+  }
+}
+
+function readDssStreamArray(
+  dictionary: LibPdfDictionary,
+  key: string,
+  resolve: LibPdfResolver,
+  maxItemBytes: number,
+): Uint8Array[] {
+  const array = dictionary.getArray(key, resolve);
+  if (!array) return [];
+  if (array.length === 0) {
+    throw new TypeError("DSS " + key + " arrays, when present, must not be empty.");
+  }
+  const values: Uint8Array[] = [];
+  for (let index = 0; index < array.length; index += 1) {
+    const reference = array.at(index);
+    const stream = array.at(index, resolve);
+    if (!reference || !isLibPdfReference(reference) || !stream || !isLibPdfStream(stream)) {
+      throw new TypeError("DSS " + key + " values must be indirect stream references.");
+    }
+    const bytes = stream.getDecodedData();
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > maxItemBytes) {
+      throw new RangeError("DSS " + key + " stream is empty or exceeds the configured size limit.");
+    }
+    values.push(new Uint8Array(bytes));
+  }
+  return values;
+}
+
+function assertDssSubset(
+  subset: readonly Uint8Array[],
+  superset: readonly Uint8Array[],
+  description: string,
+): void {
+  const allowed = new Set(superset.map(sha256Hex));
+  for (const value of subset) {
+    if (!allowed.has(sha256Hex(value))) {
+      throw new TypeError(description + " references validation data that is absent from the global DSS array.");
+    }
+  }
+}
+
+function appendUniqueReferences(
+  dictionary: LibPdfDictionary,
+  key: "Cert" | "OCSP" | "CRL",
+  references: readonly LibPdfReference[],
+  library: LibPdfLibrary,
+): void {
+  if (references.length === 0) return;
+  let array = dictionary.getArray(key);
+  if (!array) {
+    array = new library.PdfArray();
+    dictionary.set(key, array);
+  }
+  const present = new Set<string>();
+  for (let index = 0; index < array.length; index += 1) {
+    const existing = array.at(index);
+    if (!existing || !isLibPdfReference(existing)) {
+      throw new TypeError("VRI " + key + " values must be indirect references.");
+    }
+    present.add(existing.toString());
+  }
+  for (const reference of references) {
+    if (!present.has(reference.toString())) {
+      array.push(reference);
+      present.add(reference.toString());
+    }
+  }
 }
 
 function validateLimits(limits: PdfBackendLimits): void {

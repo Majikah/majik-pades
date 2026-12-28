@@ -129,7 +129,7 @@ See [Phase 3 implementation status](docs/architecture/phase-3-implementation-sta
 
 ### Stage 4 — Trusted time (B-T)
 
-**Implementation status:** Source implementation and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Stage 4 remains open pending clean runtime checks, live TSA/real credential validation, real PDF fixtures, and independent-validator evidence.
+**Implementation status:** RFC 3161 B-T signing and verification source and regression tests were merged in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Stage 4 remains open pending clean runtime checks, live TSA/real credential validation, real PDF fixtures, and independent-validator evidence.
 
 Delivered in source:
 - RFC 3161 DER TimeStampReq construction, TimeStampResp status handling, and TSTInfo parsing.
@@ -152,11 +152,34 @@ See [Phase 4 implementation status](docs/architecture/phase-4-implementation-sta
 
 ### Stage 5 — Long-term validation (B-LT)
 
-Deliver:
-- Certificate-chain collection.
-- OCSP/CRL evidence acquisition and validation.
-- PDF DSS and applicable VRI structures.
-- Embedded validation evidence and B-LT conformance tests.
+**Implementation status:** B-LT augmentation, DSS persistence, and B-LT verification source and synthetic regression tests are implemented in [PR #9](https://github.com/Majikah/majik-pades/pull/9). Phase 5 remains open until clean package checks, production PKI validation, real PDF fixtures, and independent interoperability evidence are recorded.
+
+Delivered in source:
+- B-LT eligibility requires a valid B-T base with document signature integrity and trusted timestamp established.
+- Signer and every incorporated TSA certificate are resolved from their CMS/TimeStampToken SigningCertificateV2 bindings.
+- An explicit validation-material provider supplies bounded DER candidate intermediates, OCSP responses, and CRLs. The core does not perform ambient AIA/CRLDP fetching.
+- The signer and TSA TrustProviders validate certificate paths and the relevant revocation evidence at the trusted timestamp time. The result includes an explicit aggregate revocation status; only `good` can conform.
+- The returned validated path determines which certificates are persisted. Leaf certificates already in CMS/TimeStampToken are not duplicated; path certificates and revocation values are placed in DSS.
+- LibPDF appends indirect certificate/OCSP/CRL streams in an incremental revision, deduplicates values, preserves previous DSS entries, bounds DER values, and checks the original byte prefix.
+- PDF 1.7 receives the ETSI ESIC ExtensionLevel 1 declaration and no VRI. PDF 2.0 uses native DSS and can include optional per-signature VRI arrays that point into the global DSS arrays.
+- Read-back validates DSS stream references and VRI membership; the verification service restricts its certificate inputs to embedded DSS path certificates plus caller-supplied trust anchors.
+- Separate status dimensions and diagnostics distinguish invalid evidence from incomplete/provider-indeterminate evidence.
+
+Still required:
+- Run clean install, type-safety, typecheck, full tests, build, package smoke, and aggregate check on Node.js 22.12.0+.
+- Exercise actual OCSP/CRL signatures, responder authorization, freshness, serial/issuer/scope matching, revoked/unknown status, and provider outage behavior.
+- Use a production-hardened acquisition provider with URI allow-lists, bounded network operations, DNS/IP protections, and SSRF defenses.
+- Validate real signed PDFs and multiple-signature/multi-revision PDFs on both PDF 1.7 and PDF 2.0; prove historical signatures remain valid after DSS append.
+- Exercise actual Majik Key/Signature credentials, signer/TSA chains, and external trust anchors.
+- Verify B-LT in both directions against exact-version Acrobat/Reader, LibreOffice, DSS, and an independent ETSI EN 319 142-1 V1.3.1 validator. Capture exact version, build, OS, algorithms, trust policy, and output artifacts.
+
+Security and architecture boundaries:
+- Validation-material acquisition is explicitly injected and receives the signature snapshot and target certificate, not the full document. Network-enabled implementations are responsible for URI allow-lists, redirect policy, response caps, timeouts, DNS/IP rebinding controls, and SSRF protections.
+- The core rejects non-DER or non-SEQUENCE validation objects. The TrustProvider remains responsible for semantic OCSP/CRL verification, responder authorization, path building, freshness, certificate scope, and the final revocation conclusion.
+- Embedded certificates are never implicitly trusted. Trust anchors must be explicit; the full validated path must be returned by the TrustProvider.
+- The PDF adapter currently accepts PDF 1.7 and PDF 2.0 for B-LT augmentation. Parser decompression/allocation hardening remains an inherited Stage 2 acceptance gate.
+
+See [Phase 5 implementation status](docs/architecture/phase-5-implementation-status.md), the [Stage 5 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-5-implementation.md), and the [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 ### Stage 6 — Archival validation (B-LTA)
 

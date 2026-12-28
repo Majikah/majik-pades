@@ -64,3 +64,11 @@ export interface PreparedPdfSignature {
   readonly fieldName: string;
   readonly revision: number;
 }
+
+
+/** DER validation material stored in a PDF Document Security Store. */
+export interface PdfDssValidationData {
+  readonly certificates: readonly Uint8Array[];
+  readonly ocspResponses: readonly Uint8Array[];
+  readonly crls: readonly Uint8Array[];
+}

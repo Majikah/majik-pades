@@ -8,8 +8,8 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters, profile registry, capability resolver and pure utility exports | Source merged in PR #5; runtime checks and dependency evidence pending |
 | 2 | PDF/CMS foundation | Bounded ASN.1/CMS core, strict ByteRange helpers and LibPDF-backed incremental PDF adapter | Source in PR #6; runtime, parser-hardening, independent-vector and PDF fixture gates pending |
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Source merged in PR #7; runtime, real-PDF, and independent-validator evidence pending |
-| 4 | PAdES B-T | RFC 3161 signature timestamp support | Source submitted in PR #8; runtime, live-TSA, and independent-validator evidence pending |
-| 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Not started |
+| 4 | PAdES B-T | RFC 3161 signature timestamp support | Source merged in PR #8; clean runtime, live-TSA, real-PDF, and independent-validator evidence pending |
+| 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Source implemented in PR #9; clean runtime, real-PKI/PDF, and independent-validator evidence pending |
 | 6 | PAdES B-LTA | Archive document timestamps and renewal | Not started |
 | 7 | Composite hybrid PAdES | RFC 10073/10082 Composite ML-DSA through Majik Key/Signature | Blocked by cross-repo key and handler support |
 | 8 | Interoperability and release | Bidirectional Adobe/LibreOffice/reference-validator matrix, per-algorithm and per-profile evidence, security hardening, package docs | Not started |
@@ -142,10 +142,19 @@ See [Phase 4 implementation status](docs/architecture/phase-4-implementation-sta
 
 ## Stage 5 — PAdES B-LT
 
-- Resolve signer and TSA certificate chains.
-- Obtain and validate OCSP/CRL evidence.
-- Add the appropriate DSS/VRI information incrementally.
-- Verify that earlier signatures remain valid and profile status is correctly reported across Acrobat/Reader, LibreOffice, and the reference validator.
+**Source status:** Implemented in [PR #9](https://github.com/Majikah/majik-pades/pull/9). The implementation provides an explicit validation-material acquisition boundary, strict trust/revocation result handling, incremental PDF DSS persistence, optional PDF 2.0 VRI, and B-LT verification. Stage 5 remains open until clean package execution and independent real-PDF/PKI evidence are recorded.
+
+- Require a valid B-T signature and its trusted timestamp before treating the document as eligible for B-LT augmentation.
+- Collect the signer and TSA path material at trusted time through a caller-configured provider; validate certificate paths, OCSP responder authorization, revocation coverage, freshness, and status through injected trust providers.
+- Require an explicit `good` revocation result for every relevant signer and TSA path. Unknown, stale, unavailable, unsupported, or unprocessed evidence cannot produce a valid B-LT result.
+- Store only path certificates not already carried in CMS/TimeStampToken, plus the CRL/OCSP evidence used for validation, as bounded DER values in indirect DSS streams.
+- Append DSS data in a new incremental PDF revision. Preserve existing DSS entries and earlier signed bytes; deduplicate identical validation objects.
+- For PDF 1.7, declare the ETSI ESIC extension at ExtensionLevel 1 and do not generate VRI. For PDF 2.0, use native DSS and optionally associate per-signature VRI arrays with the document-wide DSS streams.
+- Read back and revalidate persisted DSS/VRI structures, then report B-LT status independently from base cryptographic integrity, timestamp, certificate path, and revocation.
+
+**Acceptance evidence still pending:** clean install/type-safety/typecheck/tests/build/package smoke; live CRL/OCSP and production trust validation; real Majik credentials and LibPDF-backed PDF 1.7/PDF 2.0 fixtures; multi-signature/multi-revision cases; and bidirectional exact-version Adobe/LibreOffice/DSS/ETSI V1.3.1 validation.
+
+See [Phase 5 implementation status](docs/architecture/phase-5-implementation-status.md), the [Stage 5 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-5-implementation.md), and the [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 ## Stage 6 — PAdES B-LTA
 

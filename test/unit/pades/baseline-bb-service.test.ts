@@ -11,7 +11,13 @@ import type { CertificateMetadata } from "../../../src/core/certificate/types.js
 import type {
   TrustProvider,
   TrustValidationInput,
+  TrustValidationResult,
 } from "../../../src/core/certificate/trust-provider.js";
+import type {
+  PAdESValidationMaterial,
+  PAdESValidationMaterialProvider,
+  PAdESValidationMaterialRequest,
+} from "../../../src/core/certificate/validation-material-provider.js";
 import { DEFAULT_ASN1_LIMITS } from "../../../src/core/asn1/limits.js";
 import type {
   KeyProvider,
@@ -26,9 +32,14 @@ import type { PdfBackend } from "../../../src/core/pdf/pdf-backend.js";
 import type {
   PdfDocumentSnapshot,
   PdfSignatureFieldOptions,
+  PdfDssValidationData,
   PreparedPdfSignature,
 } from "../../../src/core/pdf/types.js";
 import { PAdESBaselineService } from "../../../src/core/pades/baseline-bb-service.js";
+import {
+  PAdESLongTermValidationService,
+  type PAdESLongTermValidationOptions,
+} from "../../../src/core/pades/long-term-validation-service.js";
 import { strictAsn1Codec } from "../../../src/core/asn1/strict-codec.js";
 import {
   constructed,
@@ -78,6 +89,32 @@ const ISSUER_DER = strictAsn1Codec.encodeDer(
 
 class MemoryPdfBackend implements PdfBackend {
   #prepared: PreparedPdfSignature | undefined;
+  #dss = new Map<string, PdfDssValidationData>();
+
+  async appendDssValidationData(
+    document: Uint8Array,
+    signatureFieldName: string,
+    data: PdfDssValidationData,
+  ): Promise<Uint8Array> {
+    this.#dss.set(signatureFieldName, Object.freeze({
+      certificates: Object.freeze(data.certificates.map((value) => new Uint8Array(value))),
+      ocspResponses: Object.freeze(data.ocspResponses.map((value) => new Uint8Array(value))),
+      crls: Object.freeze(data.crls.map((value) => new Uint8Array(value))),
+    }));
+    return new Uint8Array(document);
+  }
+
+  async readDssValidationData(
+    _document: Uint8Array,
+    signatureFieldName: string,
+  ): Promise<PdfDssValidationData> {
+    const data = this.#dss.get(signatureFieldName);
+    return Object.freeze({
+      certificates: Object.freeze((data?.certificates ?? []).map((value) => new Uint8Array(value))),
+      ocspResponses: Object.freeze((data?.ocspResponses ?? []).map((value) => new Uint8Array(value))),
+      crls: Object.freeze((data?.crls ?? []).map((value) => new Uint8Array(value))),
+    });
+  }
 
   async inspect(document: Uint8Array): Promise<PdfDocumentSnapshot> {
     const prepared = this.#prepared;
@@ -587,6 +624,94 @@ describe("PAdES Baseline B-B service", () => {
     expect(reports).toHaveLength(1);
     expect(reports[0]?.profileId).toBe("B-T");
     expect(reports[0]?.timestamp).toBe("valid");
+    expect(reports[0]?.profileConformance).toBe("valid");
+    expect(reports[0]?.overall).toBe("valid");
+  });
+
+  it("augments a valid B-T signature with validated B-LT evidence and verifies the DSS result", async () => {
+    let capturedSignature: Uint8Array | undefined;
+    const capturingSignerProvider: SignatureProvider = Object.freeze({
+      ...signatureProvider,
+      async sign(message: Uint8Array, reference: SigningKeyReference): Promise<Uint8Array> {
+        capturedSignature = await signatureProvider.sign(message, reference);
+        return new Uint8Array(capturedSignature);
+      },
+    });
+    const timestampedSigner: PAdESSigner = Object.freeze({
+      ...signer,
+      provider: capturingSignerProvider,
+    });
+    const backend = new MemoryPdfBackend();
+    const certificates = new MemoryCertificateProvider();
+    const baseline = new PAdESBaselineService(
+      backend,
+      certificates,
+      { now: () => new Date("2026-12-28T00:00:00.000Z") },
+    );
+    const tsaProvider: TsaProvider = Object.freeze({
+      async timestamp(requestDer: Uint8Array): Promise<Uint8Array> {
+        if (!capturedSignature) {
+          throw new TypeError("The PDF signature value must exist before the TSA request.");
+        }
+        return createTimestampResponse(requestDer, capturedSignature);
+      },
+    });
+    const trustProvider: TrustProvider = Object.freeze({
+      async validate(input: TrustValidationInput): Promise<TrustValidationResult> {
+        return Object.freeze({
+          status: "valid",
+          chain: Object.freeze([new Uint8Array(input.certificate)]),
+          diagnostics: Object.freeze([]),
+          revocationStatus: "good",
+        });
+      },
+    });
+    const evidence = Uint8Array.of(0x30, 0x00);
+    const validationMaterialProvider: PAdESValidationMaterialProvider = Object.freeze({
+      async acquire(_input: PAdESValidationMaterialRequest): Promise<PAdESValidationMaterial> {
+        return Object.freeze({
+          certificates: Object.freeze([]),
+          ocspResponses: Object.freeze([new Uint8Array(evidence)]),
+          crls: Object.freeze([]),
+        });
+      },
+    });
+    const options: PAdESLongTermValidationOptions = Object.freeze({
+      signatureProviders: Object.freeze([capturingSignerProvider]),
+      timestampSignatureProviders: Object.freeze([signatureProvider]),
+      trustProvider,
+      trustAnchors: Object.freeze([new Uint8Array(CERTIFICATE)]),
+      timestampTrustProvider: trustProvider,
+      timestampTrustAnchors: Object.freeze([new Uint8Array(CERTIFICATE)]),
+      validationMaterialProvider,
+    });
+    const signed = await baseline.sign(
+      new TextEncoder().encode("%PDF-1.7\\n"),
+      timestampedSigner,
+      Object.freeze({
+        ...signOptions,
+        profile: "B-T",
+        timestamp: Object.freeze({
+          tsaProvider,
+          signatureProviders: Object.freeze([signatureProvider]),
+          trustProvider,
+          trustAnchors: Object.freeze([new Uint8Array(CERTIFICATE)]),
+          policyOid: "1.2.3.4.5",
+          timeoutMs: 5000,
+          maxAttempts: 1,
+        }),
+      }),
+    );
+    const service = new PAdESLongTermValidationService(backend, certificates, baseline);
+    const augmented = await service.augment(signed.document, options);
+    expect(augmented.profile).toBe("B-LT");
+    expect(augmented.signatures).toHaveLength(1);
+    expect(augmented.signatures[0]?.ocspResponseCount).toBe(1);
+    const reports = await service.verify(augmented.document, options);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.profileId).toBe("B-LT");
+    expect(reports[0]?.certificatePath).toBe("valid");
+    expect(reports[0]?.revocation).toBe("valid");
     expect(reports[0]?.profileConformance).toBe("valid");
     expect(reports[0]?.overall).toBe("valid");
   });

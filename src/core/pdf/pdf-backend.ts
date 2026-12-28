@@ -18,4 +18,15 @@ export interface PdfBackend {
     prepared: PreparedPdfSignature,
     cmsSignedData: Uint8Array,
   ): Promise<Uint8Array>;
+  /** Append DER validation data in a later PDF revision without rewriting signed bytes. */
+  appendDssValidationData?(
+    document: Uint8Array,
+    signatureFieldName: string,
+    data: import("./types.js").PdfDssValidationData,
+  ): Promise<Uint8Array>;
+  /** Read the DSS validation material applicable to a signature. */
+  readDssValidationData?(
+    document: Uint8Array,
+    signatureFieldName: string,
+  ): Promise<import("./types.js").PdfDssValidationData>;
 }
