@@ -294,3 +294,47 @@ PAdES B-B, B-T, B-LT, and B-LTA are immutable ETSI conformance profiles, not alg
 Majik Key owns the permanent key/algorithm namespace and lifecycle status. Majik Signature owns registered cryptographic handlers. MajikPAdES may enable an algorithm only when those public capabilities intersect with implemented CMS/X.509 mappings, matching certificate/key material, and the selected ETSI cryptographic policy. Stable algorithms are production defaults; experimental algorithms require explicit opt-in and must still pass every gate. No parallel supported-algorithm list is maintained.
 
 The src/core/utils/index.ts barrel is a pure convenience layer over canonical domain modules. It does not own PDF/CMS/ASN.1 logic and cannot perform filesystem, network, key-store, signing, or TSA/OCSP/CRL operations. The package subpaths are ./profiles to dist/core/pades/profiles.js with declarations at dist/core/pades/profiles.d.ts, and ./utils to dist/core/utils/index.js with declarations at dist/core/utils/index.d.ts. The earlier planned top-level src/utils/ directory is superseded by the canonical src/core/utils/ tree.
+
+
+## Phase 8 — Security hardening and release closure
+
+The consolidated Phase 8 implementation hardens library-owned trust boundaries and records the remaining evidence needed before publication.
+
+### Source hardening
+
+- Package-owned hard ceilings cover PDF document bytes, pages, indirect objects, signatures, PDF Contents, ASN.1 bytes/depth/nodes, utility buffers, async stream chunks, general collection counts, PDF field metadata, DSS entries/aggregate bytes, X.509 certificate bytes, and TSA request/response/deadline settings.
+- Caller-provided PDF and ASN.1 limits may narrow but cannot exceed package maxima.
+- Signing and verification boundaries snapshot plain data records and reject accessor properties, unexpected own keys, and malformed/sparse arrays where those records enter security-sensitive operations.
+- Caller-owned documents, certificates, nonces, trust material, key references, prepared PDF revisions, and verification options are copied before asynchronous work.
+- PDF field metadata and prepared PDF backend output are validated before being passed to cryptographic operations or used for ByteRange/Contents offsets.
+- CMS, X.509, DSS, utility, stream, and TSA inputs receive separate byte and collection-count budgets.
+- Built-in HTTP TSA transport enforces HTTPS policy, rejects redirects, validates media type and status, bounds streamed bytes/chunks, and applies a deadline across fetch and body reads. Document timestamp orchestration also applies a service-owned timeout to injected TSA providers.
+- Library-owned service, adapter, registry, protocol, and parser prototypes/constructors are frozen when runtime monkey-patching is not an extension point. External providers and dependency objects are not frozen or treated as sandboxed.
+- Deterministic adversarial regression tests cover malformed/oversized inputs, accessor/property injection, sparse/empty chunks, prepared-PDF metadata, raised limits, hung TSA fetch/body reads, and prototype freezing.
+
+### Resource ceilings
+
+| Boundary | Package maximum |
+|---|---:|
+| PDF document / utility bytes | 64 MiB |
+| PDF indirect objects / pages | 100,000 / 10,000 |
+| PDF signatures and document timestamps | 256 |
+| PDF signature Contents | 16 MiB |
+| ASN.1 input/value bytes | 16 MiB |
+| ASN.1 depth / nodes | 64 / 100,000 |
+| General collection entries / async stream chunks | 4,096 / 65,536 |
+| PDF field name / optional field text | 256 / 1,024 characters |
+| PDF coordinate magnitude | 10,000,000 |
+| DSS items per kind / aggregate bytes | 1,024 / 64 MiB |
+| X.509 certificate / TSA request | 1 MiB / 1 MiB |
+| TSA response / timeout maximum | 16 MiB / 120,000 ms |
+
+These are upper bounds, not guarantees that a workload near a ceiling is inexpensive. Deployments should lower them where appropriate.
+
+### Known parser limitation
+
+The currently used public LibPDF API exposes no pre-allocation object-count, decompression-ratio, decoded-stream allocation, or parser-memory quotas to MajikPAdES. The library limits input PDF bytes and checks page/object counts after parsing; it bounds decoded DSS material after the parser returns it. These controls do not prove resistance to every decompression/allocation bomb. An upstream quota API or an approved process/worker isolation strategy is required before making that claim.
+
+### Release closure
+
+Phase 8 remains open until clean Node.js 22.12+ type-safety/typecheck/test/build/aggregate checks, package smoke, fuzz/property tests, real PDF and PKI/TSA fixtures, RFC 9882 vectors, bidirectional platform tests, independent ETSI PAdES validator evidence, dependency/security review, and release documentation have been completed and recorded. Internal round trips or authored-but-unrun tests do not satisfy these gates.
