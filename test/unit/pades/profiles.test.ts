@@ -1,7 +1,6 @@
 import {describe,expect,it} from "vitest";
-import {PADES_PROFILES,PADes_PROFILE_REGISTRY as unused} from "../../../src/core/pades/profiles.js";
+import {PADES_PROFILES} from "../../../src/core/pades/profiles.js";
 import {PADES_PROFILE_REGISTRY,getPAdESProfile,requirePAdESProfile,listPAdESProfiles} from "../../../src/core/pades/profile-registry.js";
-
 describe("canonical PAdES profiles",()=>{
  it("defines the four cumulative baseline levels for the pinned edition",()=>{
   expect(PADES_PROFILES.map(p=>p.id)).toEqual(["B-B","B-T","B-LT","B-LTA"]);

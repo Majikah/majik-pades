@@ -9,6 +9,6 @@ assert.equal(typeof root.MajikPAdES,"function");
 assert.equal(typeof profiles.requirePAdESProfile,"function");
 assert.equal(typeof utils.concatBytes,"function");
 for(const path of ["dist/index.js","dist/index.d.ts","dist/core/pades/profiles.js","dist/core/pades/profiles.d.ts","dist/core/utils/index.js","dist/core/utils/index.d.ts"]){
-  await access(new URL("../"+path,import.meta.url));
+ await access(new URL("../"+path,import.meta.url));
 }
-console.log("MajikPAdES package exports and declaration targets resolved.");
+console.log("MajikPAdES root, profile and utility exports resolved.");

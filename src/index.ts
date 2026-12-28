@@ -3,9 +3,8 @@ export {MajikPAdES,PADES_PROTOCOL_REGISTRY} from "./majik-pades.js";
 export {ProtocolHandlerRegistry} from "./protocol/protocol-registry.js";
 export type {PAdESProtocolHandler} from "./protocol/protocol-handler.js";
 export * from "./protocol/v1/index.js";
-/** Canonical PAdES profile model. */
+/** Canonical PAdES profile model and helpers, exported by ./profiles. */
 export * from "./core/pades/profiles.js";
-export * from "./core/pades/profile-registry.js";
 /** Provider contracts and registries. */
 export type {SignatureProvider} from "./core/crypto/signer-provider.js";
 export {SignatureProviderRegistry} from "./core/crypto/provider-registry.js";
@@ -23,11 +22,16 @@ export type {PAdESDiagnostic,PAdESProfileValidationResult,VerificationStatus} fr
 /** Standards/protocol constants and stable errors. */
 export * from "./core/constants.js";
 export * from "./core/errors.js";
-/** Public adapters and shared utility barrel are added in this stage. */
+/** Majik-backed adapters. */
 export * from "./adapters/majik-signature/index.js";
 export * from "./adapters/majik-key/index.js";
+/** Pure utilities also available through the ./utils subpath. */
+export {copyBytes,concatBytes,equalBytes} from "./core/utils/bytes.js";
+export {bytesToBase64,base64ToBytes} from "./core/utils/base64.js";
+export {collectBytes} from "./core/utils/stream.js";
+export {createSigningKeyReference,createPdfSignatureFieldOptions} from "./core/utils/constructors.js";
+/** Registry-derived CMS/X.509 capability policy. */
 export * from "./core/crypto/algorithm-identifiers.js";
 export * from "./core/crypto/algorithm-registry.js";
 export * from "./core/crypto/digest-registry.js";
 export * from "./core/crypto/capability-resolver.js";
-export * from "./core/utils/index.js";
