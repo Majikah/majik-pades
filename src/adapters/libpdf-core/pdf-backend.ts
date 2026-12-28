@@ -318,6 +318,7 @@ export class LibPdfBackend implements PdfBackend {
     pageAnnotations.push(widget.ref);
 
     const appendedDocument = await pdf.save({ incremental: true });
+    this.assertDocumentSize(appendedDocument);
     assertOriginalPrefixUnchanged(document, appendedDocument);
 
     const byteRangeMarkerOffset = findUniqueBytes(
@@ -325,10 +326,9 @@ export class LibPdfBackend implements PdfBackend {
       byteRangeMarker,
       document.length,
     );
-    const contentsMarkerBytes = new TextEncoder().encode(bytesToUpperHex(contentsMarker));
-    const contentsPayloadOffset = findUniqueBytes(
+    const contentsPayloadOffset = findUniqueHexContentsPayload(
       appendedDocument,
-      contentsMarkerBytes,
+      contentsCapacity,
       document.length,
     );
     const gap: PdfContentsGap = {
@@ -760,7 +760,9 @@ function decodePdfContentsToken(document: Uint8Array, gap: PdfContentsGap): Uint
       document[gap.start]! !== 0x3c || document[gap.end - 1]! !== 0x3e) {
     throw new TypeError("PDF ByteRange gap does not span a complete hexadecimal Contents token.");
   }
-  const octets: number[] = [];
+  const maxOctets = Math.floor((gap.end - gap.start - 2) / 2);
+  const octets = new Uint8Array(maxOctets);
+  let octetOffset = 0;
   let highNibble: number | undefined;
   for (let index = gap.start + 1; index < gap.end - 1; index += 1) {
     const octet = document[index]!;
@@ -771,14 +773,17 @@ function decodePdfContentsToken(document: Uint8Array, gap: PdfContentsGap): Uint
     }
     if (highNibble === undefined) highNibble = nibble;
     else {
-      octets.push((highNibble << 4) | nibble);
+      if (octetOffset >= octets.length) {
+        throw new RangeError("PDF Contents token exceeds its calculated byte capacity.");
+      }
+      octets[octetOffset++] = (highNibble << 4) | nibble;
       highNibble = undefined;
     }
   }
   if (highNibble !== undefined) {
     throw new TypeError("PDF Contents token contains an odd number of hexadecimal digits.");
   }
-  return Uint8Array.from(octets);
+  return octets.subarray(0, octetOffset);
 }
 
 function hexNibble(value: number): number {
@@ -811,26 +816,88 @@ function formatByteRange(range: PdfByteRange): string {
 }
 
 function findUniqueBytes(document: Uint8Array, needle: Uint8Array, startOffset: number): number {
-  let found = -1;
-  for (let offset = startOffset; offset <= document.length - needle.length; offset += 1) {
-    let match = true;
-    for (let index = 0; index < needle.length; index += 1) {
-      if (document[offset + index]! !== needle[index]!) {
-        match = false;
-        break;
-      }
+  if (needle.length === 0) throw new TypeError("PDF signature placeholder marker cannot be empty.");
+  const prefix = new Uint32Array(needle.length);
+  for (let index = 1, matched = 0; index < needle.length; index += 1) {
+    while (matched > 0 && needle[index] !== needle[matched]) {
+      matched = prefix[matched - 1]!;
     }
-    if (match) {
+    if (needle[index] === needle[matched]) matched += 1;
+    prefix[index] = matched;
+  }
+
+  let found = -1;
+  for (let offset = Math.max(0, startOffset), matched = 0; offset < document.length; offset += 1) {
+    const value = document[offset]!;
+    while (matched > 0 && value !== needle[matched]) {
+      matched = prefix[matched - 1]!;
+    }
+    if (value === needle[matched]) matched += 1;
+    if (matched === needle.length) {
+      const candidate = offset - needle.length + 1;
       if (found !== -1) {
         throw new TypeError("PDF signature placeholder marker is not unique in the appended revision.");
       }
-      found = offset;
+      found = candidate;
+      matched = prefix[matched - 1]!;
     }
   }
   if (found === -1) {
     throw new TypeError("PDF signature placeholder marker was not found in the appended revision.");
   }
   return found;
+}
+
+/**
+ * Locate the fixed hexadecimal placeholder without building a second
+ * multi-megabyte marker string or performing a quadratic substring search.
+ */
+function findUniqueHexContentsPayload(
+  document: Uint8Array,
+  contentsCapacity: number,
+  startOffset: number,
+): number {
+  if (!Number.isSafeInteger(contentsCapacity) || contentsCapacity <= 0) {
+    throw new RangeError("PDF Contents capacity must be a positive safe integer.");
+  }
+  let openingOffset = -1;
+  let matchedDigits = 0;
+  let foundPayloadOffset = -1;
+
+  for (let offset = Math.max(0, startOffset); offset < document.length; offset += 1) {
+    const value = document[offset]!;
+    if (openingOffset === -1) {
+      if (value === 0x3c) {
+        openingOffset = offset;
+        matchedDigits = 0;
+      }
+      continue;
+    }
+
+    const expected = (matchedDigits & 1) === 0 ? 0x41 : 0x35;
+    if (matchedDigits < contentsCapacity * 2 && value === expected) {
+      matchedDigits += 1;
+      continue;
+    }
+
+    if (matchedDigits === contentsCapacity * 2 && value === 0x3e) {
+      if (foundPayloadOffset !== -1) {
+        throw new TypeError("PDF Contents placeholder marker is not unique in the appended revision.");
+      }
+      foundPayloadOffset = openingOffset + 1;
+      openingOffset = -1;
+      matchedDigits = 0;
+      continue;
+    }
+
+    openingOffset = value === 0x3c ? offset : -1;
+    matchedDigits = 0;
+  }
+
+  if (foundPayloadOffset === -1) {
+    throw new TypeError("PDF Contents placeholder marker was not found in the appended revision.");
+  }
+  return foundPayloadOffset;
 }
 
 function assertOriginalPrefixUnchanged(original: Uint8Array, updated: Uint8Array): void {
@@ -899,14 +966,6 @@ function readPdfVersion(document: Uint8Array): string {
     throw new TypeError("Input does not contain a PDF header in the first 1024 bytes.");
   }
   return match[1]!;
-}
-
-function bytesToUpperHex(bytes: Uint8Array): string {
-  let output = "";
-  for (const byte of bytes) {
-    output += byte.toString(16).padStart(2, "0").toUpperCase();
-  }
-  return output;
 }
 
 /** Create the signing input using only the two ByteRange-covered segments. */
