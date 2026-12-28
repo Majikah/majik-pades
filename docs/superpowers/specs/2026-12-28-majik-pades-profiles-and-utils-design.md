@@ -294,7 +294,7 @@ These paths are an approved design target only. Files are introduced with their 
 
 ## 9. Review gate
 
-This document is the proposed architectural contract for the next implementation phases. Reviewers should focus on the separation between profile conformance and algorithm policy, the registry-derived capability intersection, and the rule that utilities are pure facades over canonical `src/core` domain logic. Implementation planning begins after this design is accepted.
+This document is the proposed architectural contract for the next implementation phases. Reviewers should focus on the separation between profile conformance and algorithm policy, the registry-derived capability intersection, and the rule that utilities are pure facades over canonical `src/core` domain logic. The design is accepted. The Stage 1 implementation handoff is documented in [the Stage 1 implementation plan](../plans/2026-12-28-majik-pades-stage-1-implementation.md); implementation remains gated on review and approval of that plan.
 
 
 ## 10. Cross-platform interoperability requirement
