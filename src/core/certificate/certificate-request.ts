@@ -4,6 +4,7 @@ import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
 import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
+import { isEligiblePAdESKeyAlgorithm } from "../crypto/capability-resolver.js";
 import type { AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { copyAlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
@@ -249,14 +250,7 @@ export async function createPAdESCertificateSigningRequest(
 
   const definition = KEY_ALGORITHMS[keyId as KeyId];
   const allowExperimental = options.allowExperimentalAlgorithms === true;
-  if (
-    !definition ||
-    definition.id !== keyId ||
-    definition.purpose !== "signature" ||
-    !definition.implemented ||
-    (definition.status !== "stable" &&
-      !(definition.status === "experimental" && allowExperimental))
-  ) {
+  if (!isEligiblePAdESKeyAlgorithm(keyId, definition, allowExperimental)) {
     throw new TypeError("Majik Key algorithm is not an enabled signature key: " + keyId);
   }
   if (!account.hasKey(keyId as KeyId)) {
