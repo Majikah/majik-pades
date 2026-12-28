@@ -67,7 +67,7 @@ import { RFC3161_OIDS } from "../../../src/core/timestamp/rfc3161.js";
 import type { TsaProvider } from "../../../src/core/timestamp/tsa-provider.js";
 import type {
   PAdESSigner,
-  PAdESSignOptions,
+  PAdESBaselineSignOptions,
 } from "../../../src/protocol/v1/types.js";
 
 const keyPair = generateKeyPairSync("ed25519");
@@ -454,7 +454,7 @@ function createTimestampResponse(
   ]);
   return strictAsn1Codec.encodeDer(response);
 }
-const signOptions: PAdESSignOptions = Object.freeze({
+const signOptions: PAdESBaselineSignOptions = Object.freeze({
   profile: "B-B",
   field: Object.freeze({
     name: "Signature1",
