@@ -106,7 +106,7 @@
 **Interfaces**
 
 - AlgorithmIdentifier is { oid: string; parameters?: Uint8Array }.
-- SigningKeyReference is an opaque immutable reference { id: string; keyId?: string }; it contains no private-key material.
+- SigningKeyReference is an opaque immutable reference { id: string; keyId: string }; it contains no private-key material.
 - SignatureProvider exposes algorithm: AlgorithmIdentifier; sign(message: Uint8Array, keyReference: SigningKeyReference): Promise<Uint8Array>; verify(message: Uint8Array, signature: Uint8Array, publicKey: Uint8Array): Promise<boolean>.
 - CertificateMetadata is { subject: string; issuer: string; serialNumber: Uint8Array; notBefore: Date; notAfter: Date; algorithm: AlgorithmIdentifier; publicKey: Uint8Array; keyUsage: readonly string[] }.
 - CertificateProvider exposes inspect(certificate: Uint8Array): Promise<CertificateMetadata> and matchesPublicKey(certificate: Uint8Array, publicKey: Uint8Array): Promise<boolean>; it does not issue certificates.
@@ -177,9 +177,9 @@
 
 **Interfaces**
 
-- AlgorithmIdentifierRegistry resolves standards OIDs and parameters; it is not a supported-KeyId allowlist.
+- AlgorithmIdentifierRegistry exposes resolveForKey(keyId: string): AlgorithmMapping | undefined and resolveByOid(oid: string): AlgorithmMapping | undefined; mappings contain signature OID, public-key OID, parameters, and digest requirements. It is not a supported-KeyId allowlist.
 - resolveSigningCapabilities(options) derives capabilities from Majik Key entries, Majik Signature handlers, standards mappings, certificate/provider support, and the pinned ETSI policy.
-- AlgorithmPolicy is { etsIStandard: "ETSI TS 119 312"; etsIStandardEdition: "V2.2.1 (2026-12)"; padesStandard: "ETSI EN 319 142-1"; padesEdition: "V1.3.1 (2026-11)"; profile: PAdESProfileId; operation: "sign" | "verify"; allowExperimental: boolean }.
+- AlgorithmPolicy is { etsiStandard: "ETSI TS 119 312"; etsiStandardEdition: "V2.2.1 (2026-12)"; padesStandard: "ETSI EN 319 142-1"; padesEdition: "V1.3.1 (2026-11)"; profile: PAdESProfileId; operation: "sign" | "verify"; allowExperimental: boolean }.
 - SigningCapability records keyId, standard, lifecycleStatus, supportedOperations, signature AlgorithmIdentifier, public-key AlgorithmIdentifier, digestRequirements, permittedProfiles, and policyStatus.
 - CapabilityResolutionInput is { candidates: readonly { keyReference: SigningKeyReference; certificate: Uint8Array }[]; algorithmPolicy: AlgorithmPolicy }.
 - resolveSigningCapabilities(input: CapabilityResolutionInput): Promise<readonly SigningCapability[]> is asynchronous because it validates certificate/key binding through injected providers.
