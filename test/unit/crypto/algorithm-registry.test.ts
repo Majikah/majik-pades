@@ -11,8 +11,10 @@ describe("standards AlgorithmIdentifier registry", () => {
   it("maps Majik Key identifiers to explicit signature and SPKI OIDs", () => {
     const ed = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(KeyId.ED25519);
     const mlDsa = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(KeyId.ML_DSA_87);
+    const mlDsa65 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(KeyId.ML_DSA_65);
     expect(ed?.signatureAlgorithm.oid).toBe("1.3.101.112");
     expect(ed?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
+    expect(mlDsa65?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
     expect(mlDsa?.signatureAlgorithm.oid).toBe("2.16.840.1.101.3.4.3.19");
     expect(
       ALGORITHM_IDENTIFIER_REGISTRY.resolveByOid("2.16.840.1.101.3.4.3.19")
