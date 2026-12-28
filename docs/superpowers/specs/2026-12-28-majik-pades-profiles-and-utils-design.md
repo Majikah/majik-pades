@@ -306,3 +306,8 @@ The implementation must test both directions: MajikPAdES-created signatures vali
 A platform's recognition of `ETSI.CAdES.detached` proves only that the signature container/SubFilter is a supported format; it does not prove that the platform supports each algorithm, OID, parameter set, certificate profile, or PAdES level. These dimensions require separate evidence. Never introduce an algorithm outside the Majik Key capability policy to satisfy a platform. If a target product cannot validate a supported Majik algorithm, record the precise limitation and do not make a broad compatibility claim.
 
 The release compatibility matrix must name product edition, exact version/build, OS, PDF version, PAdES profile, algorithm OID/parameters, operation direction, trust policy, and test result. Product documentation selects test targets; only actual version-specific tests establish compatibility.
+
+
+### Exact-edition validator requirement
+
+The European Commission DSS is useful as an independent PAdES interoperability reference. However, its currently published 6.5.1 documentation lists ETSI EN 319 142-1 V1.2.1 (2024-01), while this project targets V1.3.1 (2026-11). Therefore DSS must not be the sole conformance authority for the target edition. Keep DSS in the cross-platform matrix, and add at least one independent validator or conformance suite that explicitly implements the target ETSI edition. The implementation must record each validator's exact standards edition and validation policy.
