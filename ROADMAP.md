@@ -179,9 +179,10 @@ See [Phase 6 implementation status](docs/architecture/phase-6-implementation-sta
 **Source status:** PAdES OID/parameter mappings, ETSI profile eligibility policy, normal provider-registry integration, one-SignerInfo CMS structure, and capability-gated end-to-end tests are authored on the Phase 7 branch.
 
 - PAdES signing profile: RFC 10073 id-MLDSA65-ECDSA-P256-SHA512 (1.3.6.1.5.5.7.6.45), using the X.509/CMS composite AlgorithmIdentifier with absent parameters and SHA-512 as the CMS digest.
-- General-purpose-only profile: RFC 10073 id-MLDSA65-Ed25519-SHA512 (1.3.6.1.5.5.7.6.48); recognized for parsing but not enabled as a PAdES signer.
+- General-purpose-only profiles: RFC 10073 id-MLDSA44-Ed25519-SHA512 (1.3.6.1.5.5.7.6.39) and id-MLDSA65-Ed25519-SHA512 (1.3.6.1.5.5.7.6.48); recognized for parsing with SHA-512 CMS digest mapping, but not enabled as PAdES signers.
 - Dedicated composite key lifecycle is in [Majik Key PR #11](https://github.com/Majikah/majik-key/pull/11); merge and publish the dependency before enabling the PAdES test.
 - Composite handlers are in [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31); merge and publish after the key dependency is available.
+- Majik Key and Majik Signature also add the general-purpose ML-DSA-44 + Ed25519 `.39` composite; its key and handler are included in the same companion PRs.
 - Update MajikPAdES package and lockfile to those published versions, then run clean install, type-safety, typecheck, all tests, build, package smoke, and aggregate checks across all three repositories.
 - Validate RFC 10073/10082 published test vectors and verify the generated CMS/PDF against independent implementations.
 - Record validator/version/profile/OID/direction/evidence. No silent fallback or arbitrary component composition is permitted.
