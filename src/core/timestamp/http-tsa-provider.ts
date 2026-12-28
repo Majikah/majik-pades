@@ -183,6 +183,7 @@ export class HttpTsaProvider implements TsaProvider {
       );
     };
     controller.signal.addEventListener("abort", onAbort, { once: true });
+    if (externalSignal.aborted) relayAbort();
 
     const awaitWithAbort = async <T>(operation: Promise<T>): Promise<T> =>
       Promise.race([operation, abortPromise]);
@@ -237,6 +238,7 @@ export class HttpTsaProvider implements TsaProvider {
       }
 
       const contentLength = response.headers.get("content-length");
+      let declaredContentLength: number | undefined;
       if (contentLength !== null) {
         if (!/^\d+$/.test(contentLength)) {
           throw new TypeError("RFC 3161 TSA Content-Length must be a decimal integer.");
@@ -249,6 +251,7 @@ export class HttpTsaProvider implements TsaProvider {
         ) {
           throw new RangeError("RFC 3161 TSA response exceeds maxResponseBytes.");
         }
+        declaredContentLength = declaredLength;
       }
       if (!response.body) {
         throw new TypeError("RFC 3161 TSA response did not contain a body.");
@@ -280,6 +283,9 @@ export class HttpTsaProvider implements TsaProvider {
 
       if (totalLength === 0) {
         throw new TypeError("RFC 3161 TSA response body is empty.");
+      }
+      if (declaredContentLength !== undefined && totalLength !== declaredContentLength) {
+        throw new TypeError("RFC 3161 TSA response body length does not match Content-Length.");
       }
       const output = new Uint8Array(totalLength);
       let offset = 0;
