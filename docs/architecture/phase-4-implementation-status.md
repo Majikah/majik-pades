@@ -110,7 +110,7 @@ No CI workflow was added.
 ## Remaining Phase 4 acceptance gates
 
 1. Run `npm ci`, `npm run check`, and `npm run package:smoke` on Node.js 22.12.0+ from a clean checkout; resolve all issues and record actual output.
-2. Add and execute retry-count/fresh-nonce tests for recoverable TSA transport failures; exercise timeout, unavailable server, malformed response, denied status, wrong nonce, wrong policy, wrong imprint, bad token signature, and trust-provider errors.
+2. Execute the authored retry-count/fresh-nonce regression test for recoverable TSA transport failures; exercise timeout, unavailable server, malformed response, denied status, wrong nonce, wrong policy, wrong imprint, bad token signature, and trust-provider errors.
 3. Request timestamps from a live TSA using a real certificate, certificate chain, and explicit production trust policy.
 4. Exercise B-T with a real Majik Key signing key, matching X.509 signer certificate, and registered Majik Signature handler.
 5. Run real LibPDF-backed B-T signing and verification fixtures. Check CMS Contents reservation/overflow, xref/trailer chain behavior, ByteRange, and byte-for-byte preservation of prior signed revisions.
