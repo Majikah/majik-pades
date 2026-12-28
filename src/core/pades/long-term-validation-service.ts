@@ -236,13 +236,25 @@ export class PAdESLongTermValidationService {
     // B-LT verification is self-contained: only certificates embedded in DSS
     // plus the caller's trust anchors may build paths. No external intermediates
     // are forwarded to the baseline or revocation providers.
-    const baselineOptions: PAdESVerifyOptions = {
-      ...options,
-      intermediates: mergeBytes(allDssCertificates),
-      timestampIntermediates: mergeBytes(allDssCertificates),
-    };
-    const baseReports = await this.#baseline.verify(document, baselineOptions);
-    const reportByField = indexReports(baseReports);
+    const reportByField = new Map<string, PAdESVerificationReport>();
+    const embeddedIntermediates = mergeBytes(allDssCertificates);
+    // A document may contain signatures made at different trusted times. The
+    // base verifier accepts one validationTime per call, so verify each B-T
+    // signature with the genTime of its own already-parsed signature timestamp.
+    for (const signature of snapshot.signatures) {
+      const targets = this.#extractTargets(signature);
+      const baselineOptions: PAdESVerifyOptions = {
+        ...options,
+        validationTime: new Date(targets.signerValidationTime),
+        intermediates: embeddedIntermediates,
+        timestampIntermediates: embeddedIntermediates,
+      };
+      const baseReports = await this.#baseline.verify(document, baselineOptions);
+      const baseReport = baseReports.find((report) =>
+        report.signatureFieldName === signature.fieldName,
+      );
+      if (baseReport) reportByField.set(signature.fieldName, baseReport);
+    }
     const reports: PAdESVerificationReport[] = [];
 
     for (const signature of snapshot.signatures) {
@@ -574,11 +586,10 @@ function validateMaterial(material: PAdESValidationMaterial): void {
     throw new TypeError("Validation-material provider must return certificate, OCSP, and CRL arrays.");
   }
   let total = 0;
-  for (const [name, values] of [
-    ["certificate", material.certificates],
-    ["OCSP response", material.ocspResponses],
-    ["CRL", material.crls],
-  ] as const) {
+  const validateCollection = (
+    name: string,
+    values: readonly Uint8Array[],
+  ): void => {
     for (const value of values) {
       if (!(value instanceof Uint8Array) || value.length === 0 ||
           value.length > MAX_VALIDATION_ITEM_BYTES) {
@@ -597,7 +608,10 @@ function validateMaterial(material: PAdESValidationMaterial): void {
         throw new RangeError("B-LT validation material exceeds the aggregate size limit.");
       }
     }
-  }
+  };
+  validateCollection("certificate", material.certificates);
+  validateCollection("OCSP response", material.ocspResponses);
+  validateCollection("CRL", material.crls);
 }
 
 function cloneMaterial(material: PAdESValidationMaterial): PAdESValidationMaterial {

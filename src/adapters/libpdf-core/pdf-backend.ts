@@ -875,11 +875,10 @@ function validateDssInput(
     throw new TypeError("DSS validation data must contain certificate, OCSP, and CRL arrays.");
   }
   let total = 0;
-  for (const [name, values] of [
-    ["certificate", data.certificates],
-    ["OCSP response", data.ocspResponses],
-    ["CRL", data.crls],
-  ] as const) {
+  const validateCollection = (
+    name: string,
+    values: readonly Uint8Array[],
+  ): void => {
     for (const value of values) {
       if (!(value instanceof Uint8Array) || value.length === 0 || value.length > maxItemBytes) {
         throw new RangeError("DSS " + name + " must be non-empty DER bytes within the configured item limit.");
@@ -897,7 +896,10 @@ function validateDssInput(
         throw new RangeError("DSS validation data exceeds the configured aggregate document limit.");
       }
     }
-  }
+  };
+  validateCollection("certificate", data.certificates);
+  validateCollection("OCSP response", data.ocspResponses);
+  validateCollection("CRL", data.crls);
 }
 
 function readDssStreamArray(

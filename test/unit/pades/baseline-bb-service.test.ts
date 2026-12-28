@@ -656,8 +656,10 @@ describe("PAdES Baseline B-B service", () => {
         return createTimestampResponse(requestDer, capturedSignature);
       },
     });
+    const trustValidationTimes: string[] = [];
     const trustProvider: TrustProvider = Object.freeze({
       async validate(input: TrustValidationInput): Promise<TrustValidationResult> {
+        trustValidationTimes.push(input.validationTime.toISOString());
         return Object.freeze({
           status: "valid",
           chain: Object.freeze([new Uint8Array(input.certificate)]),
@@ -708,6 +710,7 @@ describe("PAdES Baseline B-B service", () => {
     expect(augmented.signatures).toHaveLength(1);
     expect(augmented.signatures[0]?.ocspResponseCount).toBe(1);
     const reports = await service.verify(augmented.document, options);
+    expect(trustValidationTimes).toContain("2026-12-28T12:00:00.000Z");
     expect(reports).toHaveLength(1);
     expect(reports[0]?.profileId).toBe("B-LT");
     expect(reports[0]?.certificatePath).toBe("valid");
