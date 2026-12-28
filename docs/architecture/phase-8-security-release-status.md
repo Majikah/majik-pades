@@ -2,7 +2,7 @@
 
 **Source status:** Security-hardening controls and targeted adversarial regression tests have been authored on the consolidated Phase 8 branch.
 
-**Release status:** Not release-ready. The first post-correction `npm run check` attempt passed strong typing for 95 TypeScript files, then reported 20 TypeScript errors. The fixes for those errors have now been pushed, but `npm run check` has **not yet been rerun against this newest head**. Package smoke, fuzzing, real-PDF/PKI/TSA testing, RFC 9882 vectors, and independent PAdES validation remain unverified.
+**Release status:** Not release-ready. The maintainer's latest test run reports 4 failing tests (with 126 passing tests across the reported run). Targeted source/test corrections for those failures have now been pushed, but Vitest and the full `npm run check` have **not yet been rerun against this newest head**. Package smoke, fuzzing, real-PDF/PKI/TSA testing, RFC 9882 vectors, and independent PAdES validation remain unverified.
 
 ## First local check attempt and corrections
 
@@ -28,6 +28,17 @@ On 2026-12-28, the maintainer reran `npm run check` after the first set of corre
 - The TSA accessor test fixture omitted the required `timeoutMs` property.
 
 The current branch widens the numeric parameters, uses string-keyed `Record<string, PropertyDescriptor>` for array descriptor maps, narrows the document-timestamp backend to the methods the service consumes, imports `PAdESSignOptions`, and supplies the required timeout in the test fixture. **These are source corrections; the updated typecheck and complete `npm run check` still need to be executed.**
+
+## Third local test attempt and behavioral corrections
+
+On 2026-12-28, the maintainer reported a Vitest run with 4 failed tests and 126 passing tests. The failures were traced and corrected as follows:
+
+- **PDF rectangle bounds assertion:** separated non-finite coordinate validation from the coordinate-magnitude ceiling. Malformed numeric values now report the finite-coordinate error; out-of-range values report the bounded-coordinate error.
+- **Prepared PDF revision identity:** the security wrapper now retains the exact backend-issued prepared object privately, returns a detached validated snapshot to the service, checks that the backend object has not changed before embedding, and passes the original object back to the backend. The baseline service no longer makes an unnecessary second snapshot that would break identity-sensitive backends. The same identity-preserving validation is applied to document timestamp revisions.
+- **B-LT verification options:** long-term validation now projects only `PAdESVerifyOptions` fields into baseline verification, excluding the LTV-only `validationMaterialProvider` field that the baseline verifier correctly rejects.
+- **Empty document-timestamp verification:** the test backend now reports the actual input document byte length instead of a stale fixed length, preserving the production invariant that `inspect().byteLength` must match the input PDF.
+
+These corrections are committed but **have not yet been rerun in Vitest or through `npm run check`**. Existing targeted tests cover the affected paths; a passing result is not claimed.
 
 ## Implemented source controls
 
