@@ -1,4 +1,6 @@
 export type { TsaProvider, TsaTransportOptions } from "./tsa-provider.js";
+export { HttpTsaProvider } from "./http-tsa-provider.js";
+export type { HttpTsaProviderOptions } from "./http-tsa-provider.js";
 export type { TimestampOptions } from "./types.js";
 export {
   RFC3161_OIDS,
