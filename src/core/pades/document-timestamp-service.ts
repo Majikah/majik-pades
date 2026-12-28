@@ -5,6 +5,11 @@ import type { SignatureProvider } from "../crypto/signer-provider.js";
 import { copyAlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
+import type { PdfDocumentSnapshot, PdfSignatureSnapshot } from "../pdf/types.js";
+import { snapshotPreparedPdfSignature } from "../pdf/byte-range.js";
+import { createPdfSignatureFieldOptions } from "../utils/constructors.js";
+import { strictAsn1Codec } from "../asn1/strict-codec.js";
+import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
 import type {
   PdfDocumentTimeStampSnapshot,
   PdfDssValidationData,
@@ -92,8 +97,8 @@ export class PAdESDocumentTimeStampService {
   readonly #certificates: CertificateProvider;
 
   constructor(pdf: PdfBackend, certificates: CertificateProvider) {
-    this.#pdf = pdf;
-    this.#certificates = certificates;
+    this.#pdf = snapshotTimestampPdfBackend(pdf);
+    this.#certificates = snapshotTimestampCertificateProvider(certificates);
     Object.freeze(this);
   }
 
@@ -268,13 +273,14 @@ export class PAdESDocumentTimeStampService {
               ocspResponses: Object.freeze([]),
               crls: Object.freeze([]),
             });
+      const safeValidationData = snapshotTimestampDss(validationData);
       const revocationEvidence = [
-        ...validationData.ocspResponses,
+        ...safeValidationData.ocspResponses,
         ...validationData.crls,
       ];
       const intermediates = [
         ...(options.intermediates ?? []),
-        ...validationData.certificates,
+        ...safeValidationData.certificates,
       ];
       const validation = await validateTimeStampToken(token, signedBytes, {
         signatureProviders: options.signatureProviders,
@@ -298,13 +304,13 @@ export class PAdESDocumentTimeStampService {
             (validation.embeddedCertificates ?? []).some((embedded): boolean =>
               equalBytes(embedded, certificate),
             ) ||
-            validationData.certificates.some((embedded): boolean =>
+            safeValidationData.certificates.some((embedded): boolean =>
               equalBytes(embedded, certificate),
             ),
         );
       const revocationEvidenceEmbedded =
-        validationData.ocspResponses.length > 0 ||
-        validationData.crls.length > 0;
+        safeValidationData.ocspResponses.length > 0 ||
+        safeValidationData.crls.length > 0;
       return reportFromValidation(
         timestamp,
         validation,
@@ -476,6 +482,198 @@ function snapshotCertificateBytes(input: unknown, label: string, required: boole
   }));
 }
 
+function readTimestampBytes(input: unknown, label: string, maximum: number, allowEmpty = false): Uint8Array {
+  if (!(input instanceof Uint8Array) || (!allowEmpty && input.length === 0) || input.length > maximum) {
+    throw new RangeError(label + " must be byte data within the package size limit.");
+  }
+  return new Uint8Array(input);
+}
+
+function snapshotTimestampPdfInspection(input: PdfDocumentSnapshot, documentLength: number): PdfDocumentSnapshot {
+  const value = readTimestampDataRecord(input, ["pdfVersion", "byteLength", "revisionCount", "encrypted", "signatures", "documentTimeStamps", "fields"], "PdfDocumentSnapshot");
+  if (typeof value.pdfVersion !== "string" || value.pdfVersion.length === 0 || value.pdfVersion.length > 16 || !Number.isSafeInteger(value.byteLength) || value.byteLength !== documentLength || !Number.isSafeInteger(value.revisionCount) || (value.revisionCount as number) < 1 || (value.revisionCount as number) > SECURITY_LIMITS.maxPdfIndirectObjects || typeof value.encrypted !== "boolean") {
+    throw new TypeError("PdfBackend.inspect returned an invalid document snapshot.");
+  }
+  const signatures = readTimestampArray(value.signatures, "PDF signatures", false) ?? Object.freeze([]);
+  const safeSignatures: PdfSignatureSnapshot[] = signatures.map((candidate: unknown) => {
+    const signature = readTimestampDataRecord(candidate, ["fieldName", "subFilter", "byteRange", "contents", "signerInfoCount", "revision", "fieldLock", "docMdpPermission"], "PDF signature snapshot");
+    if (typeof signature.fieldName !== "string" || signature.fieldName.length === 0 || signature.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || typeof signature.subFilter !== "string" || signature.subFilter.length === 0 || signature.subFilter.length > 128 || signature.signerInfoCount !== 1 || !Number.isSafeInteger(signature.revision) || (signature.revision as number) < 1 || (signature.revision as number) > (value.revisionCount as number)) {
+      throw new TypeError("PDF signature snapshot is invalid or outside supported limits.");
+    }
+    const range = readTimestampArray(signature.byteRange, "PDF signature ByteRange", true)!;
+    if (range.length !== 4 || range.some((item) => !Number.isSafeInteger(item) || (item as number) < 0 || (item as number) > documentLength)) {
+      throw new TypeError("PDF signature ByteRange is invalid.");
+    }
+    return Object.freeze({
+      fieldName: signature.fieldName,
+      subFilter: signature.subFilter,
+      byteRange: Object.freeze(range.slice()) as PdfSignatureSnapshot["byteRange"],
+      contents: readTimestampBytes(signature.contents, "PDF signature Contents", SECURITY_LIMITS.maxPdfContentsBytes),
+      signerInfoCount: 1,
+      revision: signature.revision as number,
+    });
+  });
+  if (safeSignatures.length > SECURITY_LIMITS.maxPdfSignatures) throw new RangeError("PDF signature count exceeds the package ceiling.");
+  const timestamps = readTimestampArray(value.documentTimeStamps, "PDF document timestamps", false);
+  const safeTimestamps = timestamps === undefined ? undefined : Object.freeze(timestamps.map((candidate: unknown) => {
+    const timestamp = readTimestampDataRecord(candidate, ["fieldName", "subFilter", "byteRange", "contents", "revision"], "PDF document timestamp snapshot");
+    if (typeof timestamp.fieldName !== "string" || timestamp.fieldName.length === 0 || timestamp.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || timestamp.subFilter !== "ETSI.RFC3161" || !Number.isSafeInteger(timestamp.revision) || (timestamp.revision as number) < 1 || (timestamp.revision as number) > (value.revisionCount as number)) {
+      throw new TypeError("PDF document timestamp snapshot is invalid.");
+    }
+    const range = readTimestampArray(timestamp.byteRange, "PDF timestamp ByteRange", true)!;
+    if (range.length !== 4 || range.some((item) => !Number.isSafeInteger(item) || (item as number) < 0 || (item as number) > documentLength)) {
+      throw new TypeError("PDF timestamp ByteRange is invalid.");
+    }
+    return Object.freeze({
+      fieldName: timestamp.fieldName,
+      subFilter: "ETSI.RFC3161" as const,
+      byteRange: Object.freeze(range.slice()) as PdfSignatureSnapshot["byteRange"],
+      contents: readTimestampBytes(timestamp.contents, "PDF timestamp Contents", SECURITY_LIMITS.maxPdfContentsBytes),
+      revision: timestamp.revision as number,
+    });
+  }));
+  const fields = readTimestampArray(value.fields, "PDF fields", false) ?? Object.freeze([]);
+  const safeFields = Object.freeze(fields.map((field: unknown) => createPdfSignatureFieldOptions(field as Parameters<typeof createPdfSignatureFieldOptions>[0])));
+  return Object.freeze({
+    pdfVersion: value.pdfVersion,
+    byteLength: value.byteLength as number,
+    revisionCount: value.revisionCount as number,
+    encrypted: value.encrypted,
+    signatures: Object.freeze(safeSignatures),
+    ...(safeTimestamps === undefined ? {} : { documentTimeStamps: safeTimestamps }),
+    fields: safeFields,
+  });
+}
+
+function snapshotTimestampDss(input: PdfDssValidationData): PdfDssValidationData {
+  const value = readTimestampDataRecord(input, ["certificates", "ocspResponses", "crls"], "PDF DSS validation data");
+  let totalBytes = 0;
+  let totalItems = 0;
+  const copyCollection = (candidate: unknown, label: string): readonly Uint8Array[] => {
+    const values = readTimestampArray(candidate, label, false) ?? Object.freeze([]);
+    if (values.length > SECURITY_LIMITS.maxDssItemsPerKind) throw new RangeError(label + " exceeds the per-kind DSS item limit.");
+    return Object.freeze(values.map((item: unknown) => {
+      const bytes = readTimestampBytes(item, label + " DER item", SECURITY_LIMITS.maxPdfContentsBytes);
+      totalItems += 1;
+      totalBytes += bytes.byteLength;
+      if (totalItems > SECURITY_LIMITS.maxCollectionItems || !Number.isSafeInteger(totalBytes) || totalBytes > SECURITY_LIMITS.maxDssTotalBytes) {
+        throw new RangeError("PDF DSS data exceeds the aggregate byte or item-count ceiling.");
+      }
+      const decoded = strictAsn1Codec.decodeDer(bytes, DEFAULT_ASN1_LIMITS);
+      if (decoded.tagClass !== 0 || decoded.tagNumber !== 16 || !decoded.constructed) {
+        throw new TypeError(label + " items must be DER SEQUENCE values.");
+      }
+      return bytes;
+    }));
+  };
+  return Object.freeze({
+    certificates: copyCollection(value.certificates, "DSS certificates"),
+    ocspResponses: copyCollection(value.ocspResponses, "DSS OCSP responses"),
+    crls: copyCollection(value.crls, "DSS CRLs"),
+  });
+}
+
+function snapshotTimestampPdfBackend(input: PdfBackend): PdfBackend {
+  if (typeof input !== "object" || input === null) throw new TypeError("A PdfBackend instance is required.");
+  const inspectRaw = readTimestampBoundMethod<PdfBackend["inspect"]>(input, "inspect", "PdfBackend.inspect");
+  const inspect: PdfBackend["inspect"] = async (document) => {
+    assertTimestampDocument(document);
+    const stable = new Uint8Array(document);
+    return snapshotTimestampPdfInspection(await inspectRaw(stable), stable.length);
+  };
+  const optionalMethod = <K extends "prepareDocumentTimeStamp" | "embedDocumentTimeStamp" | "readDssValidationData">(key: K): PdfBackend[K] => {
+    const descriptorValue = readTimestampStablePropertyOptional(input, key, "PdfBackend." + key);
+    if (descriptorValue === undefined) return undefined as PdfBackend[K];
+    if (typeof descriptorValue !== "function") throw new TypeError("PdfBackend." + key + " must be a function.");
+    return (descriptorValue as (...args: never[]) => unknown).bind(input) as PdfBackend[K];
+  };
+  const prepareRaw = optionalMethod("prepareDocumentTimeStamp");
+  const embedRaw = optionalMethod("embedDocumentTimeStamp");
+  const readDssRaw = optionalMethod("readDssValidationData");
+  const prepareDocumentTimeStamp: PdfBackend["prepareDocumentTimeStamp"] = prepareRaw === undefined ? undefined : async (document, fieldName, capacity) => {
+    assertTimestampDocument(document);
+    if (typeof fieldName !== "string" || fieldName.length === 0 || fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || !Number.isSafeInteger(capacity) || capacity < 1 || capacity > SECURITY_LIMITS.maxPdfContentsBytes) throw new RangeError("PDF document timestamp preparation options exceed supported limits.");
+    return snapshotPreparedPdfSignature(await prepareRaw.call(input, new Uint8Array(document), fieldName, capacity));
+  };
+  const embedDocumentTimeStamp: PdfBackend["embedDocumentTimeStamp"] = embedRaw === undefined ? undefined : async (prepared, token) => {
+    const safePrepared = snapshotPreparedPdfSignature(prepared);
+    const safeToken = readTimestampBytes(token, "RFC 3161 TimeStampToken", SECURITY_LIMITS.maxTsaResponseBytes);
+    const result = await embedRaw.call(input, safePrepared, safeToken);
+    assertTimestampDocument(result);
+    return new Uint8Array(result);
+  };
+  const readDssValidationData: PdfBackend["readDssValidationData"] = readDssRaw === undefined ? undefined : async (document, fieldName) => {
+    assertTimestampDocument(document);
+    if (typeof fieldName !== "string" || fieldName.length === 0 || fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength) throw new TypeError("DSS field name is invalid.");
+    return snapshotTimestampDss(await readDssRaw.call(input, new Uint8Array(document), fieldName));
+  };
+  return Object.freeze({
+    inspect,
+    ...(prepareDocumentTimeStamp === undefined ? {} : { prepareDocumentTimeStamp }),
+    ...(embedDocumentTimeStamp === undefined ? {} : { embedDocumentTimeStamp }),
+    ...(readDssValidationData === undefined ? {} : { readDssValidationData }),
+  });
+}
+
+function readTimestampStablePropertyOptional(input: object, key: string, label: string): unknown {
+  let current: object | null = input;
+  let depth = 0;
+  try {
+    while (current !== null && depth < 16) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, key);
+      if (descriptor) {
+        if (!("value" in descriptor)) throw new TypeError(label + " must not be an accessor.");
+        return descriptor.value;
+      }
+      current = Object.getPrototypeOf(current) as object | null;
+      depth += 1;
+    }
+  } catch (error: unknown) {
+    if (error instanceof TypeError && error.message.includes("accessor")) throw error;
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  return undefined;
+}
+function snapshotTimestampCertificateProvider(input: CertificateProvider): CertificateProvider {
+  if (typeof input !== "object" || input === null) throw new TypeError("A CertificateProvider instance is required.");
+  const inspectRaw = readTimestampBoundMethod<CertificateProvider["inspect"]>(input, "inspect", "CertificateProvider.inspect");
+  const matchesRaw = readTimestampBoundMethod<CertificateProvider["matchesPublicKey"]>(input, "matchesPublicKey", "CertificateProvider.matchesPublicKey");
+  const inspect: CertificateProvider["inspect"] = async (certificate) => {
+    const safe = readTimestampBytes(certificate, "X.509 certificate", 1024 * 1024);
+    const result = await inspectRaw(safe);
+    if (typeof result !== "object" || result === null) throw new TypeError("CertificateProvider.inspect returned invalid metadata.");
+    const metadata = readTimestampDataRecord(result, ["subject", "issuer", "serialNumber", "notBefore", "notAfter", "publicKeyAlgorithm", "publicKey", "keyUsage", "isCa", "issuerNameDer", "subjectKeyIdentifier", "subjectNameDer", "extendedKeyUsage", "extendedKeyUsageCritical"], "CertificateMetadata");
+    if (typeof metadata.subject !== "string" || metadata.subject.length === 0 || metadata.subject.length > 4096 || typeof metadata.issuer !== "string" || metadata.issuer.length === 0 || metadata.issuer.length > 4096 || !(metadata.notBefore instanceof Date) || !Number.isFinite(metadata.notBefore.getTime()) || !(metadata.notAfter instanceof Date) || !Number.isFinite(metadata.notAfter.getTime()) || metadata.notAfter.getTime() <= metadata.notBefore.getTime()) throw new TypeError("CertificateProvider returned invalid certificate identity or validity metadata.");
+    const serialNumber = readTimestampBytes(metadata.serialNumber, "Certificate serial number", 128);
+    const publicKey = readTimestampBytes(metadata.publicKey, "Certificate public key", SECURITY_LIMITS.maxAsn1Bytes);
+    const algorithm = readTimestampDataRecord(metadata.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo algorithm");
+    if (typeof algorithm.oid !== "string" || algorithm.oid.length === 0 || algorithm.oid.length > 256 || (algorithm.parameters !== undefined && (!(algorithm.parameters instanceof Uint8Array) || algorithm.parameters.length > SECURITY_LIMITS.maxAsn1Bytes))) throw new TypeError("Certificate public-key algorithm metadata is invalid.");
+    const keyUsage = readTimestampArray(metadata.keyUsage, "Certificate keyUsage", true)!;
+    if (keyUsage.length > 32 || keyUsage.some(value => typeof value !== "string" || value.length === 0 || value.length > 64)) throw new TypeError("Certificate keyUsage metadata is invalid.");
+    return Object.freeze({
+      subject: metadata.subject,
+      issuer: metadata.issuer,
+      serialNumber,
+      notBefore: new Date(metadata.notBefore.getTime()),
+      notAfter: new Date(metadata.notAfter.getTime()),
+      publicKeyAlgorithm: copyAlgorithmIdentifier({ oid: algorithm.oid, ...(algorithm.parameters === undefined ? {} : { parameters: new Uint8Array(algorithm.parameters as Uint8Array) }) }),
+      publicKey,
+      keyUsage: Object.freeze(keyUsage.slice() as string[]),
+      ...(metadata.isCa === undefined ? {} : { isCa: metadata.isCa as boolean }),
+      ...(metadata.issuerNameDer === undefined ? {} : { issuerNameDer: readTimestampBytes(metadata.issuerNameDer, "Certificate issuer name DER", 1024 * 1024) }),
+      ...(metadata.subjectKeyIdentifier === undefined ? {} : { subjectKeyIdentifier: readTimestampBytes(metadata.subjectKeyIdentifier, "Certificate subject key identifier", 1024) }),
+      ...(metadata.subjectNameDer === undefined ? {} : { subjectNameDer: readTimestampBytes(metadata.subjectNameDer, "Certificate subject name DER", 1024 * 1024) }),
+      ...(metadata.extendedKeyUsage === undefined ? {} : { extendedKeyUsage: Object.freeze((readTimestampArray(metadata.extendedKeyUsage, "Certificate extendedKeyUsage", false) ?? []).map((value: unknown) => { if (typeof value !== "string" || value.length === 0 || value.length > 256) throw new TypeError("Certificate extended key usage is invalid."); return value; })) }),
+      ...(metadata.extendedKeyUsageCritical === undefined ? {} : { extendedKeyUsageCritical: metadata.extendedKeyUsageCritical as boolean }),
+    });
+  };
+  const matchesPublicKey: CertificateProvider["matchesPublicKey"] = async (certificate, publicKey) => {
+    const result = await matchesRaw(readTimestampBytes(certificate, "X.509 certificate", 1024 * 1024), readTimestampBytes(publicKey, "Certificate public key", SECURITY_LIMITS.maxAsn1Bytes));
+    if (typeof result !== "boolean") throw new TypeError("CertificateProvider.matchesPublicKey must return a boolean.");
+    return result;
+  };
+  return Object.freeze({ inspect, matchesPublicKey });
+}
 function readTimestampStableProperty(input: object, key: string, label: string): unknown {
   let current: object | null = input;
   let depth = 0;
