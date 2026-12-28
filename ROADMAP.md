@@ -133,7 +133,7 @@ Implemented in source:
 
 Remaining acceptance evidence:
 - Run clean install, type-safety, typecheck, tests, build, package smoke, and aggregate check on Node.js 22.12.0+.
-- Add retry-count/fresh-nonce regression tests.
+- Execute the authored retry-count/fresh-nonce regression test; runtime results remain pending.
 - Validate against a live TSA and real TSA certificate chain under an explicit production trust policy.
 - Run real LibPDF-backed B-T fixtures and validate timestamp Contents reservation, incremental xref/trailer behavior, ByteRange, and prior-revision hash preservation.
 - Run bidirectional B-T tests against exact-version Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator implementing ETSI EN 319 142-1 V1.3.1.
