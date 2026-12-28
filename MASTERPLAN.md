@@ -18,6 +18,7 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 | PAdES profiles | Immutable ETSI document-conformance descriptors in `src/core/pades/profiles.ts`; distinct from cryptographic algorithm presets |
 | Profile evaluation | One shared edition-aware conformance engine for signing preflight, verification, inspection, and upgrade planning |
 | Utility facade | Pure convenience functions in `src/core/utils/index.ts`, delegating to canonical `src/core` domain implementations |
+| Platform interoperability | Bidirectional, version-pinned testing with Adobe Acrobat/Reader, LibreOffice, and an independent ETSI-focused validator; separately measure container, algorithm, and profile compatibility |
 | Key custody | Reuse @majikah/majik-key |
 | Signing payload | PDF ByteRange digest placed into CMS signed attributes; sign the DER signed-attributes SET |
 | Native Majik payload | Never use it as the PAdES signing input |
@@ -79,7 +80,7 @@ Deliver:
 - Certificate binding.
 - Single SignerInfo enforcement.
 - Signing and verification with Majik-backed supported algorithms.
-- Independent validator compatibility evidence.
+- Independent validator compatibility evidence, including Adobe Acrobat/Reader, LibreOffice, and the standards reference validator.
 
 ### Stage 4 — Trusted time (B-T)
 
@@ -119,7 +120,9 @@ The existing Ed25519 + ML-DSA-87 standalone key combination must not be relabell
 ### Stage 8 — External interoperability and release hardening
 
 Deliver:
-- Interoperability matrix with named validator versions.
+- Bidirectional interoperability matrix with exact Adobe Acrobat/Reader, LibreOffice, and independent validator versions.
+- Per-algorithm and per-profile application support evidence.
+- Sequential-signature, incremental-save, timestamp, DSS, and trust-status validation across platforms.
 - Adversarial PDF/CMS corpus.
 - Streaming and large-file limits.
 - Package/API documentation.
@@ -156,6 +159,12 @@ The canonical file-by-file tree is in the design specification, section 15. At t
 ## Completion criteria
 
 The project is not considered PAdES-ready until supported profiles are validated with independent tools. Internal round-trip tests are necessary but not sufficient. Every release must publish the exact ETSI edition, PDF version, algorithms, PAdES levels, and third-party validators tested.
+
+## Cross-platform interoperability objective
+
+MajikPAdES must target practical interoperability with major PDF signing and validation applications, not merely internal round trips. Adobe Acrobat/Reader and LibreOffice are the initial end-user platform targets; the European Commission DSS is the standards-oriented reference validator. See [the platform interoperability strategy](docs/architecture/platform-interoperability.md).
+
+For every advertised profile and algorithm, test both directions: MajikPAdES-created PDFs validated by the application, and application-created PDFs validated by MajikPAdES. Track exact product/build, OS, PDF version, SubFilter, CMS/X.509 algorithm identifier and parameters, PAdES level, trust configuration, and result. Validate sequential signatures and incremental updates. Application support for `ETSI.CAdES.detached` is not proof that it supports every Majik Key algorithm.
 
 ## Profiles, algorithm capabilities, and shared utilities
 
