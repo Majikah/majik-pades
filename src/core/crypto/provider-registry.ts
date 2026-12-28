@@ -13,12 +13,8 @@ export class SignatureProviderRegistry {
    }
    if(map.has(provider.id))throw new MajikPAdESError("ERR_DUPLICATE_PROVIDER","Duplicate signature provider: "+provider.id);
    const algorithm=copyAlgorithmIdentifier(provider.algorithm);
-   const snapshot:SignatureProvider=Object.freeze({
-    id:provider.id,
-    get algorithm(){return copyAlgorithmIdentifier(algorithm);},
-    sign:(message,keyReference)=>provider.sign(message,keyReference),
-    verify:(message,signature,publicKey)=>provider.verify(message,signature,publicKey)
-   });
+   const sign=provider.sign.bind(provider);const verify=provider.verify.bind(provider);
+   const snapshot:SignatureProvider=Object.freeze({id:provider.id,get algorithm(){return copyAlgorithmIdentifier(algorithm);},sign:(message,keyReference)=>sign(message,keyReference),verify:(message,signature,publicKey)=>verify(message,signature,publicKey)});
    map.set(provider.id,snapshot);
   }
   this.#providers=map;Object.freeze(this);
@@ -26,11 +22,7 @@ export class SignatureProviderRegistry {
  /** Look up a provider snapshot without throwing. */
  get(id:string):SignatureProvider|undefined{return this.#providers.get(id);}
  /** Resolve a provider or throw a typed error. */
- require(id:string):SignatureProvider{
-  const provider=this.get(id);
-  if(!provider)throw new MajikPAdESError("ERR_PROVIDER_NOT_FOUND","No signature provider is registered as "+id+".");
-  return provider;
- }
+ require(id:string):SignatureProvider{const p=this.get(id);if(!p)throw new MajikPAdESError("ERR_PROVIDER_NOT_FOUND","No signature provider is registered as "+id+".");return p;}
  /** Return a frozen provider list ordered by stable identifier. */
  list():readonly SignatureProvider[]{return Object.freeze([...this.#providers.values()].sort((a,b)=>a.id.localeCompare(b.id)));}
 }
