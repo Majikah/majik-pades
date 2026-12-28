@@ -668,9 +668,16 @@ describe("Majik Key → PKCS#10 → local CA → real PDF → PAdES verification
       rootCertificatePath: state.ca.rootCertificatePath,
     });
     const externalPdf = new Uint8Array(await readFile(externalPdfPath));
+    // The external certificate is issued during this test, after the shared
+    // baseline verification time was captured in beforeAll. Validate its path
+    // at the current time so OpenSSL does not evaluate it as not-yet-valid.
+    const externalVerificationOptions: PAdESVerifyOptions = Object.freeze({
+      ...state.verificationOptions,
+      validationTime: new Date(),
+    });
     const majikReports = await MajikPAdES.verify(
       externalPdf,
-      state.verificationOptions,
+      externalVerificationOptions,
     );
     expect(majikReports).toHaveLength(1);
     expect(majikReports[0]?.pdfIntegrity).toBe("valid");
