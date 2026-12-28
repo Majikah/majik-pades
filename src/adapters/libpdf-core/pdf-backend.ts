@@ -810,7 +810,7 @@ export class LibPdfBackend implements PdfBackend {
         typeof field.name !== "string" ||
         field.name.trim().length === 0 ||
         field.name.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
-        /[\\u0000-\\u001f\\u007f]/.test(field.name)
+        /[\u0000-\u001f\u007f]/.test(field.name)
       ) {
         throw new TypeError("PDF signature field name is empty, oversized, or contains control characters.");
       }
@@ -1378,7 +1378,7 @@ function parseFieldLock(
       if (
         text.length === 0 ||
         text.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
-        /[\\u0000-\\u001f\\u007f]/.test(text)
+        /[\u0000-\u001f\u007f]/.test(text)
       ) {
         throw new TypeError("PDF FieldMDP Fields array contains an invalid or oversized field name.");
       }
