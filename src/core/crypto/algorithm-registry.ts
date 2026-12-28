@@ -43,13 +43,27 @@ const BASELINE_PROFILES: readonly PAdESProfileId[] = Object.freeze([
 const SHA256 = "2.16.840.1.101.3.4.2.1";
 const SHA512 = "2.16.840.1.101.3.4.2.3";
 
+// The KeyId namespace is supplied by Majik Key 1.5.0; literal strings keep
+// this package source-compatible while coordinated upstream releases are pending.
+const COMPOSITE_ML_DSA_65_ECDSA_P256_KEY_ID =
+  "pq:composite-ml-dsa-65-ecdsa-p256";
+const COMPOSITE_ML_DSA_65_ED25519_KEY_ID =
+  "pq:composite-ml-dsa-65-ed25519";
+
 /**
- * Initial RFC 8410/RFC 8419/RFC 9881 OID mappings. Ed25519 CMS signatures\n * use SHA-512 for SignerInfo.digestAlgorithm/messageDigest when signedAttrs\n * are present (RFC 8419); signingCertificateV2 independently uses SHA-256.\n * ML-DSA OIDs are registered for
- * encoding and parsing, but intentionally have no standalone permitted
- * profiles: ETSI TS 119 312 V2.2.1 clauses 6.2.2.5 and 6.4 state that
- * ML-DSA should be used as a hybrid component, not standalone.
- * The actual PAdES hybrid/composite path is deferred until its dedicated
- * keys, provider, and CMS representation exist.
+ * RFC 8410/RFC 8419/RFC 9881 standalone mappings and RFC 10073/RFC 10082
+ * algorithm-level composite mappings. ML-DSA standalone mappings remain
+ * available for parsing and verification, but are not permitted PAdES
+ * signing algorithms. The Ed25519 composite is likewise registered for
+ * recognition but is not enabled as a PAdES signer: ETSI TS 119 312 V2.2.1
+ * Table 3.3 lists it as general purpose. The ECDSA P-256 composite is the
+ * ETSI-recommended ML-DSA-65 hybrid for CAdES/XAdES/PAdES.
+ *
+ * RFC 10082 requires absent AlgorithmIdentifier parameters for these
+ * composite identifiers. Both composite profiles use SHA-512 as the CMS
+ * digest; the P-256 component itself is ecdsa-with-SHA256 as specified by
+ * RFC 10073. This distinction is important: SignerInfo.digestAlgorithm is
+ * SHA-512 and must not be substituted with the inner ECDSA digest.
  */
 export const MAJIK_ALGORITHM_MAPPINGS: readonly AlgorithmMapping[] =
   Object.freeze([
@@ -79,6 +93,20 @@ export const MAJIK_ALGORITHM_MAPPINGS: readonly AlgorithmMapping[] =
       signatureAlgorithm: { oid: "2.16.840.1.101.3.4.3.19" },
       subjectPublicKeyInfoAlgorithm: { oid: "2.16.840.1.101.3.4.3.19" },
       digestAlgorithms: [SHA256],
+      permittedProfiles: [],
+    }),
+    copyMapping({
+      keyId: COMPOSITE_ML_DSA_65_ECDSA_P256_KEY_ID,
+      signatureAlgorithm: { oid: "1.3.6.1.5.5.7.6.45" },
+      subjectPublicKeyInfoAlgorithm: { oid: "1.3.6.1.5.5.7.6.45" },
+      digestAlgorithms: [SHA512],
+      permittedProfiles: BASELINE_PROFILES,
+    }),
+    copyMapping({
+      keyId: COMPOSITE_ML_DSA_65_ED25519_KEY_ID,
+      signatureAlgorithm: { oid: "1.3.6.1.5.5.7.6.48" },
+      subjectPublicKeyInfoAlgorithm: { oid: "1.3.6.1.5.5.7.6.48" },
+      digestAlgorithms: [SHA512],
       permittedProfiles: [],
     }),
   ]);
