@@ -41,9 +41,10 @@ const BASELINE_PROFILES: readonly PAdESProfileId[] = Object.freeze([
   "B-LTA",
 ]);
 const SHA256 = "2.16.840.1.101.3.4.2.1";
+const SHA512 = "2.16.840.1.101.3.4.2.3";
 
 /**
- * Initial RFC 8410/RFC 9881 OID mappings. ML-DSA OIDs are registered for
+ * Initial RFC 8410/RFC 8419/RFC 9881 OID mappings. Ed25519 CMS signatures\n * use SHA-512 for SignerInfo.digestAlgorithm/messageDigest when signedAttrs\n * are present (RFC 8419); signingCertificateV2 independently uses SHA-256.\n * ML-DSA OIDs are registered for
  * encoding and parsing, but intentionally have no standalone permitted
  * profiles: ETSI TS 119 312 V2.2.1 clauses 6.2.2.5 and 6.4 state that
  * ML-DSA should be used as a hybrid component, not standalone.
@@ -56,7 +57,7 @@ export const MAJIK_ALGORITHM_MAPPINGS: readonly AlgorithmMapping[] =
       keyId: KeyId.ED25519,
       signatureAlgorithm: { oid: "1.3.101.112" },
       subjectPublicKeyInfoAlgorithm: { oid: "1.3.101.112" },
-      digestAlgorithms: [SHA256],
+      digestAlgorithms: [SHA512],
       permittedProfiles: BASELINE_PROFILES,
     }),
     copyMapping({

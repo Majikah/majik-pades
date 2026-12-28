@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source submitted in PR #6; runtime/security verification pending  
+**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source merged in PR #6; Phase 3 B-B source submitted in PR #7; runtime/security/interoperability verification pending  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -82,7 +82,7 @@ See docs/architecture/phase-1-implementation-status.md, docs/architecture/depend
 
 ### Stage 2 — PDF and CMS foundation
 
-**Status: Core source submitted in PR #6. Stage 2 remains open until its verification and security acceptance gates pass.**
+**Status: Core source merged in PR #6. Stage 2 remains open until its verification and security acceptance gates pass.**
 
 Implemented in source:
 - First-party bounded DER/BER codec, with CMS-focused canonical encoding/decoding.
@@ -104,13 +104,28 @@ See docs/architecture/phase-2-implementation-status.md, docs/superpowers/plans/2
 
 ### Stage 3 — PAdES B-B
 
-Deliver:
-- ETSI.CAdES.detached.
-- Standards-required signed attributes.
-- Certificate binding.
-- Single SignerInfo enforcement.
-- Signing and verification with Majik-backed supported algorithms.
-- Independent validator compatibility evidence, including Adobe Acrobat/Reader, LibreOffice, and DSS; at least one independent conformance validator/test suite must cover the exact target ETSI edition.
+**Status: B-B signing and verification source submitted in PR #7. Runtime and independent conformance evidence remain open.**
+
+Implemented in source:
+- Strict DER X.509 certificate parsing and signer metadata extraction.
+- Signer certificate binding through issuer-and-serial SignerIdentifier and signingCertificateV2.
+- Registered Majik Key / Majik Signature algorithm eligibility and signer key matching.
+- Detached CMS SignedData using the ETSI.CAdES.detached SubFilter, mandatory PAdES signed attributes, and exactly one SignerInfo.
+- ByteRange digest computation, low-level Majik Signature signing of the DER universal SET, signature self-verification, and incremental PDF Contents embedding.
+- B-B verification for CMS structure, ByteRange messageDigest, signer certificate binding, and the caller-selected signature provider.
+- Separate trust and validation report dimensions; no implicit trust in embedded certificates.
+
+Acceptance still required:
+- Execute clean installation, type-safety/typecheck, tests, build, package smoke, and aggregate checks.
+- Run real LibPDF signing/verification fixtures and prove prior-revision preservation, xref/trailer chain correctness, and ByteRange offsets.
+- Exercise the full flow using real Majik Key credentials and a certificate derived from the same key.
+- Verify in both directions against exact-version Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator for ETSI EN 319 142-1 V1.3.1.
+- Test third-party verification providers and each advertised algorithm.
+- Close the inherited Stage 2 parser-resource, PDF fixture, and independent ASN.1/CMS vector gates.
+
+B-B implementation does not include RFC 3161 timestamps, OCSP/CRL acquisition, DSS/VRI augmentation, or archival timestamps. Trust-path validation is caller-policy-driven through an injected TrustProvider, explicit trust anchors, and validation time. B-B does not assert revocation or trusted time. No platform-interoperability or PAdES-conformance claim is made until independent evidence is recorded.
+
+See [Phase 3 implementation status](docs/architecture/phase-3-implementation-status.md), [Stage 3 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-3-implementation.md), and [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 ### Stage 4 — Trusted time (B-T)
 
@@ -192,7 +207,7 @@ The project is not considered PAdES-ready until supported profiles are validated
 
 ## Stage 1 implementation handoff
 
-The first implementation milestone is documented in [the Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). Its source implementation merged in PR #5; runtime and dependency evidence gates remain open. The second milestone is documented in [the Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md) and tracked in [the Phase 2 status report](docs/architecture/phase-2-implementation-status.md). Phase 2 adds PDF/CMS foundations but does not imply end-to-end signing, verification or PAdES conformance.
+The first implementation milestone is documented in [the Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). Its source implementation merged in PR #5; runtime and dependency evidence gates remain open. The second milestone is documented in [the Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md) and tracked in [the Phase 2 status report](docs/architecture/phase-2-implementation-status.md). Phase 2 adds PDF/CMS foundations but does not by itself complete signing, verification or conformance. The third milestone is documented in [the Stage 3 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-3-implementation.md) and tracked in [the Phase 3 status report](docs/architecture/phase-3-implementation-status.md); it implements the B-B source workflow while leaving runtime and independent validation gates open.
 
 ## Cross-platform interoperability objective
 

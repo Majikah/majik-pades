@@ -1,18 +1,18 @@
 # MajikPAdES Interoperability Matrix
 
-This is the authoritative record of implemented and independently tested interoperability. At architecture stage, every implementation status is **Not implemented**.
+This is the authoritative record of source implementation and independently tested interoperability. Source implementation is not independent conformance evidence; validator rows remain **Not tested** until exact product/build results are recorded.
 
 ## Profile support
 
 | Capability | Target standard | Planned stage | Implementation status | Independent validator evidence |
 |---|---|---:|---|---|
-| PAdES B-B signing | ETSI EN 319 142-1 V1.3.1 | 3 | Not implemented | None |
-| PAdES B-B verification | ETSI EN 319 142-1 V1.3.1 | 3 | Not implemented | None |
+| PAdES B-B signing | ETSI EN 319 142-1 V1.3.1 | 3 | Source implemented in PR #7; runtime validation pending | None |
+| PAdES B-B verification | ETSI EN 319 142-1 V1.3.1 | 3 | Source implemented in PR #7; runtime validation pending | None |
 | PAdES B-T | ETSI EN 319 142-1 V1.3.1 / RFC 3161 | 4 | Not implemented | None |
 | PAdES B-LT | ETSI EN 319 142-1 V1.3.1 | 5 | Not implemented | None |
 | PAdES B-LTA | ETSI EN 319 142-1 V1.3.1 | 6 | Not implemented | None |
 | Sequential signatures | ISO 32000 / ETSI EN 319 142-1 | 3+ | Not implemented | None |
-| CMS/DER validation | RFC 5652 / ETSI EN 319 122-1 | 2+ | Not implemented | None |
+| CMS/DER validation | RFC 5652 / ETSI EN 319 122-1 | 2+ | Source foundation in PR #6; execution and independent-vector gates pending | None |
 | Composite ML-DSA | RFC 10073 / RFC 10082 | 7 | Blocked by Majik Key/Signature support | None |
 
 ## Algorithm support
@@ -21,7 +21,7 @@ The rows below are intended targets, not claims of current support.
 
 | Algorithm/profile | Certificate and CMS standard | Planned operation | Key requirement | Status |
 |---|---|---|---|---|
-| Ed25519 | RFC 8410 / RFC 8419 | Sign and verify through Majik Signature | Standalone Ed25519 key and matching certificate | Not implemented |
+| Ed25519 | RFC 8410 / RFC 8419 | Sign and verify through Majik Signature | Standalone Ed25519 key and matching certificate | Source path implemented in PR #7; CMS signedAttrs uses SHA-512 per RFC 8419; real Majik credential and validator evidence pending |
 | ML-DSA-44 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-44 key and matching certificate | Not implemented |
 | ML-DSA-65 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-65 key and matching certificate | Not implemented |
 | ML-DSA-87 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-87 key and matching certificate | Not implemented |

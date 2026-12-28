@@ -5,7 +5,7 @@ import type {PAdESProtocolHandler} from "../../../src/protocol/protocol-handler.
 function handler(version:number):PAdESProtocolHandler{
  return {
   version,
-  sign:vi.fn(async()=>({document:new Uint8Array([1]),profile:"B-B" as const,signatureFieldName:"Signature1"})),
+  sign:vi.fn(async()=>({document:new Uint8Array([1]),profile:"B-B" as const,signatureFieldName:"Signature1",signatureAlgorithm:{oid:"1.3.101.112"},digestAlgorithm:{oid:"2.16.840.1.101.3.4.2.3"},revision:1})),
   verify:vi.fn(async()=>[])
  };
 }

@@ -11,6 +11,9 @@ const cms=await import("@majikah/majik-pades/cms");
 const adapter=await import("@majikah/majik-pades");
 const libpdf=await import("@majikah/majik-pades/adapters/libpdf-core");
 assert.equal(typeof root.MajikPAdES,"function");
+assert.equal(typeof root.PAdESBaselineService,"function");
+assert.equal(typeof root.NodeX509CertificateProvider,"function");
+assert.equal(typeof root.evaluatePAdESBaselineBB,"function");
 assert.equal(typeof profiles.requirePAdESProfile,"function");
 assert.equal(typeof utils.concatBytes,"function");
 assert.equal(typeof asn1.strictAsn1Codec.decodeDer,"function");
@@ -26,4 +29,4 @@ for(const path of ["dist/index.js","dist/index.d.ts","dist/core/pades/profiles.j
 "dist/adapters/libpdf-core/index.js","dist/adapters/libpdf-core/index.d.ts"]){
  await access(new URL("../"+path,import.meta.url));
 }
-console.log("MajikPAdES root, profile, utility, ASN.1, PDF, CMS, and optional LibPDF backend exports resolved.");
+console.log("MajikPAdES root, profile, utility, ASN.1, PDF, CMS, B-B, X.509, and LibPDF backend exports resolved.");

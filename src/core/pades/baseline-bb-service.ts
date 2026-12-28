@@ -1,0 +1,610 @@
+import { createHash } from "node:crypto";
+import type { Asn1Codec } from "../asn1/codec.js";
+import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
+import { strictAsn1Codec } from "../asn1/strict-codec.js";
+import type { CertificateProvider } from "../certificate/certificate-provider.js";
+import type { CertificateMetadata } from "../certificate/types.js";
+import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
+import { algorithmIdentifierMatches, type AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
+import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
+import type { SignatureProvider } from "../crypto/signer-provider.js";
+import type { PdfBackend } from "../pdf/pdf-backend.js";
+import { extractPdfSignedBytes } from "../pdf/byte-range.js";
+import type { PreparedPdfSignature, PdfSignatureSnapshot } from "../pdf/types.js";
+import { evaluatePAdESBaselineBB, PADES_CADES_DETACHED_SUBFILTER } from "./baseline-bb.js";
+import type { PAdESSigner, PAdESSignOptions, PAdESSignResult, PAdESVerifyOptions, PAdESVerificationReport } from "../../protocol/v1/types.js";
+import { KEY_ALGORITHMS, KeyId } from "@majikah/majik-key";
+import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
+import { createPadesSignedAttributes, encodeSignedAttributesForSignature, readMessageDigestAttribute, readSigningCertificateV2Hash } from "../cms/attributes.js";
+import { encodeCmsSignedData, decodeCmsSignedData, getDerElementLength } from "../cms/codec.js";
+import { validatePadesCmsStructure } from "../cms/validate.js";
+import { CMS_OIDS, type CmsAlgorithmIdentifier, type CmsSignedData, type CmsSignerInfo } from "../cms/types.js";
+import { UNIVERSAL } from "../cms/asn1-helpers.js";
+import { UnsupportedOperationError } from "../errors.js";
+import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js";
+
+const DEFAULT_CONTENTS_CAPACITY = 16 * 1024;
+
+interface PAdESBaselineServiceOptions {
+  readonly codec?: Asn1Codec;
+  readonly now?: () => Date;
+}
+
+/**
+ * End-to-end PAdES Baseline B-B signing and verification orchestration.
+ *
+ * PDF parsing/writing, certificate parsing, cryptographic signing, and trust
+ * evaluation are injected boundaries. The service owns the CMS/PAdES workflow.
+ */
+export class PAdESBaselineService {
+  readonly #pdf: PdfBackend;
+  readonly #certificates: CertificateProvider;
+  readonly #codec: Asn1Codec;
+  readonly #now: () => Date;
+
+  /** @param pdf PDF parsing and incremental serialization boundary. @param certificates X.509 parsing and key matching. @param options Codec and clock injection for deterministic tests. */
+  constructor(
+    pdf: PdfBackend,
+    certificates: CertificateProvider,
+    options: PAdESBaselineServiceOptions = {},
+  ) {
+    this.#pdf = pdf;
+    this.#certificates = certificates;
+    this.#codec = options.codec ?? strictAsn1Codec;
+    this.#now = options.now ?? (() => new Date());
+    Object.freeze(this);
+  }
+
+  /** Create a detached CMS signature in a new incremental PDF revision. */
+  async sign(
+    document: Uint8Array,
+    signer: PAdESSigner,
+    options: PAdESSignOptions,
+  ): Promise<PAdESSignResult> {
+    if (options.profile !== "B-B") {
+      throw new UnsupportedOperationError("PAdES " + options.profile + " signing");
+    }
+    if (!(document instanceof Uint8Array) || document.length === 0) {
+      throw new TypeError("PDF document must be a non-empty Uint8Array.");
+    }
+    if (!signer || !signer.provider || !signer.keyProvider || !signer.keyReference) {
+      throw new TypeError("PAdES signing requires a certificate, signature provider, key provider, and key reference.");
+    }
+    if (!(signer.certificate instanceof Uint8Array) || signer.certificate.length === 0) {
+      throw new TypeError("A DER-encoded X.509 signer certificate is required.");
+    }
+
+    const metadata = await this.#certificates.inspect(signer.certificate);
+    this.#assertCertificateTime(metadata, this.#now());
+    if (metadata.isCa === true) {
+      throw new TypeError("A CA certificate cannot be used as a PAdES end-entity signer certificate.");
+    }
+    if (!metadata.keyUsage.includes("digitalSignature") &&
+        !metadata.keyUsage.includes("contentCommitment")) {
+      throw new TypeError("The signer certificate must permit digitalSignature or contentCommitment key usage.");
+    }
+
+    const keyId = signer.keyReference.keyId;
+    const keyDefinition = KEY_ALGORITHMS[keyId as KeyId];
+    if (
+      !keyDefinition ||
+      keyDefinition.id !== keyId ||
+      keyDefinition.purpose !== "signature" ||
+      !keyDefinition.implemented ||
+      (keyDefinition.status !== "stable" &&
+        !(keyDefinition.status === "experimental" && options.allowExperimentalAlgorithms === true))
+    ) {
+      throw new TypeError("Majik Key does not expose this key as an eligible implemented signing algorithm: " + keyId);
+    }
+
+    const handler = SIGNATURE_HANDLER_REGISTRY.get(keyId);
+    if (
+      !handler ||
+      handler.keyId !== keyId ||
+      handler.standard !== keyDefinition.standard ||
+      handler.status !== keyDefinition.status ||
+      signer.provider.id !== "majik-signature:" + keyId
+    ) {
+      throw new TypeError("PAdES signing requires the matching registered Majik Signature low-level handler.");
+    }
+
+    const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(keyId);
+    if (
+      !mapping ||
+      !mapping.permittedProfiles.includes("B-B") ||
+      mapping.digestAlgorithms.length !== 1 ||
+      !DIGEST_ALGORITHM_REGISTRY.get(mapping.digestAlgorithms[0]!)
+    ) {
+      throw new TypeError("The selected Majik Key algorithm has no single registered PAdES B-B digest mapping.");
+    }
+    const digestAlgorithmOid = mapping.digestAlgorithms[0]!;
+    const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.require(digestAlgorithmOid);
+    if (!algorithmIdentifierMatches(signer.provider.algorithm, mapping.signatureAlgorithm)) {
+      throw new TypeError("SignatureProvider AlgorithmIdentifier does not match the selected Majik Key mapping.");
+    }
+    if (!algorithmIdentifierMatches(metadata.publicKeyAlgorithm, mapping.subjectPublicKeyInfoAlgorithm)) {
+      throw new TypeError("Signer certificate SubjectPublicKeyInfo algorithm does not match the selected Majik Key algorithm.");
+    }
+    const publicKey = await signer.keyProvider.getPublicKey(signer.keyReference);
+    if (!(publicKey instanceof Uint8Array) || publicKey.length === 0 ||
+        !(await this.#certificates.matchesPublicKey(signer.certificate, publicKey))) {
+      throw new TypeError("Signer certificate public key does not match the selected Majik Key.");
+    }
+
+    const prepared = await this.#pdf.prepareIncrementalSignature(
+      document,
+      options.field,
+      options.contentsCapacity ?? DEFAULT_CONTENTS_CAPACITY,
+    );
+    const signedBytes = getPreparedSignedBytes(prepared);
+    const digest = createDigest(digestAlgorithmOid, signedBytes);
+    if (digest.length !== digestDescriptor.outputLength) {
+      throw new TypeError("The selected digest implementation returned an invalid output length.");
+    }
+    const certificateHash = hashSha256(signer.certificate);
+    const attributes = createPadesSignedAttributes(digest, certificateHash);
+    const signedAttributes = encodeSignedAttributesForSignature(attributes, this.#codec);
+    const signature = await signer.provider.sign(signedAttributes, signer.keyReference);
+    if (!(signature instanceof Uint8Array) || signature.length === 0) {
+      throw new TypeError("SignatureProvider returned an empty or invalid signature value.");
+    }
+    if (!(await signer.provider.verify(signedAttributes, signature, metadata.publicKey))) {
+      throw new TypeError("SignatureProvider output does not verify with the supplied signer certificate public key.");
+    }
+
+    const certificateValue = this.#codec.decodeDer(signer.certificate, DEFAULT_ASN1_LIMITS);
+    const issuerNameDer = metadata.issuerNameDer;
+    if (!issuerNameDer || issuerNameDer.length === 0) {
+      throw new TypeError("CertificateProvider must expose the DER-encoded issuer Name for CMS SignerIdentifier construction.");
+    }
+    const issuer = this.#codec.decodeDer(issuerNameDer, DEFAULT_ASN1_LIMITS);
+    const signatureAlgorithm = toCmsAlgorithmIdentifier(signer.provider.algorithm, this.#codec);
+    const signerInfo: CmsSignerInfo = Object.freeze({
+      version: 1,
+      signerIdentifier: Object.freeze({
+        kind: "issuer-and-serial-number" as const,
+        issuer,
+        serialNumber: new Uint8Array(metadata.serialNumber),
+      }),
+      digestAlgorithm: Object.freeze({ oid: digestAlgorithmOid }),
+      signedAttributes: attributes,
+      signatureAlgorithm,
+      signature: new Uint8Array(signature),
+    });
+    const signedData: CmsSignedData = Object.freeze({
+      version: 1,
+      digestAlgorithms: Object.freeze([Object.freeze({ oid: digestAlgorithmOid })]),
+      encapContentInfo: Object.freeze({ contentType: CMS_OIDS.contentTypeData }),
+      certificates: Object.freeze([certificateValue]),
+      signerInfos: Object.freeze([signerInfo]),
+    });
+    const cmsValidation = validatePadesCmsStructure(signedData);
+    if (!cmsValidation.valid) {
+      throw new TypeError("Generated CMS SignedData failed PAdES validation: " +
+        cmsValidation.diagnostics.map((item) => item.code).join(", "));
+    }
+
+    const profile = evaluatePAdESBaselineBB({
+      subFilter: PADES_CADES_DETACHED_SUBFILTER,
+      signedData,
+      certificateBindingValid: true,
+      certificateKeyMatch: true,
+      algorithmAllowed: true,
+      messageDigestValid: true,
+    });
+    if (profile.status !== "conformant") {
+      throw new TypeError("Generated signature failed PAdES B-B preflight.");
+    }
+
+    const cmsDer = encodeCmsSignedData(signedData, this.#codec);
+    const updatedDocument = await this.#pdf.embedSignature(prepared, cmsDer);
+    return Object.freeze({
+      document: new Uint8Array(updatedDocument),
+      profile: "B-B",
+      signatureFieldName: prepared.fieldName,
+      signatureAlgorithm: copyIdentifier(signer.provider.algorithm),
+      digestAlgorithm: Object.freeze({ oid: digestAlgorithmOid }),
+      revision: prepared.revision,
+    });
+  }
+
+  /** Verify every recognized PDF signature and preserve separate trust/profile results. */
+  async verify(
+    document: Uint8Array,
+    options: PAdESVerifyOptions = {},
+  ): Promise<readonly PAdESVerificationReport[]> {
+    const snapshot = await this.#pdf.inspect(document);
+    const reports: PAdESVerificationReport[] = [];
+    for (const signature of snapshot.signatures) {
+      reports.push(await this.#verifyOne(document, snapshot.revisionCount, signature, options));
+    }
+    return Object.freeze(reports);
+  }
+
+  async #verifyOne(
+    document: Uint8Array,
+    documentRevisionCount: number,
+    signature: PdfSignatureSnapshot,
+    options: PAdESVerifyOptions,
+  ): Promise<PAdESVerificationReport> {
+    const diagnostics: PAdESDiagnostic[] = [];
+    const addDiagnostic = (
+      code: string,
+      message: string,
+      severity: "info" | "warning" | "error" = "warning",
+    ): void => { diagnostics.push(Object.freeze({ code, message, severity })); };
+
+    let pdfIntegrity: VerificationStatus = "indeterminate";
+    let cryptographicSignature: VerificationStatus = "indeterminate";
+    let certificatePath: VerificationStatus = "indeterminate";
+    let profileConformance: VerificationStatus = "indeterminate";
+    let algorithmAllowed: boolean | undefined;
+    let certificateBindingValid: boolean | undefined;
+    let certificateKeyMatch: boolean | undefined;
+    let messageDigestValid: boolean | undefined;
+    let signatureAlgorithm: AlgorithmIdentifier | undefined;
+    let digestAlgorithm: AlgorithmIdentifier | undefined;
+
+    try {
+      const revisionLength = signature.byteRange[2] + signature.byteRange[3];
+      const gap = { start: signature.byteRange[1], end: signature.byteRange[2] };
+      const signedBytes = extractPdfSignedBytes(
+        document,
+        signature.byteRange,
+        revisionLength,
+        gap,
+      );
+      const derLength = getDerElementLength(signature.contents);
+      assertZeroPadding(signature.contents, derLength);
+      const signedData = decodeCmsSignedData(
+        signature.contents.subarray(0, derLength),
+        this.#codec,
+      );
+      const signer = signedData.signerInfos.length === 1 ? signedData.signerInfos[0] : undefined;
+      if (!signer) {
+        throw new TypeError("PAdES PDF signature must contain exactly one CMS SignerInfo.");
+      }
+
+      signatureAlgorithm = fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec);
+      digestAlgorithm = fromCmsAlgorithmIdentifier(signer.digestAlgorithm, this.#codec);
+      const cmsStructure = validatePadesCmsStructure(signedData);
+      if (!cmsStructure.valid) {
+        addDiagnostic("CMS_STRUCTURE_INVALID", cmsStructure.diagnostics.map((item) => item.code).join(", "), "error");
+      }
+
+      const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.get(signer.digestAlgorithm.oid);
+      if (!digestDescriptor || signer.digestAlgorithm.parameters !== undefined) {
+        addDiagnostic("DIGEST_UNSUPPORTED", "The CMS digest algorithm is not registered or has unsupported parameters.", "error");
+        pdfIntegrity = "unsupported";
+        messageDigestValid = undefined;
+      } else {
+        const expectedDigest = createDigest(signer.digestAlgorithm.oid, signedBytes);
+        const actualDigest = readMessageDigestAttribute(signer.signedAttributes ?? []);
+        messageDigestValid = expectedDigest.length === digestDescriptor.outputLength &&
+          actualDigest.length === digestDescriptor.outputLength &&
+          equalBytes(expectedDigest, actualDigest);
+        pdfIntegrity = messageDigestValid ? "valid" : "invalid";
+        if (!messageDigestValid) addDiagnostic("PDF_BYTE_RANGE_DIGEST_MISMATCH", "The signed messageDigest attribute does not match the PDF ByteRange bytes.", "error");
+      }
+
+      const certificateHash = readSigningCertificateV2Hash(signer.signedAttributes ?? []);
+      const signerCertificate = await this.#findSignerCertificate(signedData, certificateHash);
+      certificateBindingValid = signerCertificate !== undefined;
+      if (!signerCertificate) {
+        addDiagnostic("SIGNER_CERTIFICATE_NOT_FOUND", "No embedded X.509 certificate matches the signingCertificateV2 certificate hash.", "error");
+      } else {
+        certificateBindingValid = certificateIdentifierMatches(
+          signer.signerIdentifier,
+          signerCertificate.metadata,
+          this.#codec,
+        );
+        const certificateUsageValid =
+          signerCertificate.metadata.isCa !== true &&
+          (signerCertificate.metadata.keyUsage.includes("digitalSignature") ||
+            signerCertificate.metadata.keyUsage.includes("contentCommitment"));
+        if (!certificateUsageValid) {
+          certificateKeyMatch = false;
+          addDiagnostic("SIGNER_CERTIFICATE_KEY_USAGE", "The signer certificate does not permit digitalSignature or contentCommitment usage.", "error");
+        }
+        if (!certificateBindingValid) {
+          addDiagnostic("SIGNER_IDENTIFIER_MISMATCH", "CMS SignerIdentifier does not identify the certificate bound by signingCertificateV2.", "error");
+        }
+
+        const provider = (options.signatureProviders ?? []).find((candidate) =>
+          cmsAlgorithmMatchesProvider(signer.signatureAlgorithm, candidate, this.#codec),
+        );
+        const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveIdentifier(
+          fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec),
+        );
+        const mappedKeyDefinition = mapping === undefined
+          ? undefined
+          : KEY_ALGORITHMS[mapping.keyId as KeyId];
+        const mappedLifecycleAllowed = mappedKeyDefinition !== undefined &&
+          mappedKeyDefinition.purpose === "signature" &&
+          mappedKeyDefinition.implemented &&
+          (mappedKeyDefinition.status === "stable" ||
+            (mappedKeyDefinition.status === "experimental" && options.allowExperimentalAlgorithms === true));
+        const mappedCertificateKeyMatch = mapping !== undefined &&
+          algorithmIdentifierMatches(
+            signerCertificate.metadata.publicKeyAlgorithm,
+            mapping.subjectPublicKeyInfoAlgorithm,
+          );
+        const mappedAllowed = mapping !== undefined &&
+          mappedLifecycleAllowed &&
+          mapping.permittedProfiles.includes("B-B") &&
+          mapping.digestAlgorithms.includes(signer.digestAlgorithm.oid) &&
+          signer.digestAlgorithm.parameters === undefined &&
+          mappedCertificateKeyMatch;
+        const externallyAllowed = mapping === undefined &&
+          (options.additionalPermittedAlgorithms ?? []).some(
+          (allowed) => algorithmIdentifierMatches(allowed, fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec)),
+        );
+        algorithmAllowed = mappedAllowed || externallyAllowed;
+        certificateKeyMatch = mappedCertificateKeyMatch || (mapping === undefined && externallyAllowed)
+          ? undefined
+          : false;
+
+        if (!algorithmAllowed) {
+          addDiagnostic("SIGNATURE_ALGORITHM_NOT_PERMITTED", "The CMS signature algorithm is not enabled by the Majik registry or the caller's explicit external-algorithm policy.", "error");
+        }
+
+        if (!provider) {
+          cryptographicSignature = "unsupported";
+          addDiagnostic("SIGNATURE_PROVIDER_UNAVAILABLE", "No explicitly registered SignatureProvider matches the exact CMS signature AlgorithmIdentifier.", "warning");
+        } else {
+          try {
+            const signedAttributes = encodeSignedAttributesForSignature(
+              signer.signedAttributes ?? [],
+              this.#codec,
+            );
+            const verified = await provider.verify(
+              signedAttributes,
+              signer.signature,
+              signerCertificate.metadata.publicKey,
+            );
+            cryptographicSignature = verified ? "valid" : "invalid";
+            certificateKeyMatch = verified && certificateUsageValid;
+            if (!verified) addDiagnostic("CRYPTOGRAPHIC_SIGNATURE_INVALID", "The CMS signature value does not verify with the embedded signer's public key.", "error");
+          } catch (error: unknown) {
+            cryptographicSignature = "indeterminate";
+            addDiagnostic("SIGNATURE_PROVIDER_ERROR", errorMessage(error), "warning");
+          }
+        }
+
+        certificatePath = await this.#validateTrust(signerCertificate.der, signerCertificate.metadata, options, addDiagnostic);
+      }
+
+      const profileResult = evaluatePAdESBaselineBB({
+        subFilter: signature.subFilter,
+        signedData,
+        certificateBindingValid,
+        certificateKeyMatch,
+        algorithmAllowed,
+        messageDigestValid,
+      });
+      profileConformance = profileResult.status === "conformant"
+        ? "valid"
+        : profileResult.status === "non-conformant"
+          ? "invalid"
+          : "indeterminate";
+      for (const item of profileResult.diagnostics) {
+        addDiagnostic(item.code, item.message, "error");
+      }
+    } catch (error: unknown) {
+      pdfIntegrity = "invalid";
+      cryptographicSignature = "indeterminate";
+      profileConformance = "invalid";
+      addDiagnostic("PADES_SIGNATURE_PARSE_ERROR", errorMessage(error), "error");
+    }
+
+    const documentModifications: VerificationStatus =
+      signature.revision === documentRevisionCount
+        ? "valid"
+        : "indeterminate";
+    if (documentModifications === "indeterminate") {
+      addDiagnostic("LATER_PDF_REVISIONS_PRESENT", "The PDF contains later revisions; this B-B verifier does not make a DocMDP-based modification-acceptance determination.", "warning");
+    }
+    if (certificatePath === "indeterminate") {
+      addDiagnostic("CERTIFICATE_TRUST_NOT_ESTABLISHED", "Certificate trust is indeterminate unless the caller supplies trust anchors, validation time, and a TrustProvider. An embedded signer certificate is not a trust anchor.", "warning");
+    }
+    addDiagnostic("REVOCATION_NOT_EVALUATED", "B-B verification does not perform revocation evaluation; no revocation status is asserted.", "info");
+    addDiagnostic("TIMESTAMP_NOT_EVALUATED", "B-B verification does not assert trusted time; RFC 3161 timestamp validation is part of B-T.", "info");
+
+    const overall: VerificationStatus =
+      pdfIntegrity === "invalid" ||
+      cryptographicSignature === "invalid" ||
+      profileConformance === "invalid"
+        ? "invalid"
+        : pdfIntegrity === "valid" &&
+            cryptographicSignature === "valid" &&
+            profileConformance === "valid"
+          ? "valid"
+          : "indeterminate";
+
+    return Object.freeze({
+      signatureFieldName: signature.fieldName,
+      pdfIntegrity,
+      cryptographicSignature,
+      certificatePath,
+      revocation: "unsupported",
+      timestamp: "unsupported",
+      profileId: "B-B",
+      profileEdition: "ETSI EN 319 142-1 V1.3.1 (2026-11)",
+      profileConformance,
+      documentModifications,
+      overall,
+      ...(signatureAlgorithm === undefined ? {} : { signatureAlgorithm }),
+      ...(digestAlgorithm === undefined ? {} : { digestAlgorithm }),
+      diagnostics: Object.freeze(diagnostics),
+    });
+  }
+
+  async #findSignerCertificate(
+    signedData: CmsSignedData,
+    expectedHash: Uint8Array,
+  ): Promise<{ readonly der: Uint8Array; readonly metadata: CertificateMetadata } | undefined> {
+    const matches: { readonly der: Uint8Array; readonly metadata: CertificateMetadata }[] = [];
+    for (const value of signedData.certificates ?? []) {
+      if (value.tagClass !== 0 || value.tagNumber !== UNIVERSAL.sequence || !value.constructed) {
+        continue;
+      }
+      const der = this.#codec.encodeDer(value);
+      if (!equalBytes(hashSha256(der), expectedHash)) continue;
+      const metadata = await this.#certificates.inspect(der);
+      matches.push({ der, metadata });
+    }
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  async #validateTrust(
+    certificate: Uint8Array,
+    metadata: CertificateMetadata,
+    options: PAdESVerifyOptions,
+    addDiagnostic: (code: string, message: string, severity?: "info" | "warning" | "error") => void,
+  ): Promise<VerificationStatus> {
+    const provider = options.trustProvider;
+    const anchors = options.trustAnchors ?? [];
+    const validationTime = options.validationTime;
+    if (validationTime !== undefined && Number.isFinite(validationTime.getTime()) &&
+        (validationTime.getTime() < metadata.notBefore.getTime() ||
+          validationTime.getTime() > metadata.notAfter.getTime())) {
+      addDiagnostic("SIGNER_CERTIFICATE_EXPIRED", "The signer certificate is not valid at the requested validation time.", "error");
+      return "invalid";
+    }
+    if (!provider || anchors.length === 0 || !validationTime || !Number.isFinite(validationTime.getTime())) {
+      addDiagnostic("TRUST_INPUTS_MISSING", "Path validation requires an injected TrustProvider, explicit trust anchors, and a valid validationTime.");
+      return "indeterminate";
+    }
+    try {
+      const result = await provider.validate({
+        certificate: new Uint8Array(certificate),
+        intermediates: Object.freeze([...(options.intermediates ?? [])]),
+        trustAnchors: Object.freeze([...anchors]),
+        validationTime: new Date(validationTime),
+      });
+      return result.status;
+    } catch (error: unknown) {
+      addDiagnostic("TRUST_PROVIDER_ERROR", errorMessage(error));
+      return "indeterminate";
+    }
+  }
+
+  #assertCertificateTime(metadata: CertificateMetadata, now: Date): void {
+    if (!Number.isFinite(now.getTime()) ||
+        now.getTime() < metadata.notBefore.getTime() ||
+        now.getTime() > metadata.notAfter.getTime()) {
+      throw new TypeError("Signer certificate is not currently valid.");
+    }
+  }
+}
+
+function getPreparedSignedBytes(prepared: PreparedPdfSignature): Uint8Array {
+  const gap = {
+    start: prepared.contentsOffset,
+    end: prepared.contentsOffset + (prepared.contentsCapacity * 2) + 2,
+  };
+  return extractPdfSignedBytes(
+    prepared.document,
+    prepared.byteRange,
+    prepared.document.length,
+    gap,
+  );
+}
+
+function createDigest(oid: string, bytes: Uint8Array): Uint8Array {
+  const descriptor = DIGEST_ALGORITHM_REGISTRY.require(oid);
+  const algorithm = descriptor.name.toLowerCase().replace("-", "");
+  return new Uint8Array(createHash(algorithm).update(bytes).digest());
+}
+
+function hashSha256(bytes: Uint8Array): Uint8Array {
+  return new Uint8Array(createHash("sha256").update(bytes).digest());
+}
+
+function toCmsAlgorithmIdentifier(
+  value: AlgorithmIdentifier,
+  codec: Asn1Codec,
+): CmsAlgorithmIdentifier {
+  return Object.freeze({
+    oid: value.oid,
+    ...(value.parameters === undefined
+      ? {}
+      : { parameters: codec.decodeDer(value.parameters, DEFAULT_ASN1_LIMITS) }),
+  });
+}
+
+function fromCmsAlgorithmIdentifier(
+  value: CmsAlgorithmIdentifier,
+  codec: Asn1Codec,
+): AlgorithmIdentifier {
+  return Object.freeze({
+    oid: value.oid,
+    ...(value.parameters === undefined
+      ? {}
+      : { parameters: codec.encodeDer(value.parameters) }),
+  });
+}
+
+function cmsAlgorithmMatchesProvider(
+  actual: CmsAlgorithmIdentifier,
+  provider: SignatureProvider,
+  codec: Asn1Codec,
+): boolean {
+  return algorithmIdentifierMatches(
+    fromCmsAlgorithmIdentifier(actual, codec),
+    provider.algorithm,
+  );
+}
+
+function copyIdentifier(value: AlgorithmIdentifier): AlgorithmIdentifier {
+  return Object.freeze({
+    oid: value.oid,
+    ...(value.parameters === undefined
+      ? {}
+      : { parameters: new Uint8Array(value.parameters) }),
+  });
+}
+
+function certificateIdentifierMatches(
+  signerIdentifier: CmsSignerInfo["signerIdentifier"],
+  metadata: CertificateMetadata,
+  codec: Asn1Codec,
+): boolean {
+  if (signerIdentifier.kind === "subject-key-identifier") {
+    return metadata.subjectKeyIdentifier !== undefined &&
+      equalBytes(signerIdentifier.subjectKeyIdentifier, metadata.subjectKeyIdentifier);
+  }
+  if (!metadata.issuerNameDer) return false;
+  const issuer = codec.decodeDer(metadata.issuerNameDer, DEFAULT_ASN1_LIMITS);
+  const issuerBytes = codec.encodeDer(issuer);
+  const signerIssuerBytes = codec.encodeDer(signerIdentifier.issuer);
+  return equalBytes(issuerBytes, signerIssuerBytes) &&
+    equalBytes(normalizeSerial(signerIdentifier.serialNumber), metadata.serialNumber);
+}
+
+function normalizeSerial(value: Uint8Array): Uint8Array {
+  let offset = 0;
+  while (offset < value.length - 1 && value[offset] === 0) offset += 1;
+  return new Uint8Array(value.subarray(offset));
+}
+
+function assertZeroPadding(contents: Uint8Array, derLength: number): void {
+  for (let index = derLength; index < contents.length; index += 1) {
+    if (contents[index] !== 0) {
+      throw new TypeError("PDF Contents padding must contain only zero octets.");
+    }
+  }
+}
+
+function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    difference |= left[index]! ^ right[index]!;
+  }
+  return difference === 0;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Unknown provider or parsing error.";
+}

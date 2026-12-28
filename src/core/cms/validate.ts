@@ -30,6 +30,8 @@ export function validatePadesCmsStructure(signedData: CmsSignedData): CmsStructu
   }
   if (signedData.digestAlgorithms.length === 0) {
     diagnostics.push({ code: "CMS_DIGEST_SET_EMPTY", message: "CMS SignedData digestAlgorithms cannot be empty." });
+  } else if (signedData.digestAlgorithms.length !== 1) {
+    diagnostics.push({ code: "CMS_PADES_DIGEST_COUNT", message: "A PAdES signature with one SignerInfo must contain exactly one digest algorithm." });
   }
 
   const signer = signedData.signerInfos.length === 1 ? signedData.signerInfos[0]! : undefined;
@@ -70,6 +72,17 @@ function validateSigner(
   }
 
   const attributes = signer.signedAttributes ?? [];
+  const seenAttributeOids = new Set<string>();
+  for (const attribute of attributes) {
+    if (seenAttributeOids.has(attribute.oid)) {
+      diagnostics.push({
+        code: "CMS_DUPLICATE_SIGNED_ATTRIBUTE",
+        message: "CMS signedAttrs must not contain duplicate attribute types.",
+      });
+      break;
+    }
+    seenAttributeOids.add(attribute.oid);
+  }
   requireExactlyOneAttribute(attributes, CMS_OIDS.attributeContentType, diagnostics);
   requireExactlyOneAttribute(attributes, CMS_OIDS.attributeMessageDigest, diagnostics);
   requireExactlyOneAttribute(attributes, CMS_OIDS.attributeSigningCertificateV2, diagnostics);
