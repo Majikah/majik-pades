@@ -44,7 +44,7 @@ The [platform interoperability strategy](docs/architecture/platform-interoperabi
 Initial targets:
 - Adobe Acrobat / Reader desktop for PAdES creation and validation.
 - LibreOffice 26.2+ for PDF signing/export and validation.
-- European Commission Digital Signature Service (DSS) as an independent ETSI-oriented PAdES creation/validation reference.
+- European Commission Digital Signature Service (DSS) 6.5.1 as an additional PAdES interoperability reference. Its docs cite ETSI EN 319 142-1 V1.2.1; also require an independent validator/conformance suite for target V1.3.1.
 - Additional products such as Foxit PDF Reader/Editor and PDF-XChange Editor may be added after version-specific planning and testing.
 
 For every supported profile and eligible Majik Key-backed algorithm, test both creation and validation directions, exact versions/builds, PDF version, SubFilter, algorithm OID/parameters, and incremental revision behavior. A platform's PAdES container support does not imply support for all cryptographic algorithms.
@@ -54,7 +54,7 @@ For every supported profile and eligible Majik Key-backed algorithm, test both c
 - Implement the B-B attribute/profile requirements from the selected ETSI edition.
 - Create DER CMS SignedData with one SignerInfo.
 - Embed the signature in a PDF signature dictionary.
-- Verify with Majik, Adobe Acrobat/Reader, LibreOffice, and the reference validator for each advertised algorithm/profile combination.
+- Verify with Majik, Adobe Acrobat/Reader, LibreOffice, and DSS plus an independent validator/conformance suite implementing the target ETSI edition for each advertised algorithm/profile combination.
 - Record algorithm-specific compatibility evidence.
 
 ## Stage 4 — PAdES B-T
