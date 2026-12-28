@@ -13,6 +13,7 @@ import {
 import {
   algorithmIdentifierMatches,
   copyAlgorithmIdentifier,
+  isValidObjectIdentifier,
   type AlgorithmIdentifier,
 } from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
