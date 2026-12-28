@@ -294,21 +294,31 @@ function parseGeneralizedTime(value: Asn1Value): Date {
 
 function validateAccuracy(value: Asn1Value): void {
   const fields = expectConstructed(value, 0, UNIVERSAL.sequence, "RFC 3161 Accuracy SEQUENCE");
-  let previousTag = 0;
+  let previousOrder = 0;
   for (const field of fields) {
-    if (field.tagClass !== 0 ||
-        (field.tagNumber !== UNIVERSAL.integer && field.tagNumber !== 2 && field.tagNumber !== 3) ||
-        field.tagNumber <= previousTag) {
+    const order = field.tagClass === 0 && field.tagNumber === UNIVERSAL.integer
+      ? 1
+      : field.tagClass === 2 && field.tagNumber === 0
+        ? 2
+        : field.tagClass === 2 && field.tagNumber === 1
+          ? 3
+          : 0;
+    if (order === 0 || order <= previousOrder) {
       throw new TypeError("RFC 3161 Accuracy contains an unknown, duplicate, or out-of-order field.");
     }
-    previousTag = field.tagNumber;
-    const bytes = expectPrimitive(field, 0, field.tagNumber, "RFC 3161 Accuracy INTEGER");
+    previousOrder = order;
+    const bytes = expectPrimitive(
+      field,
+      field.tagClass,
+      field.tagNumber,
+      "RFC 3161 Accuracy INTEGER",
+    );
     if (bytes.length === 0 || (bytes[0]! & 0x80) !== 0 || bytes.length > 4) {
       throw new TypeError("RFC 3161 Accuracy INTEGER is malformed or too large.");
     }
     let integer = 0;
     for (const byte of bytes) integer = integer * 256 + byte;
-    if (field.tagNumber !== UNIVERSAL.integer && (integer < 1 || integer > 999)) {
+    if (order !== 1 && (integer < 1 || integer > 999)) {
       throw new RangeError("RFC 3161 Accuracy millis/micros must be between 1 and 999.");
     }
   }
