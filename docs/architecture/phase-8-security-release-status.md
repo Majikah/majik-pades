@@ -2,7 +2,20 @@
 
 **Source status:** Security-hardening controls and targeted adversarial regression tests have been authored on the consolidated Phase 8 branch.
 
-**Release status:** Not release-ready. No `npm run check`, package smoke, fuzzing campaign, real-PDF/PKI/TSA test, RFC 9882 vector run, or independent PAdES validator result is claimed.
+**Release status:** Not release-ready. A maintainer supplied an initial `npm run check` result from the pre-fix branch; it reported type-safety and Vitest failures. The corresponding source corrections have been pushed, but the check has **not yet been rerun against this corrected head**. Package smoke, fuzzing, real-PDF/PKI/TSA testing, RFC 9882 vectors, and independent PAdES validation remain unverified.
+
+## First local check attempt and corrections
+
+On 2026-12-28, the maintainer provided output from an initial `npm run check` attempt against the pre-fix Phase 8 head. It identified:
+
+- Strong-typing violations in ASN.1 codec wrappers, provider wrappers, and array handling after runtime `Array.isArray` checks.
+- Module-load failures caused by double-escaped control-character regular expressions, plus an over-escaped separator in TSA policy OID validation.
+- A compatibility failure where a valid `SignatureProvider` exposed its readonly `algorithm` through a prototype getter.
+- A rectangle-validation message that no longer matched the established test assertion.
+
+The current branch includes concrete annotations and typed array snapshots; valid control-character/OID checks; one-time snapshotting of inherited readonly `SignatureProvider.algorithm` getters while continuing to reject own accessors; and the compatible rectangle error wording. **These are source corrections only: rerun `npm run check` on the current branch before treating the failures as resolved.**
+
+
 
 ## Implemented source controls
 
