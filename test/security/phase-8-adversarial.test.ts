@@ -386,7 +386,27 @@ describe("Phase 8 adversarial resource boundaries", () => {
 });
 
 describe("Phase 8 runtime hardening", () => {
-  it("freezes security-sensitive implementation prototypes", () => {
+  it("freezes security-sensitive implementation prototypes and constructors", () => {
+    const constructors: readonly object[] = [
+      LibPdfBackend,
+      MajikKeyAdapter,
+      MajikSignatureAdapter,
+      SignatureProviderRegistry,
+      AlgorithmIdentifierRegistry,
+      StrictAsn1Codec,
+      NodeX509CertificateProvider,
+      HttpTsaProvider,
+      ProtocolHandlerRegistry,
+      MajikPAdESV1,
+      PAdESBaselineService,
+      PAdESHybridSigningService,
+      PAdESDocumentTimeStampService,
+      MajikPAdES,
+    ];
+    for (const constructor of constructors) {
+      expect(Object.isFrozen(constructor)).toBe(true);
+    }
+
     const prototypes: readonly object[] = [
       LibPdfBackend.prototype,
       MajikKeyAdapter.prototype,
@@ -394,6 +414,7 @@ describe("Phase 8 runtime hardening", () => {
       SignatureProviderRegistry.prototype,
       AlgorithmIdentifierRegistry.prototype,
       StrictAsn1Codec.prototype,
+      NodeX509CertificateProvider.prototype,
       HttpTsaProvider.prototype,
       ProtocolHandlerRegistry.prototype,
       MajikPAdESV1.prototype,
