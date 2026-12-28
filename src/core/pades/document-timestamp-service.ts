@@ -93,7 +93,7 @@ export interface PAdESDocumentTimeStampResult {
  * The token is not a CMS signature-time-stamp attribute over SignerInfo.signature.
  */
 export class PAdESDocumentTimeStampService {
-  readonly #pdf: PdfBackend;
+  readonly #pdf: TimestampPdfBackend;
   readonly #certificates: CertificateProvider;
 
   constructor(pdf: PdfBackend, certificates: CertificateProvider) {
@@ -456,7 +456,7 @@ function readTimestampArray(input: unknown, label: string, required: boolean): r
     throw new RangeError(label + " must be a non-empty or optional bounded array.");
   }
   const array: readonly unknown[] = input;
-  const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(array);
+  const descriptors: Record<string, PropertyDescriptor> = Object.getOwnPropertyDescriptors(array);
   const keys = Reflect.ownKeys(array);
   if (keys.length !== array.length + 1 || !keys.includes("length")) {
     throw new TypeError(label + " must not contain sparse or custom array properties.");
@@ -576,7 +576,12 @@ function snapshotTimestampDss(input: PdfDssValidationData): PdfDssValidationData
   });
 }
 
-function snapshotTimestampPdfBackend(input: PdfBackend): PdfBackend {
+type TimestampPdfBackend = Pick<
+  PdfBackend,
+  "inspect" | "prepareDocumentTimeStamp" | "embedDocumentTimeStamp" | "readDssValidationData"
+>;
+
+function snapshotTimestampPdfBackend(input: PdfBackend): TimestampPdfBackend {
   if (typeof input !== "object" || input === null) throw new TypeError("A PdfBackend instance is required.");
   const inspectRaw = readTimestampBoundMethod<PdfBackend["inspect"]>(input, "inspect", "PdfBackend.inspect");
   const inspect: PdfBackend["inspect"] = async (document) => {
