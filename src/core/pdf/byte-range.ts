@@ -46,10 +46,10 @@ export function validatePdfByteRange(
   if (revisionLength > SECURITY_LIMITS.maxPdfDocumentBytes) {
     throw new RangeError("PDF revision exceeds the hard document byte ceiling.");
   }
-  if (!Array.isArray(byteRange) || byteRange.length !== 4 || byteRange.some((value) => !Number.isSafeInteger(value) || value < 0)) {
+  if (!Array.isArray(byteRange) || byteRange.length !== 4 || byteRange.some((value: unknown) => typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)) {
     throw new TypeError("PDF ByteRange must contain four non-negative safe integers.");
   }
-  const [firstOffset, firstLength, secondOffset, secondLength] = byteRange;
+  const [firstOffset, firstLength, secondOffset, secondLength]: PdfByteRange = byteRange as PdfByteRange;
   if (firstOffset !== 0) throw new TypeError("PDF ByteRange must begin at byte zero.");
   if (firstLength === 0 || secondLength <= 0 || secondOffset <= firstLength) {
     throw new TypeError("PDF ByteRange contains an empty, overlapping, or gap-free segment.");
@@ -191,7 +191,7 @@ export function snapshotPreparedPdfSignature(
   ) {
     throw new TypeError("Prepared PDF signature metadata is invalid or exceeds configured limits.");
   }
-  const rangeDescriptors = Object.getOwnPropertyDescriptors(sourceRange);
+  const rangeDescriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(sourceRange);
   const rangeKeys = Reflect.ownKeys(sourceRange);
   if (rangeKeys.length !== 5 || !rangeKeys.includes("length")) {
     throw new TypeError("Prepared PDF ByteRange contains unsupported properties.");
