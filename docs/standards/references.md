@@ -30,7 +30,7 @@ This file records the normative standards baseline for MajikPAdES. A cited stand
 
 - **ETSI TS 119 312 V2.2.1 (2026-12)** — Cryptographic Suites. This is the algorithm-policy baseline for the initial design. It includes signature algorithms, post-quantum algorithms, hybrid suites, and use-specific algorithm recommendations.
   - https://www.etsi.org/deliver/etsi_ts/119300_119399/119312/02.02.01_60/ts_119312v020201p.pdf
-  - Table 3.3 recommends ML-DSA-65 with ECDSA P-256/P-384 for CAdES, XAdES, and PAdES. The Ed25519 + ML-DSA-65 composite is categorized as general-purpose and is not the PAdES-recommended choice.
+  - Table 3.3 identifies ECDSA P-256/P-384 + ML-DSA-65 as the recommended algorithm-level hybrid for CAdES/XAdES/PAdES, and Ed25519 + ML-DSA-65 as a general-purpose algorithm-level hybrid. Clause 6.4.1, Note 1, separately permits a PAdES protocol-level hybrid as two signatures in separate PDF signature fields, with the later signature's ByteRange covering the document including the earlier signature. The MajikPAdES Ed25519 + ML-DSA-65 workflow follows this protocol-level route; it is not encoded under the RFC 10073 composite OID.
   - Pin this edition for the initial implementation. Reassess it before release if ETSI publishes a newer edition or applicable policy changes.
 - **NIST FIPS 204** — Module-Lattice-Based Digital Signature Standard (ML-DSA).
   - https://csrc.nist.gov/pubs/fips/204/final
