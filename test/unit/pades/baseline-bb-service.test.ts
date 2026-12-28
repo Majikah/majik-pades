@@ -57,7 +57,11 @@ import {
   createSigningCertificateV2Attribute,
   encodeSignedAttributesForSignature,
 } from "../../../src/core/cms/attributes.js";
-import { decodeCmsSignedData, encodeCmsSignedData, getDerElementLength } from "../../../src/core/cms/codec.js";
+import {
+  decodeCmsSignedData,
+  encodeCmsSignedData,
+  getDerElementLength,
+} from "../../../src/core/cms/codec.js";
 import {
   CMS_OIDS,
   type CmsAttribute,
@@ -512,7 +516,7 @@ describe("PAdES Baseline B-B service", () => {
       { now: () => new Date("2026-12-28T00:00:00.000Z") },
     );
     const signed = await service.sign(
-      new TextEncoder().encode("%PDF-1.7\\n"),
+      new TextEncoder().encode("%PDF-1.7\n"),
       signer,
       signOptions,
     );
