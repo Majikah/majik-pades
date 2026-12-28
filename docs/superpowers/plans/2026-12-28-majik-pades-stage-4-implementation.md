@@ -4,7 +4,7 @@
 
 Extend the merged PAdES Baseline B-B implementation with RFC 3161 trusted signature timestamps, producing and validating the CAdES signature-time-stamp unsigned attribute while preserving the existing one-SignerInfo and incremental PDF signing boundaries.
 
-Stage 4 is source-complete for review in this branch, but it is not considered closed until clean runtime execution, live TSA/credential/PDF evidence, and independent validator results are recorded.
+Stage 4 source is submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8), but it is not considered closed until clean runtime execution, live TSA/credential/PDF evidence, and independent validator results are recorded.
 
 ## 2. Standards and non-negotiable constraints
 
