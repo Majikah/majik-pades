@@ -99,10 +99,11 @@ export class PAdESDocumentTimeStampService {
   /** Append one invisible /DocTimeStamp dictionary and validate the saved token. */
   async create(
     rawDocument: Uint8Array,
-    options: PAdESDocumentTimeStampOptions,
+    rawOptions: PAdESDocumentTimeStampOptions,
   ): Promise<PAdESDocumentTimeStampResult> {
     assertTimestampDocument(rawDocument);
     const document = new Uint8Array(rawDocument);
+    const options = snapshotCreateOptions(rawOptions);
     validateCreateOptions(options);
     const prepareDocumentTimeStamp = this.#pdf.prepareDocumentTimeStamp;
     const embedDocumentTimeStamp = this.#pdf.embedDocumentTimeStamp;
@@ -211,13 +212,16 @@ export class PAdESDocumentTimeStampService {
   /** Verify every recognized /DocTimeStamp against its own revision ByteRange. */
   async verify(
     rawDocument: Uint8Array,
-    options: PAdESDocumentTimeStampVerifyOptions,
+    rawOptions: PAdESDocumentTimeStampVerifyOptions,
   ): Promise<readonly PAdESDocumentTimeStampReport[]> {
     assertTimestampDocument(rawDocument);
     const document = new Uint8Array(rawDocument);
-    validateVerifyOptions(options);
+    const options = snapshotVerifyOptions(rawOptions);
     const snapshot = await this.#pdf.inspect(document);
     const timestamps = snapshot.documentTimeStamps ?? [];
+    if (timestamps.length > SECURITY_LIMITS.maxPdfSignatures) {
+      throw new RangeError("PDF document timestamp count exceeds the package signature ceiling.");
+    }
     const reports: PAdESDocumentTimeStampReport[] = [];
     for (const timestamp of timestamps) {
       reports.push(await this.#verifyOne(document, timestamp, options));
@@ -406,6 +410,187 @@ function createUniqueFieldName(
   return candidate;
 }
 
+function readTimestampDataRecord(
+  input: unknown,
+  allowed: readonly string[],
+  label: string,
+): Readonly<Record<string, unknown>> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new TypeError(label + " must be a plain object.");
+  }
+  let prototype: object | null;
+  let descriptors: PropertyDescriptorMap;
+  try {
+    prototype = Object.getPrototypeOf(input) as object | null;
+    descriptors = Object.getOwnPropertyDescriptors(input);
+  } catch (error: unknown) {
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(label + " must be a plain object.");
+  }
+  const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.includes(key)) {
+      throw new TypeError(label + " contains an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError(label + " must not contain accessors.");
+    }
+    result[key] = descriptor.value;
+  }
+  return Object.freeze(result);
+}
+
+function readTimestampArray(input: unknown, label: string, required: boolean): readonly unknown[] | undefined {
+  if (input === undefined && !required) return undefined;
+  if (!Array.isArray(input) || input.length > SECURITY_LIMITS.maxCollectionItems || (required && input.length === 0)) {
+    throw new RangeError(label + " must be a non-empty or optional bounded array.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(input);
+  const keys = Reflect.ownKeys(input);
+  if (keys.length !== input.length + 1 || !keys.includes("length")) {
+    throw new TypeError(label + " must not contain sparse or custom array properties.");
+  }
+  const values: unknown[] = [];
+  for (let index = 0; index < input.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError(label + " must not contain accessor elements or holes.");
+    }
+    values.push(descriptor.value);
+  }
+  return Object.freeze(values);
+}
+
+function snapshotCertificateBytes(input: unknown, label: string, required: boolean): readonly Uint8Array[] | undefined {
+  const values = readTimestampArray(input, label, required);
+  if (values === undefined) return undefined;
+  return Object.freeze(values.map((value: unknown) => {
+    if (!(value instanceof Uint8Array) || value.length === 0 || value.length > 1024 * 1024) {
+      throw new RangeError(label + " entries must be non-empty DER certificate bytes within 1 MiB.");
+    }
+    return new Uint8Array(value);
+  }));
+}
+
+function snapshotTimestampProviders(input: unknown): readonly SignatureProvider[] {
+  const values = readTimestampArray(input, "Document timestamp signatureProviders", true)!;
+  return Object.freeze(values.map((candidate: unknown) => {
+    if (typeof candidate !== "object" || candidate === null) {
+      throw new TypeError("Document timestamp SignatureProvider is invalid.");
+    }
+    let id: unknown;
+    let algorithm: unknown;
+    let sign: unknown;
+    let verify: unknown;
+    try {
+      id = Reflect.get(candidate, "id");
+      algorithm = Reflect.get(candidate, "algorithm");
+      sign = Reflect.get(candidate, "sign");
+      verify = Reflect.get(candidate, "verify");
+    } catch (error: unknown) {
+      throw new TypeError("Document timestamp SignatureProvider could not be inspected.", { cause: error });
+    }
+    if (typeof id !== "string" || typeof sign !== "function" || typeof verify !== "function" || typeof algorithm !== "object" || algorithm === null) {
+      throw new TypeError("Document timestamp SignatureProvider has an invalid contract.");
+    }
+    return Object.freeze({
+      id,
+      algorithm: Object.freeze({ ...algorithm as import("../crypto/algorithm-identifiers.js").AlgorithmIdentifier }),
+      sign: (sign as SignatureProvider["sign"]).bind(candidate),
+      verify: (verify as SignatureProvider["verify"]).bind(candidate),
+    });
+  }));
+}
+
+function snapshotTimestampTrustProvider(input: unknown): TrustProvider {
+  if (typeof input !== "object" || input === null) {
+    throw new TypeError("Document timestamp TrustProvider is required.");
+  }
+  let validate: unknown;
+  try {
+    validate = Reflect.get(input, "validate");
+  } catch (error: unknown) {
+    throw new TypeError("Document timestamp TrustProvider could not be inspected.", { cause: error });
+  }
+  if (typeof validate !== "function") {
+    throw new TypeError("Document timestamp TrustProvider must expose validate().");
+  }
+  return Object.freeze({ validate: (validate as TrustProvider["validate"]).bind(input) });
+}
+
+function snapshotVerifyOptions(input: PAdESDocumentTimeStampVerifyOptions): PAdESDocumentTimeStampVerifyOptions {
+  const value = readTimestampDataRecord(input, [
+    "signatureProviders", "trustProvider", "trustAnchors", "intermediates",
+    "tsaProvider", "timeoutMs", "maxAttempts", "nonce", "policyOid",
+    "fieldName", "digestAlgorithmOid", "contentsCapacity",
+  ], "Document timestamp verification options");
+  const signatureProviders = snapshotTimestampProviders(value.signatureProviders);
+  const trustAnchors = snapshotCertificateBytes(value.trustAnchors, "Document timestamp trustAnchors", true)!;
+  const intermediates = snapshotCertificateBytes(value.intermediates, "Document timestamp intermediates", false);
+  return Object.freeze({
+    signatureProviders,
+    trustProvider: snapshotTimestampTrustProvider(value.trustProvider),
+    trustAnchors,
+    ...(intermediates === undefined ? {} : { intermediates }),
+  });
+}
+
+function snapshotCreateOptions(input: PAdESDocumentTimeStampOptions): PAdESDocumentTimeStampOptions {
+  const value = readTimestampDataRecord(input, [
+    "signatureProviders", "trustProvider", "trustAnchors", "intermediates",
+    "tsaProvider", "timeoutMs", "maxAttempts", "nonce", "policyOid",
+    "fieldName", "digestAlgorithmOid", "contentsCapacity",
+  ], "Document timestamp creation options");
+  const verify = snapshotVerifyOptions(value as unknown as PAdESDocumentTimeStampVerifyOptions);
+  const provider = value.tsaProvider;
+  if (typeof provider !== "object" || provider === null) {
+    throw new TypeError("An explicit RFC 3161 TsaProvider is required.");
+  }
+  let timestamp: unknown;
+  try { timestamp = Reflect.get(provider, "timestamp"); }
+  catch (error: unknown) { throw new TypeError("TsaProvider could not be inspected.", { cause: error }); }
+  if (typeof timestamp !== "function") {
+    throw new TypeError("TsaProvider must expose timestamp().");
+  }
+  const timeoutMs = value.timeoutMs;
+  const maxAttempts = value.maxAttempts ?? 1;
+  if (!Number.isSafeInteger(timeoutMs) || (timeoutMs as number) < 100 || (timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs || !Number.isSafeInteger(maxAttempts) || (maxAttempts as number) < 1 || (maxAttempts as number) > 3) {
+    throw new RangeError("Document timestamp timeout/retry settings exceed supported limits.");
+  }
+  if (value.nonce !== undefined && (!(value.nonce instanceof Uint8Array) || value.nonce.length === 0 || value.nonce.length > 32)) {
+    throw new RangeError("Document timestamp nonce must contain between 1 and 32 bytes.");
+  }
+  if (value.policyOid !== undefined && (typeof value.policyOid !== "string" || value.policyOid.length > 256)) {
+    throw new TypeError("Document timestamp policy OID must be a bounded string.");
+  }
+  if (value.fieldName !== undefined && (typeof value.fieldName !== "string" || value.fieldName.length === 0 || value.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength)) {
+    throw new TypeError("Document timestamp fieldName is invalid or oversized.");
+  }
+  if (value.digestAlgorithmOid !== undefined && (typeof value.digestAlgorithmOid !== "string" || value.digestAlgorithmOid.length > 256)) {
+    throw new TypeError("Document timestamp digest OID must be a bounded string.");
+  }
+  const capacity = value.contentsCapacity;
+  if (capacity !== undefined && (!Number.isSafeInteger(capacity) || (capacity as number) < 1024 || (capacity as number) > Math.min(MAX_TIMESTAMP_CAPACITY, SECURITY_LIMITS.maxPdfContentsBytes))) {
+    throw new RangeError("Document timestamp Contents capacity exceeds supported limits.");
+  }
+  const tsaProvider: TsaProvider = Object.freeze({
+    timestamp: (timestamp as TsaProvider["timestamp"]).bind(provider),
+  });
+  return Object.freeze({
+    ...verify,
+    tsaProvider,
+    timeoutMs: timeoutMs as number,
+    maxAttempts: maxAttempts as number,
+    ...(value.nonce === undefined ? {} : { nonce: new Uint8Array(value.nonce as Uint8Array) }),
+    ...(value.policyOid === undefined ? {} : { policyOid: value.policyOid as string }),
+    ...(value.fieldName === undefined ? {} : { fieldName: value.fieldName as string }),
+    ...(value.digestAlgorithmOid === undefined ? {} : { digestAlgorithmOid: value.digestAlgorithmOid as string }),
+    ...(capacity === undefined ? {} : { contentsCapacity: capacity as number }),
+  });
+}
 function validateCreateOptions(options: PAdESDocumentTimeStampOptions): void {
   validateVerifyOptions(options);
   if (
