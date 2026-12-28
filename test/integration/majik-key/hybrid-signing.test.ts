@@ -239,7 +239,7 @@ describe("Majik Key PKCS#10 certificate requests", () => {
           subject,
         });
         expect(request.der).toBeInstanceOf(Uint8Array);
-        expect(request.fileName).toMatch(/\\.csr\\.der$/);
+        expect(request.fileName).toMatch(/\.csr\.der$/);
         expect(request.pem).toContain("-----BEGIN CERTIFICATE REQUEST-----");
         expect(request.signatureAlgorithm.oid).toBe(expectedOid);
 

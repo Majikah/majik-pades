@@ -222,7 +222,7 @@ function readHybridSigner(input: unknown): PAdESHybridSigner {
       "Both PAdES hybrid signer components must be bound to the same Majik Key account.",
     );
   }
-  return Object.freeze({ ed25519, mlDsa65 });
+  return Object.freeze({ ed25519, mlDsa65, assertUnlocked });
 }
 
 function combineOverall(
