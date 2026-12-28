@@ -464,8 +464,9 @@ export async function validateTimeStampToken(
 
   try {
     const signedData = decodeCmsSignedData(tokenDer, codec, DEFAULT_ASN1_LIMITS);
+    const embeddedCertificateValues: readonly Asn1Value[] = signedData.certificates ?? [];
     const embeddedCertificates: readonly Uint8Array[] = Object.freeze(
-      (signedData.certificates ?? []).map((certificate) => codec.encodeDer(certificate)),
+      embeddedCertificateValues.map((certificate): Uint8Array => codec.encodeDer(certificate)),
     );
     if (signedData.encapContentInfo.contentType !== RFC3161_OIDS.contentTypeTstInfo ||
         signedData.encapContentInfo.content === undefined) {
@@ -636,9 +637,14 @@ export async function validateTimeStampToken(
         diagnostics: Object.freeze(diagnostics),
       });
     }
-    const embeddedIntermediates = embeddedCertificates.filter((certificate): boolean =>
-      !equalBytes(certificate, tsaCertificate.der),
-    );
+    const embeddedIntermediates = embeddedCertificateValues
+      .filter((certificate): boolean =>
+        certificate.tagClass === 0 &&
+        certificate.tagNumber === UNIVERSAL.sequence &&
+        certificate.constructed,
+      )
+      .map((certificate): Uint8Array => codec.encodeDer(certificate))
+      .filter((certificate): boolean => !equalBytes(certificate, tsaCertificate.der));
     let trust: Awaited<ReturnType<TrustProvider["validate"]>>;
     try {
       trust = await trustProvider.validate({
