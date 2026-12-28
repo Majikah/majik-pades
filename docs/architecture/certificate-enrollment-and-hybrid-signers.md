@@ -60,7 +60,7 @@ The factory requires the account to be unlocked and contain both required key sl
 
 1. Current Majik Key lifecycle eligibility and both key slots.
 2. Matching Majik Signature handlers and CMS/X.509 mappings.
-3. The public-key algorithm OID in each certificate.
+3. The full SubjectPublicKeyInfo AlgorithmIdentifier in each certificate (OID and parameters), compared against the registered mapping.
 4. An end-entity certificate (not a CA certificate).
 5. KeyUsage containing digitalSignature or contentCommitment.
 6. Exact correspondence between each certificate public key and its Majik Key account slot.

@@ -49,7 +49,7 @@ PAdESBaselineService continues to expose the lower-level PAdESSigner provider co
 The high-level facade exposes two related, deliberately separate operations:
 
 - `MajikPAdES.createCertificateSigningRequest(account, { keyId, subject })` creates a PKCS#10 request in DER and PEM form, signed by the selected unlocked Majik Key slot as proof of possession. It includes the subject distinguished name, the public key and a requested critical `digitalSignature` KeyUsage extension.
-- `MajikPAdES.signerFromKey(account, { certificates })` accepts the two DER X.509 certificates returned by a CA and binds them to the account's Ed25519 and ML-DSA-65 slots after algorithm, signing-KeyUsage, and exact public-key correspondence checks.
+- `MajikPAdES.signerFromKey(account, { certificates })` accepts the two DER X.509 certificates returned by a CA and binds them to the account's Ed25519 and ML-DSA-65 slots after exact SubjectPublicKeyInfo AlgorithmIdentifier (OID and parameters), signing-KeyUsage, and exact public-key correspondence checks.
 
 The first operation returns a `.csr.der` file payload, not an issued certificate. A CSR has no CA issuer DN, CA-assigned serial number, validity interval, or CA certificate signature. Those are assigned by the certificate authority when it issues the certificate. The requested KeyUsage extension is a request and is subject to CA policy.
 
