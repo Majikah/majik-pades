@@ -220,10 +220,10 @@ Implementation boundaries:
 - MajikPAdES owns the paired profile, preflight, certificate pairing, B-B/B-T policy, CMS/PDF workflow, incremental revisions, and combined verification.
 - ML-DSA-65 remains blocked from ordinary standalone PAdES signing. A private policy scope enables it only for the paired hybrid workflow.
 - CMS ML-DSA-65 uses OID 2.16.840.1.101.3.4.3.18, SHA-512 digest semantics, and absent AlgorithmIdentifier parameters per RFC 9882.
-- RFC 10073 composite OIDs .39, .45 and .48 remain separate from this standalone pair. OID .45 (ML-DSA-65 + ECDSA P-256) retains its ETSI-recommended PAdES profile eligibility, but end-to-end signing remains blocked until matching dedicated Majik Key and Majik Signature support is released. The Ed25519 composites .39 and .48 remain recognition-only for algorithm-level PAdES signing.
+- RFC 10073 composite OID .45 (ML-DSA-65 + ECDSA P-256) is now enabled as a single algorithm-level PAdES signer after the dedicated composite key and handler were published in Majik Key 1.5.0 and Majik Signature 2.4.0. OIDs .39 and .48 remain recognition-only for PAdES signing under the current ETSI mapping.
 - ETSI TS 119 312 V2.2.1 clause 6.4.1, Note 1, permits a PAdES protocol-level hybrid as two PDF signatures in separate fields and incremental revisions, with the later signature covering the earlier one. The Ed25519 + ML-DSA-65 profile uses this approach.
 
-No changes or unpublished dependencies are required in Majik Key or Majik Signature. The earlier Majik Key PR #11 and Majik Signature PR #31 were closed unmerged.
+This integration consumes the published Majik Key 1.5.0 and Majik Signature 2.4.0 packages. The existing standalone two-signature Hybrid Standard workflow remains distinct from the new `.45` one-composite/one-SignerInfo signing path.
 
 Release gates:
 - Run `npm run check` and resolve all type-safety, typecheck, test, and build failures.

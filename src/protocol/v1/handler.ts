@@ -2,7 +2,7 @@ import { createLibPdfBackend } from "../../adapters/libpdf-core/pdf-backend.js";
 import { MajikKey, KeyId, KEY_ALGORITHMS } from "@majikah/majik-key";
 import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
-import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
+import { createMajikPAdESAdapters } from "../../adapters/majik-signature/pades-adapter.js";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../../core/crypto/algorithm-registry.js";
 import {
   createSigningCapabilityResolver,
@@ -95,7 +95,7 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     const profile = options.profile;
     const requestedKeyId = options.keyId;
 
-    const keyProvider = new MajikKeyAdapter(account);
+    const { keyProvider, signatureAdapter } = createMajikPAdESAdapters(account);
     const eligibleMappings = ALGORITHM_IDENTIFIER_REGISTRY.list().filter((mapping) => {
       const definition = KEY_ALGORITHMS[mapping.keyId as KeyId];
       const lifecycleEligible = isEligiblePAdESKeyAlgorithm(
@@ -165,10 +165,6 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
       );
     }
 
-    const signatureAdapter = new MajikSignatureAdapter(
-      keyProvider,
-      ALGORITHM_IDENTIFIER_REGISTRY,
-    );
     const signer: PAdESSigner = Object.freeze({
       certificate,
       provider: signatureAdapter.require(selected.keyId),

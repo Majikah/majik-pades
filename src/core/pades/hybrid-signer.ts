@@ -1,6 +1,6 @@
 import { KeyId, MajikKey } from "@majikah/majik-key";
 import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
-import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
+import { createMajikPAdESSignatureAdapter } from "../../adapters/majik-signature/pades-adapter.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
 import { algorithmIdentifierMatches } from "../crypto/algorithm-identifiers.js";
@@ -91,10 +91,7 @@ export async function createPAdESHybridSigner(
     throw new TypeError("ML-DSA-65 signer certificate does not match the MajikKey public key or signing usage.");
   }
 
-  const signatures = new MajikSignatureAdapter(
-    keyProvider,
-    ALGORITHM_IDENTIFIER_REGISTRY,
-  );
+  const signatures = createMajikPAdESSignatureAdapter(keyProvider);
   const ed25519: PAdESSigner = Object.freeze({
     certificate: new Uint8Array(edCertificate),
     provider: signatures.require(KeyId.ED25519),

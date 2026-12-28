@@ -43,15 +43,6 @@ const BASELINE_PROFILES: readonly PAdESProfileId[] = Object.freeze([
 const SHA256 = "2.16.840.1.101.3.4.2.1";
 const SHA512 = "2.16.840.1.101.3.4.2.3";
 
-// The KeyId namespace is supplied by Majik Key 1.5.0; literal strings keep
-// this package source-compatible while coordinated upstream releases are pending.
-const COMPOSITE_ML_DSA_44_ED25519_KEY_ID =
-  "pq:composite-ml-dsa-44-ed25519";
-const COMPOSITE_ML_DSA_65_ECDSA_P256_KEY_ID =
-  "pq:composite-ml-dsa-65-ecdsa-p256";
-const COMPOSITE_ML_DSA_65_ED25519_KEY_ID =
-  "pq:composite-ml-dsa-65-ed25519";
-
 /**
  * RFC 8410/RFC 8419/RFC 9881 standalone mappings and RFC 10073/RFC 10082
  * algorithm-level composite mappings. ML-DSA standalone mappings remain
@@ -98,21 +89,21 @@ export const MAJIK_ALGORITHM_MAPPINGS: readonly AlgorithmMapping[] =
       permittedProfiles: [],
     }),
     copyMapping({
-      keyId: COMPOSITE_ML_DSA_44_ED25519_KEY_ID,
+      keyId: KeyId.COMPOSITE_ML_DSA_44_ED25519,
       signatureAlgorithm: { oid: "1.3.6.1.5.5.7.6.39" },
       subjectPublicKeyInfoAlgorithm: { oid: "1.3.6.1.5.5.7.6.39" },
       digestAlgorithms: [SHA512],
       permittedProfiles: [],
     }),
     copyMapping({
-      keyId: COMPOSITE_ML_DSA_65_ECDSA_P256_KEY_ID,
+      keyId: KeyId.COMPOSITE_ML_DSA_65_ECDSA_P256,
       signatureAlgorithm: { oid: "1.3.6.1.5.5.7.6.45" },
       subjectPublicKeyInfoAlgorithm: { oid: "1.3.6.1.5.5.7.6.45" },
       digestAlgorithms: [SHA512],
       permittedProfiles: BASELINE_PROFILES,
     }),
     copyMapping({
-      keyId: COMPOSITE_ML_DSA_65_ED25519_KEY_ID,
+      keyId: KeyId.COMPOSITE_ML_DSA_65_ED25519,
       signatureAlgorithm: { oid: "1.3.6.1.5.5.7.6.48" },
       subjectPublicKeyInfoAlgorithm: { oid: "1.3.6.1.5.5.7.6.48" },
       digestAlgorithms: [SHA512],

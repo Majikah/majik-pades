@@ -52,7 +52,13 @@ Stable algorithms are the default production candidates. Experimental algorithms
 
 ## Composite signatures
 
-Each PAdES PDF signature has exactly one CMS \`SignerInfo\`. Do not express a Majik hybrid preset as several signers or an ad hoc concatenation. A composite algorithm is eligible only after dedicated composite keys exist in Majik Key, the corresponding handler exists in Majik Signature, the exact standard OID/parameters and certificate representation are implemented, and ETSI/validator requirements are satisfied. Standalone component key material must not be relabelled as composite material.
+Each PAdES PDF signature has exactly one CMS `SignerInfo`. Do not express a Majik hybrid preset as several signers or an ad hoc concatenation. Majik Key 1.5.0 and Majik Signature 2.4.0 now publish the dedicated RFC 10073 composite key IDs and low-level handlers. The PAdES capability gate still intersects the Key registry, Signature handler, certificate/SPKI binding, CMS mapping and pinned ETSI policy.
+
+- ML-DSA-65 + ECDSA P-256 (OID `1.3.6.1.5.5.7.6.45`) is mapped to PAdES Baseline B-B, B-T, B-LT and B-LTA. It is selected as one composite `KeyId`, requires a certificate containing the matching composite SubjectPublicKeyInfo and emits one CMS `SignerInfo`.
+- ML-DSA-44 + Ed25519 (OID `1.3.6.1.5.5.7.6.39`) and ML-DSA-65 + Ed25519 (OID `1.3.6.1.5.5.7.6.48`) remain recognized for parsing/verification, but have an empty `permittedProfiles` list and are not PAdES signing choices under the current ETSI policy.
+- The existing Ed25519 + standalone ML-DSA-65 Hybrid Standard is a separate PAdES orchestration workflow: two signatures in two incremental PDF revisions, each with one CMS `SignerInfo`. It is not an algorithm-level composite.
+
+Standalone component key material must never be relabelled as composite material. Successful local integration tests establish SDK-internal behavior only; external PAdES conformance, real-CA composite certificates, actual PDF-validator results and third-party interoperability remain separate release gates.
 
 ## Compatibility vocabulary
 
