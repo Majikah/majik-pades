@@ -66,7 +66,6 @@ import {
 } from "../../../src/core/cms/types.js";
 import { RFC3161_OIDS } from "../../../src/core/timestamp/rfc3161.js";
 import type { TsaProvider } from "../../../src/core/timestamp/tsa-provider.js";
-import { KeyId } from "@majikah/majik-key";
 import type {
   PAdESSigner,
   PAdESSignOptions,
