@@ -65,7 +65,8 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     const pdfBackend =
       this.#dependencies.pdfBackend ?? (await createLibPdfBackend());
     const certificateProvider =
-      this.#dependencies.certificateProvider ?? new NodeX509CertificateProvider();
+      this.#dependencies.certificateProvider ??
+      new NodeX509CertificateProvider();
     return new PAdESBaselineService(pdfBackend, certificateProvider, {
       ...(this.#dependencies.now === undefined
         ? {}

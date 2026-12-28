@@ -1,6 +1,9 @@
 import type { PAdESProfileId } from "../../core/pades/profiles.js";
 import type { SignatureProvider } from "../../core/crypto/signer-provider.js";
-import type { SigningKeyReference, KeyProvider } from "../../core/crypto/key-provider.js";
+import type {
+  SigningKeyReference,
+  KeyProvider,
+} from "../../core/crypto/key-provider.js";
 import type { AlgorithmIdentifier } from "../../core/crypto/algorithm-identifiers.js";
 import type { TrustProvider } from "../../core/certificate/trust-provider.js";
 import type { TsaProvider } from "../../core/timestamp/tsa-provider.js";

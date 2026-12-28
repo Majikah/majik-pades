@@ -9,7 +9,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_ASN1_LIMITS } from "../../../src/core/asn1/limits.js";
 import type { CertificateProvider } from "../../../src/core/certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../../../src/core/certificate/types.js";
-import type { TrustProvider, TrustValidationInput } from "../../../src/core/certificate/trust-provider.js";
+import type {
+  TrustProvider,
+  TrustValidationInput,
+} from "../../../src/core/certificate/trust-provider.js";
 import { strictAsn1Codec } from "../../../src/core/asn1/strict-codec.js";
 import {
   constructed,
@@ -26,7 +29,11 @@ import {
   encodeSignedAttributesForSignature,
 } from "../../../src/core/cms/attributes.js";
 import { encodeCmsSignedData } from "../../../src/core/cms/codec.js";
-import { CMS_OIDS, type CmsAttribute, type CmsSignedData } from "../../../src/core/cms/types.js";
+import {
+  CMS_OIDS,
+  type CmsAttribute,
+  type CmsSignedData,
+} from "../../../src/core/cms/types.js";
 import type { SignatureProvider } from "../../../src/core/crypto/signer-provider.js";
 import {
   createTimeStampRequest,
@@ -38,17 +45,23 @@ const SHA256_OID = "2.16.840.1.101.3.4.2.1";
 const SHA512_OID = "2.16.840.1.101.3.4.2.3";
 const ED25519_OID = "1.3.101.112";
 const POLICY_OID = "1.2.3.4.5";
-const ISSUER_DER = strictAsn1Codec.encodeDer(constructed(UNIVERSAL.sequence, []));
-const TSA_CERTIFICATE = strictAsn1Codec.encodeDer(constructed(UNIVERSAL.sequence, [
+const ISSUER_DER = strictAsn1Codec.encodeDer(
+  constructed(UNIVERSAL.sequence, []),
+);
+const TSA_CERTIFICATE = strictAsn1Codec.encodeDer(
   constructed(UNIVERSAL.sequence, [
-    primitive(UNIVERSAL.integer, encodeInteger(1)),
+    constructed(UNIVERSAL.sequence, [
+      primitive(UNIVERSAL.integer, encodeInteger(1)),
+    ]),
   ]),
-]));
+);
 const tsaKeyPair = generateKeyPairSync("ed25519");
 const TSA_PUBLIC_KEY_SPKI = new Uint8Array(
   tsaKeyPair.publicKey.export({ format: "der", type: "spki" }),
 );
-const TSA_PUBLIC_KEY = new Uint8Array(TSA_PUBLIC_KEY_SPKI.subarray(TSA_PUBLIC_KEY_SPKI.length - 32));
+const TSA_PUBLIC_KEY = new Uint8Array(
+  TSA_PUBLIC_KEY_SPKI.subarray(TSA_PUBLIC_KEY_SPKI.length - 32),
+);
 const TSA_PUBLIC_KEY_OBJECT = createPublicKey({
   key: Buffer.concat([
     Buffer.from("302a300506032b6570032100", "hex"),
@@ -79,7 +92,9 @@ const tsaSignatureProvider: SignatureProvider = Object.freeze({
   id: "test-tsa-ed25519",
   algorithm: Object.freeze({ oid: ED25519_OID }),
   async sign(message: Uint8Array): Promise<Uint8Array> {
-    return new Uint8Array(nodeSign(null, Buffer.from(message), tsaKeyPair.privateKey));
+    return new Uint8Array(
+      nodeSign(null, Buffer.from(message), tsaKeyPair.privateKey),
+    );
   },
   async verify(
     message: Uint8Array,
@@ -87,7 +102,12 @@ const tsaSignatureProvider: SignatureProvider = Object.freeze({
     publicKey: Uint8Array,
   ): Promise<boolean> {
     if (!equalBytes(publicKey, TSA_PUBLIC_KEY)) return false;
-    return nodeVerify(null, Buffer.from(message), TSA_PUBLIC_KEY_OBJECT, Buffer.from(signature));
+    return nodeVerify(
+      null,
+      Buffer.from(message),
+      TSA_PUBLIC_KEY_OBJECT,
+      Buffer.from(signature),
+    );
   },
 });
 
@@ -109,7 +129,10 @@ const certificateProvider: CertificateProvider = Object.freeze({
       extendedKeyUsageCritical: true,
     });
   },
-  async matchesPublicKey(_certificate: Uint8Array, publicKey: Uint8Array): Promise<boolean> {
+  async matchesPublicKey(
+    _certificate: Uint8Array,
+    publicKey: Uint8Array,
+  ): Promise<boolean> {
     return equalBytes(publicKey, TSA_PUBLIC_KEY);
   },
 });
@@ -221,7 +244,9 @@ describe("RFC 3161 TimeStampToken validation", () => {
 
     expect(result.status).toBe("valid");
     expect(result.policyOid).toBe(POLICY_OID);
-    expect(result.generationTime?.toISOString()).toBe("2026-12-28T12:00:00.000Z");
+    expect(result.generationTime?.toISOString()).toBe(
+      "2026-12-28T12:00:00.000Z",
+    );
     expect(result.tsaCertificate).toEqual(TSA_CERTIFICATE);
   });
 
@@ -241,7 +266,9 @@ describe("RFC 3161 TimeStampToken validation", () => {
       },
     );
     expect(result.status).toBe("invalid");
-    expect(result.diagnostics.some((item) => item.code === "RFC3161_TOKEN_INVALID")).toBe(true);
+    expect(
+      result.diagnostics.some((item) => item.code === "RFC3161_TOKEN_INVALID"),
+    ).toBe(true);
   });
 
   it("does not treat a valid CMS signature as trusted without explicit TSA path inputs", async () => {
@@ -254,13 +281,20 @@ describe("RFC 3161 TimeStampToken validation", () => {
       expectedRequest: request,
     });
     expect(result.status).toBe("indeterminate");
-    expect(result.diagnostics.some((item) => item.code === "TSA_TRUST_INPUTS_MISSING")).toBe(true);
+    expect(
+      result.diagnostics.some(
+        (item) => item.code === "TSA_TRUST_INPUTS_MISSING",
+      ),
+    ).toBe(true);
   });
 
   it("rejects a response with the wrong request nonce", async () => {
     const signatureValue = Uint8Array.of(1, 2, 3);
     const request = createRequest(signatureValue);
-    const token = await createToken(signatureValue, new Uint8Array(16).fill(0x44));
+    const token = await createToken(
+      signatureValue,
+      new Uint8Array(16).fill(0x44),
+    );
     const result = await validateTimeStampToken(token, signatureValue, {
       signatureProviders: [tsaSignatureProvider],
       certificateProvider,
@@ -287,7 +321,10 @@ describe("RFC 3161 TimeStampToken validation", () => {
       expectedRequest: request,
     });
     expect(result.status).toBe("indeterminate");
-    expect(result.diagnostics.some((item) => item.code === "TSA_TRUST_PROVIDER_ERROR")).toBe(true);
+    expect(
+      result.diagnostics.some(
+        (item) => item.code === "TSA_TRUST_PROVIDER_ERROR",
+      ),
+    ).toBe(true);
   });
-
 });

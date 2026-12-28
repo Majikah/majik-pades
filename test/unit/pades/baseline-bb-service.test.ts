@@ -8,11 +8,20 @@ import {
 import { describe, expect, it } from "vitest";
 import type { CertificateProvider } from "../../../src/core/certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../../../src/core/certificate/types.js";
-import type { TrustProvider, TrustValidationInput } from "../../../src/core/certificate/trust-provider.js";
+import type {
+  TrustProvider,
+  TrustValidationInput,
+} from "../../../src/core/certificate/trust-provider.js";
 import { DEFAULT_ASN1_LIMITS } from "../../../src/core/asn1/limits.js";
-import type { KeyProvider, SigningKeyReference } from "../../../src/core/crypto/key-provider.js";
+import type {
+  KeyProvider,
+  SigningKeyReference,
+} from "../../../src/core/crypto/key-provider.js";
 import type { SignatureProvider } from "../../../src/core/crypto/signer-provider.js";
-import { embedPdfContents, createPdfByteRange } from "../../../src/core/pdf/byte-range.js";
+import {
+  embedPdfContents,
+  createPdfByteRange,
+} from "../../../src/core/pdf/byte-range.js";
 import type { PdfBackend } from "../../../src/core/pdf/pdf-backend.js";
 import type {
   PdfDocumentSnapshot,
@@ -37,14 +46,23 @@ import {
   encodeSignedAttributesForSignature,
 } from "../../../src/core/cms/attributes.js";
 import { encodeCmsSignedData } from "../../../src/core/cms/codec.js";
-import { CMS_OIDS, type CmsAttribute, type CmsSignedData } from "../../../src/core/cms/types.js";
+import {
+  CMS_OIDS,
+  type CmsAttribute,
+  type CmsSignedData,
+} from "../../../src/core/cms/types.js";
 import { RFC3161_OIDS } from "../../../src/core/timestamp/rfc3161.js";
 import type { TsaProvider } from "../../../src/core/timestamp/tsa-provider.js";
 import { KeyId } from "@majikah/majik-key";
-import type { PAdESSigner, PAdESSignOptions } from "../../../src/protocol/v1/types.js";
+import type {
+  PAdESSigner,
+  PAdESSignOptions,
+} from "../../../src/protocol/v1/types.js";
 
 const keyPair = generateKeyPairSync("ed25519");
-const PUBLIC_KEY = new Uint8Array(keyPair.publicKey.export({ format: "der", type: "spki" }).subarray(-32));
+const PUBLIC_KEY = new Uint8Array(
+  keyPair.publicKey.export({ format: "der", type: "spki" }).subarray(-32),
+);
 const PUBLIC_KEY_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 const publicKeyObject = createPublicKey({
   key: Buffer.concat([PUBLIC_KEY_SPKI_PREFIX, Buffer.from(PUBLIC_KEY)]),
@@ -54,7 +72,9 @@ const publicKeyObject = createPublicKey({
 const CERTIFICATE = strictAsn1Codec.encodeDer(
   constructed(UNIVERSAL.sequence, [constructed(UNIVERSAL.sequence, [])]),
 );
-const ISSUER_DER = strictAsn1Codec.encodeDer(constructed(UNIVERSAL.sequence, []));
+const ISSUER_DER = strictAsn1Codec.encodeDer(
+  constructed(UNIVERSAL.sequence, []),
+);
 
 class MemoryPdfBackend implements PdfBackend {
   #prepared: PreparedPdfSignature | undefined;
@@ -73,10 +93,15 @@ class MemoryPdfBackend implements PdfBackend {
     }
     const tokenStart = prepared.contentsOffset;
     const tokenEnd = tokenStart + prepared.contentsCapacity * 2 + 2;
-    const hex = new TextDecoder().decode(document.subarray(tokenStart + 1, tokenEnd - 1));
+    const hex = new TextDecoder().decode(
+      document.subarray(tokenStart + 1, tokenEnd - 1),
+    );
     const contents = new Uint8Array(prepared.contentsCapacity);
     for (let index = 0; index < contents.length; index += 1) {
-      contents[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
+      contents[index] = Number.parseInt(
+        hex.slice(index * 2, index * 2 + 2),
+        16,
+      );
     }
     return Object.freeze({
       pdfVersion: "1.7",
@@ -194,8 +219,13 @@ const keyProvider: KeyProvider = Object.freeze({
 const signatureProvider: SignatureProvider = Object.freeze({
   id: "majik-signature:" + keyReference.keyId,
   algorithm: Object.freeze({ oid: "1.3.101.112" }),
-  async sign(message: Uint8Array, _reference: SigningKeyReference): Promise<Uint8Array> {
-    return new Uint8Array(nodeSign(null, Buffer.from(message), keyPair.privateKey));
+  async sign(
+    message: Uint8Array,
+    _reference: SigningKeyReference,
+  ): Promise<Uint8Array> {
+    return new Uint8Array(
+      nodeSign(null, Buffer.from(message), keyPair.privateKey),
+    );
   },
   async verify(
     message: Uint8Array,
@@ -203,7 +233,12 @@ const signatureProvider: SignatureProvider = Object.freeze({
     publicKey: Uint8Array,
   ): Promise<boolean> {
     if (!equalBytes(publicKey, PUBLIC_KEY)) return false;
-    return nodeVerify(null, Buffer.from(message), publicKeyObject, Buffer.from(signature));
+    return nodeVerify(
+      null,
+      Buffer.from(message),
+      publicKeyObject,
+      Buffer.from(signature),
+    );
   },
 });
 
@@ -238,46 +273,80 @@ function createTimestampResponse(
 ): Uint8Array {
   const request = strictAsn1Codec.decodeDer(requestDer, DEFAULT_ASN1_LIMITS);
   const requestFields = expectConstructed(
-    request, 0, UNIVERSAL.sequence, "RFC 3161 TimeStampReq",
+    request,
+    0,
+    UNIVERSAL.sequence,
+    "RFC 3161 TimeStampReq",
   );
   const imprintFields = expectConstructed(
-    requestFields[1]!, 0, UNIVERSAL.sequence, "RFC 3161 MessageImprint",
+    requestFields[1]!,
+    0,
+    UNIVERSAL.sequence,
+    "RFC 3161 MessageImprint",
   );
   const algorithmFields = expectConstructed(
-    imprintFields[0]!, 0, UNIVERSAL.sequence, "RFC 3161 MessageImprint AlgorithmIdentifier",
+    imprintFields[0]!,
+    0,
+    UNIVERSAL.sequence,
+    "RFC 3161 MessageImprint AlgorithmIdentifier",
   );
-  const digestAlgorithmOid = decodeObjectIdentifier(expectPrimitive(
-    algorithmFields[0]!, 0, UNIVERSAL.objectIdentifier, "RFC 3161 digest algorithm OID",
-  ));
-  const expectedDigest = digestAlgorithmOid === "2.16.840.1.101.3.4.2.3"
-    ? digestSha512(signatureValue)
-    : digestAlgorithmOid === "2.16.840.1.101.3.4.2.1"
-      ? digestSha256(signatureValue)
-      : undefined;
-  const messageImprint = new Uint8Array(expectPrimitive(
-    imprintFields[1]!, 0, UNIVERSAL.octetString, "RFC 3161 hashedMessage",
-  ));
+  const digestAlgorithmOid = decodeObjectIdentifier(
+    expectPrimitive(
+      algorithmFields[0]!,
+      0,
+      UNIVERSAL.objectIdentifier,
+      "RFC 3161 digest algorithm OID",
+    ),
+  );
+  const expectedDigest =
+    digestAlgorithmOid === "2.16.840.1.101.3.4.2.3"
+      ? digestSha512(signatureValue)
+      : digestAlgorithmOid === "2.16.840.1.101.3.4.2.1"
+        ? digestSha256(signatureValue)
+        : undefined;
+  const messageImprint = new Uint8Array(
+    expectPrimitive(
+      imprintFields[1]!,
+      0,
+      UNIVERSAL.octetString,
+      "RFC 3161 hashedMessage",
+    ),
+  );
   if (!expectedDigest || !equalBytes(expectedDigest, messageImprint)) {
-    throw new TypeError("RFC 3161 request imprint does not cover the raw PDF signature value.");
+    throw new TypeError(
+      "RFC 3161 request imprint does not cover the raw PDF signature value.",
+    );
   }
 
-  const policyOid = decodeObjectIdentifier(expectPrimitive(
-    requestFields[2]!, 0, UNIVERSAL.objectIdentifier, "RFC 3161 requested TSA policy",
-  ));
+  const policyOid = decodeObjectIdentifier(
+    expectPrimitive(
+      requestFields[2]!,
+      0,
+      UNIVERSAL.objectIdentifier,
+      "RFC 3161 requested TSA policy",
+    ),
+  );
   const encodedNonce = expectPrimitive(
-    requestFields[3]!, 0, UNIVERSAL.integer, "RFC 3161 request nonce",
+    requestFields[3]!,
+    0,
+    UNIVERSAL.integer,
+    "RFC 3161 request nonce",
   );
   const nonceOffset = encodedNonce.length > 1 && encodedNonce[0] === 0 ? 1 : 0;
   const nonceMagnitude = new Uint8Array(encodedNonce.subarray(nonceOffset));
-  const nonce = (nonceMagnitude[0]! & 0x80) !== 0
-    ? Uint8Array.from([0, ...nonceMagnitude])
-    : nonceMagnitude;
+  const nonce =
+    (nonceMagnitude[0]! & 0x80) !== 0
+      ? Uint8Array.from([0, ...nonceMagnitude])
+      : nonceMagnitude;
   const tstInfo = constructed(UNIVERSAL.sequence, [
     primitive(UNIVERSAL.integer, encodeInteger(1)),
     primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier(policyOid)),
     constructed(UNIVERSAL.sequence, [
       constructed(UNIVERSAL.sequence, [
-        primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier(digestAlgorithmOid)),
+        primitive(
+          UNIVERSAL.objectIdentifier,
+          encodeObjectIdentifier(digestAlgorithmOid),
+        ),
       ]),
       primitive(UNIVERSAL.octetString, messageImprint),
     ]),
@@ -304,20 +373,25 @@ function createTimestampResponse(
     strictAsn1Codec,
   );
   const timestampSignature = new Uint8Array(
-    nodeSign(null, Buffer.from(timestampSignedAttributesDer), keyPair.privateKey),
+    nodeSign(
+      null,
+      Buffer.from(timestampSignedAttributesDer),
+      keyPair.privateKey,
+    ),
   );
-  const timestampSignerInfo: CmsSignedData["signerInfos"][number] = Object.freeze({
-    version: 1,
-    signerIdentifier: Object.freeze({
-      kind: "issuer-and-serial-number",
-      issuer: strictAsn1Codec.decodeDer(ISSUER_DER, DEFAULT_ASN1_LIMITS),
-      serialNumber: Uint8Array.of(1, 2, 3),
-    }),
-    digestAlgorithm: Object.freeze({ oid: "2.16.840.1.101.3.4.2.3" }),
-    signedAttributes: timestampSignedAttributes,
-    signatureAlgorithm: Object.freeze({ oid: "1.3.101.112" }),
-    signature: timestampSignature,
-  });
+  const timestampSignerInfo: CmsSignedData["signerInfos"][number] =
+    Object.freeze({
+      version: 1,
+      signerIdentifier: Object.freeze({
+        kind: "issuer-and-serial-number",
+        issuer: strictAsn1Codec.decodeDer(ISSUER_DER, DEFAULT_ASN1_LIMITS),
+        serialNumber: Uint8Array.of(1, 2, 3),
+      }),
+      digestAlgorithm: Object.freeze({ oid: "2.16.840.1.101.3.4.2.3" }),
+      signedAttributes: timestampSignedAttributes,
+      signatureAlgorithm: Object.freeze({ oid: "1.3.101.112" }),
+      signature: timestampSignature,
+    });
   const timestampSignedData: CmsSignedData = Object.freeze({
     version: 3,
     digestAlgorithms: Object.freeze([
@@ -332,11 +406,12 @@ function createTimestampResponse(
     ]),
     signerInfos: Object.freeze([timestampSignerInfo]),
   });
-  const timestampTokenDer = encodeCmsSignedData(timestampSignedData, strictAsn1Codec);
+  const timestampTokenDer = encodeCmsSignedData(
+    timestampSignedData,
+    strictAsn1Codec,
+  );
   const response = constructed(UNIVERSAL.sequence, [
-    constructed(UNIVERSAL.sequence, [
-      primitive(10, Uint8Array.of(0)),
-    ]),
+    constructed(UNIVERSAL.sequence, [primitive(10, Uint8Array.of(0))]),
     strictAsn1Codec.decodeDer(timestampTokenDer, DEFAULT_ASN1_LIMITS),
   ]);
   return strictAsn1Codec.encodeDer(response);
@@ -359,10 +434,18 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
 describe("PAdES Baseline B-B service", () => {
   it("creates detached one-SignerInfo CMS and verifies the PDF ByteRange", async () => {
     const backend = new MemoryPdfBackend();
-    const service = new PAdESBaselineService(backend, new MemoryCertificateProvider(), {
-      now: () => new Date("2026-12-28T00:00:00.000Z"),
-    });
-    const signed = await service.sign(new TextEncoder().encode("%PDF-1.7\n"), signer, signOptions);
+    const service = new PAdESBaselineService(
+      backend,
+      new MemoryCertificateProvider(),
+      {
+        now: () => new Date("2026-12-28T00:00:00.000Z"),
+      },
+    );
+    const signed = await service.sign(
+      new TextEncoder().encode("%PDF-1.7\n"),
+      signer,
+      signOptions,
+    );
 
     expect(signed.profile).toBe("B-B");
     expect(signed.signatureFieldName).toBe("Signature1");
@@ -383,10 +466,18 @@ describe("PAdES Baseline B-B service", () => {
 
   it("detects changes to bytes covered by the PDF ByteRange", async () => {
     const backend = new MemoryPdfBackend();
-    const service = new PAdESBaselineService(backend, new MemoryCertificateProvider(), {
-      now: () => new Date("2026-12-28T00:00:00.000Z"),
-    });
-    const signed = await service.sign(new TextEncoder().encode("%PDF-1.7\n"), signer, signOptions);
+    const service = new PAdESBaselineService(
+      backend,
+      new MemoryCertificateProvider(),
+      {
+        now: () => new Date("2026-12-28T00:00:00.000Z"),
+      },
+    );
+    const signed = await service.sign(
+      new TextEncoder().encode("%PDF-1.7\n"),
+      signer,
+      signOptions,
+    );
     const modified = new Uint8Array(signed.document);
     modified[5] = modified[5]! ^ 0x01;
 
@@ -399,32 +490,42 @@ describe("PAdES Baseline B-B service", () => {
 
   it("rejects a certificate that does not match the selected Majik Key", async () => {
     const backend = new MemoryPdfBackend();
-    const service = new PAdESBaselineService(backend, new MemoryCertificateProvider(false), {
-      now: () => new Date("2026-12-28T00:00:00.000Z"),
-    });
-    await expect(service.sign(
-      new TextEncoder().encode("%PDF-1.7\n"),
-      signer,
-      signOptions,
-    )).rejects.toThrow(/does not match/);
+    const service = new PAdESBaselineService(
+      backend,
+      new MemoryCertificateProvider(false),
+      {
+        now: () => new Date("2026-12-28T00:00:00.000Z"),
+      },
+    );
+    await expect(
+      service.sign(new TextEncoder().encode("%PDF-1.7\n"), signer, signOptions),
+    ).rejects.toThrow(/does not match/);
   });
 
   it("requires explicit RFC 3161 settings for B-T signing", async () => {
-    const service = new PAdESBaselineService(new MemoryPdfBackend(), new MemoryCertificateProvider(), {
-      now: () => new Date("2026-12-28T00:00:00.000Z"),
-    });
-    await expect(service.sign(
-      new TextEncoder().encode("%PDF-1.7\n"),
-      signer,
-      { ...signOptions, profile: "B-T" },
-    )).rejects.toThrow(/requires an explicit RFC 3161 TSA/);
+    const service = new PAdESBaselineService(
+      new MemoryPdfBackend(),
+      new MemoryCertificateProvider(),
+      {
+        now: () => new Date("2026-12-28T00:00:00.000Z"),
+      },
+    );
+    await expect(
+      service.sign(new TextEncoder().encode("%PDF-1.7\n"), signer, {
+        ...signOptions,
+        profile: "B-T",
+      }),
+    ).rejects.toThrow(/requires an explicit RFC 3161 TSA/);
   });
 
   it("embeds and verifies a trusted RFC 3161 signature timestamp for B-T", async () => {
     let capturedSignature: Uint8Array | undefined;
     const capturingSignerProvider: SignatureProvider = Object.freeze({
       ...signatureProvider,
-      async sign(message: Uint8Array, reference: SigningKeyReference): Promise<Uint8Array> {
+      async sign(
+        message: Uint8Array,
+        reference: SigningKeyReference,
+      ): Promise<Uint8Array> {
         capturedSignature = await signatureProvider.sign(message, reference);
         return new Uint8Array(capturedSignature);
       },
@@ -441,7 +542,9 @@ describe("PAdES Baseline B-B service", () => {
           throw new Error("Temporary TSA transport failure.");
         }
         if (!capturedSignature) {
-          throw new TypeError("The PDF signature value must exist before the TSA request.");
+          throw new TypeError(
+            "The PDF signature value must exist before the TSA request.",
+          );
         }
         return createTimestampResponse(requestDer, capturedSignature);
       },
@@ -511,11 +614,8 @@ describe("PAdES Baseline B-B service", () => {
         maxAttempts: 1,
       }),
     });
-    await expect(service.sign(
-      new TextEncoder().encode("%PDF-1.7\\n"),
-      signer,
-      options,
-    )).rejects.toThrow(/timed out/);
+    await expect(
+      service.sign(new TextEncoder().encode("%PDF-1.7\\n"), signer, options),
+    ).rejects.toThrow(/timed out/);
   });
-
 });

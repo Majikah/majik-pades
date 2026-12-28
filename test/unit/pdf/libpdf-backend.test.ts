@@ -35,7 +35,9 @@ describe("LibPdfBackend prepared signing input", () => {
       revision: 1,
     });
 
-    expect(getPreparedPdfSignatureInput(prepared)).toEqual(join([before, after]));
+    expect(getPreparedPdfSignatureInput(prepared)).toEqual(
+      join([before, after]),
+    );
   });
 
   it("rejects a prepared signature whose gap does not match its ByteRange", () => {

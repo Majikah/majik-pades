@@ -16,7 +16,11 @@ import {
   encodeSignedAttributesForSignature,
 } from "../../../src/core/cms/attributes.js";
 import { validatePadesCmsStructure } from "../../../src/core/cms/validate.js";
-import { CMS_OIDS, type CmsSignedData, type CmsSignerInfo } from "../../../src/core/cms/types.js";
+import {
+  CMS_OIDS,
+  type CmsSignedData,
+  type CmsSignerInfo,
+} from "../../../src/core/cms/types.js";
 
 const sha256 = Object.freeze({ oid: CMS_OIDS.digestSha256 });
 const signatureAlgorithm = Object.freeze({ oid: "1.3.101.112" });
@@ -39,7 +43,9 @@ function createSigner(): CmsSignerInfo {
   });
 }
 
-function createSignedData(signerInfos: readonly CmsSignerInfo[] = [createSigner()]): CmsSignedData {
+function createSignedData(
+  signerInfos: readonly CmsSignerInfo[] = [createSigner()],
+): CmsSignedData {
   return Object.freeze({
     version: 1,
     digestAlgorithms: Object.freeze([sha256]),
@@ -63,14 +69,19 @@ describe("CMS SignedData codec and PAdES structure policy", () => {
       new Uint8Array(32).fill(0x01),
       new Uint8Array(32).fill(0x02),
     );
-    const bytes = encodeSignedAttributesForSignature(attributes, strictAsn1Codec);
+    const bytes = encodeSignedAttributesForSignature(
+      attributes,
+      strictAsn1Codec,
+    );
     expect(bytes[0]).toBe(0x31);
-    expect(strictAsn1Codec.decodeDer(bytes, {
-      maxBytes: 4096,
-      maxDepth: 16,
-      maxNodes: 128,
-      maxValueLength: 2048,
-    }).tagNumber).toBe(UNIVERSAL.set);
+    expect(
+      strictAsn1Codec.decodeDer(bytes, {
+        maxBytes: 4096,
+        maxDepth: 16,
+        maxNodes: 128,
+        maxValueLength: 2048,
+      }).tagNumber,
+    ).toBe(UNIVERSAL.set);
   });
 
   it("counts CMS SignerInfos inside a zero-padded PDF Contents value", () => {
@@ -86,7 +97,9 @@ describe("CMS SignedData codec and PAdES structure policy", () => {
     padded.set(der);
     expect(countCmsSignerInfos(padded, strictAsn1Codec)).toBe(1);
     padded[padded.length - 1] = 0x01;
-    expect(() => countCmsSignerInfos(padded, strictAsn1Codec)).toThrow(/padding/);
+    expect(() => countCmsSignerInfos(padded, strictAsn1Codec)).toThrow(
+      /padding/,
+    );
   });
 
   it("reports missing mandatory signed attributes without throwing", () => {
@@ -98,9 +111,15 @@ describe("CMS SignedData codec and PAdES structure policy", () => {
     const diagnosticCodes = result.diagnostics.map((item) => item.code);
 
     expect(result.valid).toBe(false);
-    expect(diagnosticCodes).toContain("CMS_ATTRIBUTE_" + CMS_OIDS.attributeContentType);
-    expect(diagnosticCodes).toContain("CMS_ATTRIBUTE_" + CMS_OIDS.attributeMessageDigest);
-    expect(diagnosticCodes).toContain("CMS_ATTRIBUTE_" + CMS_OIDS.attributeSigningCertificateV2);
+    expect(diagnosticCodes).toContain(
+      "CMS_ATTRIBUTE_" + CMS_OIDS.attributeContentType,
+    );
+    expect(diagnosticCodes).toContain(
+      "CMS_ATTRIBUTE_" + CMS_OIDS.attributeMessageDigest,
+    );
+    expect(diagnosticCodes).toContain(
+      "CMS_ATTRIBUTE_" + CMS_OIDS.attributeSigningCertificateV2,
+    );
   });
 
   it("rejects multiple SignerInfos for a single PAdES PDF signature", () => {
@@ -111,7 +130,9 @@ describe("CMS SignedData codec and PAdES structure policy", () => {
     );
     const result = validatePadesCmsStructure(decoded);
     expect(result.valid).toBe(false);
-    expect(result.diagnostics.some((item) => item.code === "CMS_SIGNER_COUNT")).toBe(true);
+    expect(
+      result.diagnostics.some((item) => item.code === "CMS_SIGNER_COUNT"),
+    ).toBe(true);
   });
 
   it("rejects a mismatched digestAlgorithms SET and detached-content violations", () => {
@@ -119,19 +140,32 @@ describe("CMS SignedData codec and PAdES structure policy", () => {
     const mismatched = {
       ...createSignedData([signer]),
       digestAlgorithms: [{ oid: "2.16.840.1.101.3.4.2.3" }],
-      encapContentInfo: { contentType: CMS_OIDS.contentTypeData, content: Uint8Array.of(1) },
+      encapContentInfo: {
+        contentType: CMS_OIDS.contentTypeData,
+        content: Uint8Array.of(1),
+      },
     } satisfies CmsSignedData;
     const result = validatePadesCmsStructure(mismatched);
     expect(result.valid).toBe(false);
-    expect(result.diagnostics.map((item) => item.code)).toContain("CMS_DIGEST_MISMATCH");
-    expect(result.diagnostics.map((item) => item.code)).toContain("CMS_NOT_DETACHED");
+    expect(result.diagnostics.map((item) => item.code)).toContain(
+      "CMS_DIGEST_MISMATCH",
+    );
+    expect(result.diagnostics.map((item) => item.code)).toContain(
+      "CMS_NOT_DETACHED",
+    );
   });
 
   it("rejects unsupported ASN.1 values when encoding OIDs", () => {
-    expect(() => encodeObjectIdentifier("1.40.1")).toThrow(/Invalid first arcs/);
-    expect(() => primitive(UNIVERSAL.objectIdentifier, new Uint8Array())).not.toThrow();
-    expect(() => strictAsn1Codec.encodeDer(
+    expect(() => encodeObjectIdentifier("1.40.1")).toThrow(
+      /Invalid first arcs/,
+    );
+    expect(() =>
       primitive(UNIVERSAL.objectIdentifier, new Uint8Array()),
-    )).toThrow(/cannot be empty/);
+    ).not.toThrow();
+    expect(() =>
+      strictAsn1Codec.encodeDer(
+        primitive(UNIVERSAL.objectIdentifier, new Uint8Array()),
+      ),
+    ).toThrow(/cannot be empty/);
   });
 });

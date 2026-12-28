@@ -28,7 +28,9 @@ describe("StrictAsn1Codec", () => {
       value: [integer(2), integer(1)],
     };
     const encoded = codec.encodeDer(set);
-    expect(Array.from(encoded)).toEqual([0x31, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02]);
+    expect(Array.from(encoded)).toEqual([
+      0x31, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02,
+    ]);
     expect(codec.decodeDer(encoded, limits)).toEqual({
       tagClass: 0,
       tagNumber: 17,
@@ -59,54 +61,68 @@ describe("StrictAsn1Codec", () => {
   });
 
   it("rejects indefinite length in DER and primitive indefinite BER", () => {
-    expect(() => codec.decodeDer(
-      Uint8Array.of(0x30, 0x80, 0x00, 0x00),
-      limits,
-    )).toThrow(/Indefinite length/);
-    expect(() => codec.decodeBer(
-      Uint8Array.of(0x04, 0x80, 0x00, 0x00),
-      limits,
-    )).toThrow(/Indefinite length/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x30, 0x80, 0x00, 0x00), limits),
+    ).toThrow(/Indefinite length/);
+    expect(() =>
+      codec.decodeBer(Uint8Array.of(0x04, 0x80, 0x00, 0x00), limits),
+    ).toThrow(/Indefinite length/);
   });
 
   it("rejects non-minimal DER integers and lengths", () => {
-    expect(() => codec.decodeDer(Uint8Array.of(0x02, 0x02, 0x00, 0x01), limits))
-      .toThrow(/redundant sign octet/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x04, 0x81, 0x01, 0xaa), limits))
-      .toThrow(/not minimally encoded/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x02, 0x02, 0x00, 0x01), limits),
+    ).toThrow(/redundant sign octet/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x04, 0x81, 0x01, 0xaa), limits),
+    ).toThrow(/not minimally encoded/);
   });
 
   it("rejects malformed tags, object identifiers, truncation, and trailing bytes", () => {
-    expect(() => codec.decodeDer(Uint8Array.of(0x1f, 0x80, 0x1f, 0x00), limits))
-      .toThrow(/high-tag-number/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x06, 0x02, 0x80, 0x2a), limits))
-      .toThrow(/OBJECT IDENTIFIER/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x04, 0x03, 0x01), limits))
-      .toThrow(/exceeds its parent boundary/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x05, 0x00, 0x05, 0x00), limits))
-      .toThrow(/trailing bytes/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x1f, 0x80, 0x1f, 0x00), limits),
+    ).toThrow(/high-tag-number/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x06, 0x02, 0x80, 0x2a), limits),
+    ).toThrow(/OBJECT IDENTIFIER/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x04, 0x03, 0x01), limits),
+    ).toThrow(/exceeds its parent boundary/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x05, 0x00, 0x05, 0x00), limits),
+    ).toThrow(/trailing bytes/);
   });
 
   it("enforces byte, depth, node, and value-length limits", () => {
-    expect(() => codec.decodeDer(Uint8Array.of(0x04, 0x02, 0xaa, 0xbb), {
-      ...limits,
-      maxBytes: 3,
-    })).toThrow(/maxBytes/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x30, 0x03, 0x02, 0x01, 0x01), {
-      ...limits,
-      maxDepth: 0,
-    })).toThrow(/positive safe integer/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x01), {
-      ...limits,
-      maxDepth: 1,
-    })).toThrow(/maxDepth/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x30, 0x03, 0x02, 0x01, 0x01), {
-      ...limits,
-      maxNodes: 1,
-    })).toThrow(/maxNodes/);
-    expect(() => codec.decodeDer(Uint8Array.of(0x04, 0x02, 0xaa, 0xbb), {
-      ...limits,
-      maxValueLength: 1,
-    })).toThrow(/maxValueLength/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x04, 0x02, 0xaa, 0xbb), {
+        ...limits,
+        maxBytes: 3,
+      }),
+    ).toThrow(/maxBytes/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x30, 0x03, 0x02, 0x01, 0x01), {
+        ...limits,
+        maxDepth: 0,
+      }),
+    ).toThrow(/positive safe integer/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x01), {
+        ...limits,
+        maxDepth: 1,
+      }),
+    ).toThrow(/maxDepth/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x30, 0x03, 0x02, 0x01, 0x01), {
+        ...limits,
+        maxNodes: 1,
+      }),
+    ).toThrow(/maxNodes/);
+    expect(() =>
+      codec.decodeDer(Uint8Array.of(0x04, 0x02, 0xaa, 0xbb), {
+        ...limits,
+        maxValueLength: 1,
+      }),
+    ).toThrow(/maxValueLength/);
   });
 });

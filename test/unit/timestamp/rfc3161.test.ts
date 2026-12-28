@@ -71,47 +71,47 @@ describe("RFC 3161 timestamp primitives", () => {
       nonce,
     });
     expect(request.nonce).toEqual(nonce);
-    expect(() => createTimeStampRequest({
-      digestAlgorithmOid: SHA256_OID,
-      messageImprint: new Uint8Array(31),
-    })).toThrow(/messageImprint length/);
+    expect(() =>
+      createTimeStampRequest({
+        digestAlgorithmOid: SHA256_OID,
+        messageImprint: new Uint8Array(31),
+      }),
+    ).toThrow(/messageImprint length/);
   });
 
   it("extracts only successful tokens from a TimeStampResp", () => {
     const signedData = constructed(UNIVERSAL.sequence, []);
     const token = constructed(UNIVERSAL.sequence, [
-      primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier(CMS_OIDS.contentInfoSignedData)),
+      primitive(
+        UNIVERSAL.objectIdentifier,
+        encodeObjectIdentifier(CMS_OIDS.contentInfoSignedData),
+      ),
       contextConstructed(0, [signedData]),
     ]);
     const response = constructed(UNIVERSAL.sequence, [
-      constructed(UNIVERSAL.sequence, [
-        primitive(10, Uint8Array.of(0)),
-      ]),
+      constructed(UNIVERSAL.sequence, [primitive(10, Uint8Array.of(0))]),
       token,
     ]);
     const responseDer = strictAsn1Codec.encodeDer(response);
-    expect(extractTimeStampToken(responseDer)).toEqual(strictAsn1Codec.encodeDer(token));
+    expect(extractTimeStampToken(responseDer)).toEqual(
+      strictAsn1Codec.encodeDer(token),
+    );
 
     const denied = constructed(UNIVERSAL.sequence, [
-      constructed(UNIVERSAL.sequence, [
-        primitive(10, Uint8Array.of(2)),
-      ]),
+      constructed(UNIVERSAL.sequence, [primitive(10, Uint8Array.of(2))]),
     ]);
-    expect(() => extractTimeStampToken(strictAsn1Codec.encodeDer(denied)))
-      .toThrow(/rejected/);
+    expect(() =>
+      extractTimeStampToken(strictAsn1Codec.encodeDer(denied)),
+    ).toThrow(/rejected/);
   });
 
   it("parses TSTInfo accuracy using its context-specific millis and micros fields", () => {
     const nonce = Uint8Array.of(0x42, 0x43);
-    const tstInfo = createTstInfo(
-      new Uint8Array(32).fill(0x22),
-      nonce,
-      [
-        primitive(UNIVERSAL.integer, encodeInteger(1)),
-        contextPrimitive(0, encodeInteger(500)),
-        contextPrimitive(1, encodeInteger(250)),
-      ],
-    );
+    const tstInfo = createTstInfo(new Uint8Array(32).fill(0x22), nonce, [
+      primitive(UNIVERSAL.integer, encodeInteger(1)),
+      contextPrimitive(0, encodeInteger(500)),
+      contextPrimitive(1, encodeInteger(250)),
+    ]);
     const der = strictAsn1Codec.encodeDer(tstInfo);
     const parsed = parseTimeStampInfo(der);
 
@@ -119,7 +119,9 @@ describe("RFC 3161 timestamp primitives", () => {
     expect(parsed.digestAlgorithmOid).toBe(SHA256_OID);
     expect(parsed.messageImprint).toEqual(new Uint8Array(32).fill(0x22));
     expect(parsed.nonce).toEqual(nonce);
-    expect(parsed.generationTime.toISOString()).toBe("2026-12-28T12:00:00.000Z");
+    expect(parsed.generationTime.toISOString()).toBe(
+      "2026-12-28T12:00:00.000Z",
+    );
   });
 
   it("rejects out-of-range Accuracy values and malformed TSTInfo input", () => {
@@ -128,8 +130,9 @@ describe("RFC 3161 timestamp primitives", () => {
       Uint8Array.of(1),
       [contextPrimitive(0, encodeInteger(1000))],
     );
-    expect(() => parseTimeStampInfo(strictAsn1Codec.encodeDer(invalidAccuracy)))
-      .toThrow(/between 1 and 999/);
+    expect(() =>
+      parseTimeStampInfo(strictAsn1Codec.encodeDer(invalidAccuracy)),
+    ).toThrow(/between 1 and 999/);
     expect(() => parseTimeStampInfo(Uint8Array.of(0x30, 0x00))).toThrow();
   });
 });

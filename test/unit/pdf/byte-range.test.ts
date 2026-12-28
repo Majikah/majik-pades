@@ -28,9 +28,15 @@ describe("PDF signature ByteRange primitives", () => {
     const gap = { start: before.length, end: before.length + token.length };
     const byteRange = createPdfByteRange(document.length, gap);
     validatePdfByteRange(byteRange, document.length, gap);
-    expect(byteRange).toEqual([0, gap.start, gap.end, document.length - gap.end]);
-    expect(extractPdfSignedBytes(document, byteRange, document.length, gap))
-      .toEqual(join([before, after]));
+    expect(byteRange).toEqual([
+      0,
+      gap.start,
+      gap.end,
+      document.length - gap.end,
+    ]);
+    expect(
+      extractPdfSignedBytes(document, byteRange, document.length, gap),
+    ).toEqual(join([before, after]));
   });
 
   it("embeds CMS bytes into the fixed hexadecimal placeholder without shifting offsets", () => {
@@ -38,22 +44,36 @@ describe("PDF signature ByteRange primitives", () => {
     const placeholder = encoder.encode("000000000000");
     const after = encoder.encode(">\n%%EOF");
     const document = join([before, placeholder, after]);
-    const gap = { start: before.length - 1, end: before.length + placeholder.length + 1 };
+    const gap = {
+      start: before.length - 1,
+      end: before.length + placeholder.length + 1,
+    };
     const embedded = embedPdfContents(document, gap, Uint8Array.of(0xab, 0xcd));
     expect(embedded.length).toBe(document.length);
-    expect(new TextDecoder().decode(embedded.subarray(gap.start, gap.end))).toBe("<ABCD00000000>");
-    expect(embedded.subarray(0, gap.start)).toEqual(document.subarray(0, gap.start));
+    expect(
+      new TextDecoder().decode(embedded.subarray(gap.start, gap.end)),
+    ).toBe("<ABCD00000000>");
+    expect(embedded.subarray(0, gap.start)).toEqual(
+      document.subarray(0, gap.start),
+    );
     expect(embedded.subarray(gap.end)).toEqual(document.subarray(gap.end));
   });
 
   it("rejects out-of-bounds, overlapping, incomplete, and incorrectly gapped ranges", () => {
-    expect(() => validatePdfByteRange([0, 10, 9, 11], 20)).toThrow(/overlapping/);
-    expect(() => validatePdfByteRange([0, 10, 12, 7], 20)).toThrow(/revision boundary/);
+    expect(() => validatePdfByteRange([0, 10, 9, 11], 20)).toThrow(
+      /overlapping/,
+    );
+    expect(() => validatePdfByteRange([0, 10, 12, 7], 20)).toThrow(
+      /revision boundary/,
+    );
     expect(() => validatePdfByteRange([0, 10, 20, 0], 20)).toThrow(/empty/);
     expect(() => validatePdfByteRange([1, 10, 12, 8], 20)).toThrow(/byte zero/);
-    expect(() => validatePdfByteRange([0, 10, 15, 5], 20, { start: 10, end: 14 }))
-      .toThrow(/exclude exactly/);
-    expect(() => createPdfByteRange(20, { start: 0, end: 4 })).toThrow(/interior span/);
+    expect(() =>
+      validatePdfByteRange([0, 10, 15, 5], 20, { start: 10, end: 14 }),
+    ).toThrow(/exclude exactly/);
+    expect(() => createPdfByteRange(20, { start: 0, end: 4 })).toThrow(
+      /interior span/,
+    );
   });
 
   it("does not mutate source buffers when extracting or embedding", () => {

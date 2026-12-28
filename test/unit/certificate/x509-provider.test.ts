@@ -6,7 +6,12 @@ let certificate: Uint8Array;
 
 beforeAll(async () => {
   certificate = new Uint8Array(
-    await readFile(new URL("../../fixtures/certificates/ed25519-signer.der", import.meta.url)),
+    await readFile(
+      new URL(
+        "../../fixtures/certificates/ed25519-signer.der",
+        import.meta.url,
+      ),
+    ),
   );
 });
 
@@ -29,15 +34,21 @@ describe("NodeX509CertificateProvider", () => {
     const provider = new NodeX509CertificateProvider();
     const metadata = await provider.inspect(certificate);
 
-    await expect(provider.matchesPublicKey(certificate, metadata.publicKey)).resolves.toBe(true);
+    await expect(
+      provider.matchesPublicKey(certificate, metadata.publicKey),
+    ).resolves.toBe(true);
     const wrongKey = new Uint8Array(metadata.publicKey);
     wrongKey[0] = wrongKey[0]! ^ 0x01;
-    await expect(provider.matchesPublicKey(certificate, wrongKey)).resolves.toBe(false);
+    await expect(
+      provider.matchesPublicKey(certificate, wrongKey),
+    ).resolves.toBe(false);
   });
 
   it("rejects malformed and oversized certificate input", async () => {
     const provider = new NodeX509CertificateProvider();
     await expect(provider.inspect(Uint8Array.of(0x30, 0x00))).rejects.toThrow();
-    await expect(provider.inspect(new Uint8Array(1024 * 1024 + 1))).rejects.toThrow(/maxBytes/);
+    await expect(
+      provider.inspect(new Uint8Array(1024 * 1024 + 1)),
+    ).rejects.toThrow(/maxBytes/);
   });
 });
