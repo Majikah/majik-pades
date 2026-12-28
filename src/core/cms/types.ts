@@ -7,6 +7,7 @@ export const CMS_OIDS = Object.freeze({
   attributeContentType: "1.2.840.113549.1.9.3",
   attributeMessageDigest: "1.2.840.113549.1.9.4",
   attributeSigningCertificateV2: "1.2.840.113549.1.9.16.2.47",
+  attributeSignatureTimeStampToken: "1.2.840.113549.1.9.16.2.14",
   digestSha256: "2.16.840.1.101.3.4.2.1",
 } as const);
 
