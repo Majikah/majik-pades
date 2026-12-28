@@ -25,6 +25,7 @@ import type {
   PAdESHybridSignResult,
   PAdESHybridVerifyOptions,
   PAdESHybridVerificationReport,
+  PAdESSignOptions,
   PAdESSigner,
   PAdESVerificationReport,
 } from "../../protocol/v1/types.js";
