@@ -35,8 +35,10 @@ describe("standards AlgorithmIdentifier registry", () => {
   it("maps the RFC 10073 P-256 composite for PAdES and recognizes Ed25519 composite separately", () => {
     const p256KeyId = "pq:composite-ml-dsa-65-ecdsa-p256";
     const ed25519KeyId = "pq:composite-ml-dsa-65-ed25519";
+    const ed25519_44KeyId = "pq:composite-ml-dsa-44-ed25519";
     const p256 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(p256KeyId);
     const ed25519 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(ed25519KeyId);
+    const ed25519_44 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(ed25519_44KeyId);
 
     expect(p256?.signatureAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.45" });
     expect(p256?.subjectPublicKeyInfoAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.45" });
@@ -47,10 +49,15 @@ describe("standards AlgorithmIdentifier registry", () => {
     expect(ed25519?.subjectPublicKeyInfoAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.48" });
     expect(ed25519?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
     expect(ed25519?.permittedProfiles).toEqual([]);
+
+    expect(ed25519_44?.signatureAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.39" });
+    expect(ed25519_44?.subjectPublicKeyInfoAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.39" });
+    expect(ed25519_44?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
+    expect(ed25519_44?.permittedProfiles).toEqual([]);
   });
 
-  it("requires absent parameters for both RFC 10073 composite AlgorithmIdentifiers", () => {
-    for (const oid of ["1.3.6.1.5.5.7.6.45", "1.3.6.1.5.5.7.6.48"]) {
+  it("requires absent parameters for all recognized RFC 10073 composite AlgorithmIdentifiers", () => {
+    for (const oid of ["1.3.6.1.5.5.7.6.39", "1.3.6.1.5.5.7.6.45", "1.3.6.1.5.5.7.6.48"]) {
       expect(ALGORITHM_IDENTIFIER_REGISTRY.resolveIdentifier({ oid })?.signatureAlgorithm.oid).toBe(oid);
       expect(ALGORITHM_IDENTIFIER_REGISTRY.resolveIdentifier(
         { oid, parameters: Uint8Array.of(5, 0) },
