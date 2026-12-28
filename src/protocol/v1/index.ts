@@ -9,3 +9,11 @@ export type {
   PAdESVerifyOptions,
   PAdESVerificationReport,
 } from "./types.js";
+
+export type {
+  PAdESHybridSigner,
+  PAdESHybridSignOptions,
+  PAdESHybridSignResult,
+  PAdESHybridVerifyOptions,
+  PAdESHybridVerificationReport,
+} from "./types.js";
