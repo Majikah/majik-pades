@@ -1378,23 +1378,34 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
     label: string,
   ): readonly SignatureProvider[] | undefined => {
     if (candidate === undefined) return undefined;
-    const values = readDenseDataArray(
-      candidate,
-      label,
-      SECURITY_LIMITS.maxCollectionItems,
-      false,
-    );
+    const values = readDenseDataArray(candidate, label, SECURITY_LIMITS.maxCollectionItems, false);
     if (values === undefined) return undefined;
     return Object.freeze(values.map((provider: unknown) => {
-      if (
-        typeof provider !== "object" ||
-        provider === null ||
-        typeof Reflect.get(provider, "verify") !== "function" ||
-        typeof Reflect.get(provider, "sign") !== "function"
-      ) {
+      if (typeof provider !== "object" || provider === null) {
         throw new TypeError(label + " contains an invalid SignatureProvider.");
       }
-      return provider as SignatureProvider;
+      let id: unknown;
+      let algorithm: unknown;
+      let sign: unknown;
+      let verify: unknown;
+      try {
+        id = Reflect.get(provider, "id");
+        algorithm = Reflect.get(provider, "algorithm");
+        sign = Reflect.get(provider, "sign");
+        verify = Reflect.get(provider, "verify");
+      } catch (error: unknown) {
+        throw new TypeError(label + " provider could not be inspected.", { cause: error });
+      }
+      if (typeof id !== "string" || id.trim().length === 0 || typeof sign !== "function" || typeof verify !== "function" || typeof algorithm !== "object" || algorithm === null) {
+        throw new TypeError(label + " contains an invalid SignatureProvider.");
+      }
+      const safeAlgorithm = copyIdentifier(algorithm as AlgorithmIdentifier);
+      return Object.freeze({
+        id,
+        algorithm: safeAlgorithm,
+        sign: (sign as SignatureProvider["sign"]).bind(provider),
+        verify: (verify as SignatureProvider["verify"]).bind(provider),
+      });
     }));
   };
   const copyTrustProvider = (
@@ -1402,14 +1413,21 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
     label: string,
   ): PAdESVerifyOptions["trustProvider"] => {
     if (candidate === undefined) return undefined;
-    if (
-      typeof candidate !== "object" ||
-      candidate === null ||
-      typeof Reflect.get(candidate, "validate") !== "function"
-    ) {
+    if (typeof candidate !== "object" || candidate === null) {
       throw new TypeError(label + " must implement TrustProvider.validate.");
     }
-    return candidate as NonNullable<PAdESVerifyOptions["trustProvider"]>;
+    let validate: unknown;
+    try {
+      validate = Reflect.get(candidate, "validate");
+    } catch (error: unknown) {
+      throw new TypeError(label + " could not be inspected.", { cause: error });
+    }
+    if (typeof validate !== "function") {
+      throw new TypeError(label + " must implement TrustProvider.validate.");
+    }
+    return Object.freeze({
+      validate: (validate as NonNullable<PAdESVerifyOptions["trustProvider"]>["validate"]).bind(candidate),
+    });
   };
   const validationTime = value.validationTime;
   if (
