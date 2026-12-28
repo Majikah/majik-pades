@@ -249,19 +249,26 @@ export class PAdESBaselineService {
         "The selected digest implementation returned an invalid output length.",
       );
     }
-    if (signature.length > SECURITY_LIMITS.maxPdfContentsBytes) {
-      throw new RangeError("Signature provider output exceeds the package hard signature byte ceiling.");
-    }
     const certificateHash = hashSha256(certificate);
     const attributes = createPadesSignedAttributes(digest, certificateHash);
     const signedAttributes = encodeSignedAttributesForSignature(
       attributes,
       this.#codec,
     );
-    const signature = await signer.provider.sign(
-      signedAttributes,
+    const signatureResult = await signer.provider.sign(
+      new Uint8Array(signedAttributes),
       signer.keyReference,
     );
+    if (
+      !(signatureResult instanceof Uint8Array) ||
+      signatureResult.length === 0 ||
+      signatureResult.length > SECURITY_LIMITS.maxPdfContentsBytes
+    ) {
+      throw new RangeError(
+        "SignatureProvider must return non-empty signature bytes within the package hard signature byte ceiling.",
+      );
+    }
+    const signature = new Uint8Array(signatureResult);
     if (!(signature instanceof Uint8Array) || signature.length === 0) {
       throw new TypeError(
         "SignatureProvider returned an empty or invalid signature value.",
@@ -269,9 +276,9 @@ export class PAdESBaselineService {
     }
     if (
       !(await signer.provider.verify(
-        signedAttributes,
-        signature,
-        metadata.publicKey,
+        new Uint8Array(signedAttributes),
+        new Uint8Array(signature),
+        new Uint8Array(metadata.publicKey),
       ))
     ) {
       throw new TypeError(
