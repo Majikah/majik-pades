@@ -6,7 +6,7 @@ Engineering instructions for contributors and automated coding agents working in
 
 - This repository is architecture-first. Do not claim an implementation exists until source code and conformance tests have been added.
 - The product goal is standards-compliant PDF signing and validation, not a new proprietary PDF signature format.
-- Read MASTERPLAN.md, ROADMAP.md, CHECKLIST.md, and the design specification under docs/superpowers/specs/ before implementing a subsystem.
+- Read MASTERPLAN.md, ROADMAP.md, CHECKLIST.md, the approved design specifications under docs/superpowers/specs/, and the applicable implementation plan under docs/superpowers/plans/ before implementing a subsystem.
 - Follow the applicable ETSI, ISO, and IETF references in docs/standards/references.md.
 
 ## Cryptographic boundaries
