@@ -91,7 +91,8 @@ function requireExactlyOneAttribute(
   diagnostics: { code: string; message: string }[],
 ): void {
   const matching = attributes.filter((attribute) => attribute.oid === oid);
-  if (matching.length !== 1 || matching[0].values.length !== 1) {
+  const attribute = matching.length === 1 ? matching[0] : undefined;
+  if (attribute === undefined || attribute.values.length !== 1) {
     diagnostics.push({
       code: `CMS_ATTRIBUTE_${oid}`,
       message: `CMS signed attributes must contain exactly one ${oid} attribute with one value.`,

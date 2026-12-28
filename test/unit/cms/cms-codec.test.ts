@@ -89,6 +89,20 @@ describe("CMS SignedData codec and PAdES structure policy", () => {
     expect(() => countCmsSignerInfos(padded, strictAsn1Codec)).toThrow(/padding/);
   });
 
+  it("reports missing mandatory signed attributes without throwing", () => {
+    const signer = {
+      ...createSigner(),
+      signedAttributes: Object.freeze([]),
+    };
+    const result = validatePadesCmsStructure(createSignedData([signer]));
+    const diagnosticCodes = result.diagnostics.map((item) => item.code);
+
+    expect(result.valid).toBe(false);
+    expect(diagnosticCodes).toContain("CMS_ATTRIBUTE_" + CMS_OIDS.attributeContentType);
+    expect(diagnosticCodes).toContain("CMS_ATTRIBUTE_" + CMS_OIDS.attributeMessageDigest);
+    expect(diagnosticCodes).toContain("CMS_ATTRIBUTE_" + CMS_OIDS.attributeSigningCertificateV2);
+  });
+
   it("rejects multiple SignerInfos for a single PAdES PDF signature", () => {
     const signer = createSigner();
     const decoded = decodeCmsSignedData(

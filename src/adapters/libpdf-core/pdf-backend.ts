@@ -119,7 +119,7 @@ interface LibPdfDocument {
   save(options?: { readonly incremental?: boolean }): Promise<Uint8Array>;
 }
 
-interface LibPdfLibrary {
+export interface LibPdfLibrary {
   readonly PDF: {
     load(
       bytes: Uint8Array,
@@ -333,7 +333,7 @@ export class LibPdfBackend implements PdfBackend {
     );
     const gap: PdfContentsGap = {
       start: contentsPayloadOffset - 1,
-      end: contentsPayloadOffset + contentsMarkerBytes.length + 1,
+      end: contentsPayloadOffset + (contentsCapacity * 2) + 1,
     };
     const byteRange = createPdfByteRange(appendedDocument.length, gap);
     const byteRangeText = formatByteRange(byteRange);
