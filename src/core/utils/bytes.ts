@@ -26,8 +26,9 @@ export function concatBytes(
   ) {
     throw new RangeError("maxBytes must be within the shared utility byte ceiling.");
   }
+  const byteParts: readonly Uint8Array[] = parts;
   let total = 0;
-  for (const part of parts) {
+  for (const part of byteParts) {
     if (!(part instanceof Uint8Array)) {
       throw new TypeError("Every byte part must be a Uint8Array.");
     }
@@ -38,7 +39,7 @@ export function concatBytes(
   }
   const output = new Uint8Array(total);
   let offset = 0;
-  for (const part of parts) {
+  for (const part of byteParts) {
     output.set(part, offset);
     offset += part.byteLength;
   }
