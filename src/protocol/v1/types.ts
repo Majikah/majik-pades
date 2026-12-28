@@ -1,4 +1,6 @@
+import type { MajikKey } from "@majikah/majik-key";
 import type { PAdESProfileId } from "../../core/pades/profiles.js";
+import type { SIGNATURE_PROFILE_PADES_ED25519_MLDSA65, PADES_HYBRID_SIGNATURE_PROFILE_ID } from "../../core/pades/hybrid-profile.js";
 import type { SignatureProvider } from "../../core/crypto/signer-provider.js";
 import type {
   SigningKeyReference,
@@ -108,4 +110,66 @@ export interface PAdESVerificationReport {
   readonly signatureAlgorithm?: AlgorithmIdentifier;
   readonly digestAlgorithm?: AlgorithmIdentifier;
   readonly diagnostics: readonly PAdESDiagnostic[];
+}
+
+
+/**
+ * One Majik Key account and the two matching X.509 certificates required by
+ * the serial Ed25519 + ML-DSA-65 PAdES hybrid workflow.
+ */
+export interface PAdESHybridSigner {
+  /** Unlocked account containing both KeyId.ED25519 and KeyId.ML_DSA_65. */
+  readonly account: MajikKey;
+  /** Each certificate must bind the corresponding standalone public key. */
+  readonly certificates: Readonly<{
+    /** Certificate whose SubjectPublicKeyInfo is Ed25519. */
+    readonly ed25519: Uint8Array;
+    /** Certificate whose SubjectPublicKeyInfo is ML-DSA-65. */
+    readonly mlDsa65: Uint8Array;
+  }>;
+}
+
+/** Component options must use the same B-B or B-T profile and distinct field names. */
+export interface PAdESHybridSignOptions {
+  /** Ed25519 signing configuration. */
+  readonly ed25519: PAdESSignOptions;
+  /** ML-DSA-65 signing configuration. */
+  readonly mlDsa65: PAdESSignOptions;
+}
+
+/** Result of the two-revision MajikPAdES hybrid signing operation. */
+export interface PAdESHybridSignResult {
+  /** Final PDF after both signatures have been appended. */
+  readonly document: Uint8Array;
+  /** Stable hybrid orchestration profile identifier. */
+  readonly profile: typeof PADES_HYBRID_SIGNATURE_PROFILE_ID;
+  /** Exact Majik Key slots required by this profile. */
+  readonly requiredKeyIds: typeof SIGNATURE_PROFILE_PADES_ED25519_MLDSA65;
+  /** Individual ordinary PAdES signature results in signing order. */
+  readonly signatures: Readonly<{
+    /** First signature and first incremental PDF revision. */
+    readonly ed25519: PAdESSignResult;
+    /** Second signature and later incremental PDF revision. */
+    readonly mlDsa65: PAdESSignResult;
+  }>;
+}
+
+/** Verification options identifying the two required hybrid signature fields. */
+export interface PAdESHybridVerifyOptions extends PAdESVerifyOptions {
+  /** Field containing the Ed25519 signature. */
+  readonly ed25519FieldName: string;
+  /** Field containing the ML-DSA-65 signature. */
+  readonly mlDsa65FieldName: string;
+}
+
+/** Independent component reports and their fail-closed combined result. */
+export interface PAdESHybridVerificationReport {
+  /** Stable hybrid orchestration profile identifier. */
+  readonly profile: typeof PADES_HYBRID_SIGNATURE_PROFILE_ID;
+  /** Ed25519 PAdES signature result. */
+  readonly ed25519: PAdESVerificationReport;
+  /** ML-DSA-65 PAdES signature result. */
+  readonly mlDsa65: PAdESVerificationReport;
+  /** Valid only when both required signatures are valid. */
+  readonly overall: VerificationStatus;
 }
