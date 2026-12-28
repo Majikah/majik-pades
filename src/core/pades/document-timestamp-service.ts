@@ -494,6 +494,7 @@ function snapshotTimestampPdfInspection(input: PdfDocumentSnapshot, documentLeng
   if (typeof value.pdfVersion !== "string" || value.pdfVersion.length === 0 || value.pdfVersion.length > 16 || !Number.isSafeInteger(value.byteLength) || value.byteLength !== documentLength || !Number.isSafeInteger(value.revisionCount) || (value.revisionCount as number) < 1 || (value.revisionCount as number) > SECURITY_LIMITS.maxPdfIndirectObjects || typeof value.encrypted !== "boolean") {
     throw new TypeError("PdfBackend.inspect returned an invalid document snapshot.");
   }
+  if (!Array.isArray(value.signatures)) throw new TypeError("PdfBackend.inspect must return a signatures array.");
   const signatures = readTimestampArray(value.signatures, "PDF signatures", false) ?? Object.freeze([]);
   const safeSignatures: PdfSignatureSnapshot[] = signatures.map((candidate: unknown) => {
     const signature = readTimestampDataRecord(candidate, ["fieldName", "subFilter", "byteRange", "contents", "signerInfoCount", "revision", "fieldLock", "docMdpPermission"], "PDF signature snapshot");
@@ -532,6 +533,7 @@ function snapshotTimestampPdfInspection(input: PdfDocumentSnapshot, documentLeng
       revision: timestamp.revision as number,
     });
   }));
+  if (!Array.isArray(value.fields)) throw new TypeError("PdfBackend.inspect must return a fields array.");
   const fields = readTimestampArray(value.fields, "PDF fields", false) ?? Object.freeze([]);
   const safeFields = Object.freeze(fields.map((field: unknown) => createPdfSignatureFieldOptions(field as Parameters<typeof createPdfSignatureFieldOptions>[0])));
   return Object.freeze({
@@ -643,13 +645,15 @@ function snapshotTimestampCertificateProvider(input: CertificateProvider): Certi
     const result = await inspectRaw(safe);
     if (typeof result !== "object" || result === null) throw new TypeError("CertificateProvider.inspect returned invalid metadata.");
     const metadata = readTimestampDataRecord(result, ["subject", "issuer", "serialNumber", "notBefore", "notAfter", "publicKeyAlgorithm", "publicKey", "keyUsage", "isCa", "issuerNameDer", "subjectKeyIdentifier", "subjectNameDer", "extendedKeyUsage", "extendedKeyUsageCritical"], "CertificateMetadata");
-    if (typeof metadata.subject !== "string" || metadata.subject.length === 0 || metadata.subject.length > 4096 || typeof metadata.issuer !== "string" || metadata.issuer.length === 0 || metadata.issuer.length > 4096 || !(metadata.notBefore instanceof Date) || !Number.isFinite(metadata.notBefore.getTime()) || !(metadata.notAfter instanceof Date) || !Number.isFinite(metadata.notAfter.getTime()) || metadata.notAfter.getTime() <= metadata.notBefore.getTime()) throw new TypeError("CertificateProvider returned invalid certificate identity or validity metadata.");
+    if (typeof metadata.subject !== "string" || metadata.subject.length === 0 || metadata.subject.length > 4096 || typeof metadata.issuer !== "string" || metadata.issuer.length === 0 || metadata.issuer.length > 4096 || /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/.test(metadata.subject + metadata.issuer) || !(metadata.notBefore instanceof Date) || !Number.isFinite(metadata.notBefore.getTime()) || !(metadata.notAfter instanceof Date) || !Number.isFinite(metadata.notAfter.getTime()) || metadata.notAfter.getTime() <= metadata.notBefore.getTime()) throw new TypeError("CertificateProvider returned invalid certificate identity or validity metadata.");
     const serialNumber = readTimestampBytes(metadata.serialNumber, "Certificate serial number", 128);
     const publicKey = readTimestampBytes(metadata.publicKey, "Certificate public key", SECURITY_LIMITS.maxAsn1Bytes);
     const algorithm = readTimestampDataRecord(metadata.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo algorithm");
     if (typeof algorithm.oid !== "string" || algorithm.oid.length === 0 || algorithm.oid.length > 256 || (algorithm.parameters !== undefined && (!(algorithm.parameters instanceof Uint8Array) || algorithm.parameters.length > SECURITY_LIMITS.maxAsn1Bytes))) throw new TypeError("Certificate public-key algorithm metadata is invalid.");
     const keyUsage = readTimestampArray(metadata.keyUsage, "Certificate keyUsage", true)!;
     if (keyUsage.length > 32 || keyUsage.some(value => typeof value !== "string" || value.length === 0 || value.length > 64)) throw new TypeError("Certificate keyUsage metadata is invalid.");
+    if (metadata.isCa !== undefined && typeof metadata.isCa !== "boolean") throw new TypeError("Certificate isCa metadata must be boolean.");
+    if (metadata.extendedKeyUsageCritical !== undefined && typeof metadata.extendedKeyUsageCritical !== "boolean") throw new TypeError("Certificate extendedKeyUsageCritical metadata must be boolean.");
     return Object.freeze({
       subject: metadata.subject,
       issuer: metadata.issuer,
