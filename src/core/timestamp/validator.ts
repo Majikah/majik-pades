@@ -382,6 +382,13 @@ export async function validateTimeStampToken(
     if (!signedAttributes) {
       throw new TypeError("RFC 3161 TSA SignerInfo must contain signed attributes.");
     }
+    const seenAttributeOids = new Set<string>();
+    for (const attribute of signedAttributes) {
+      if (seenAttributeOids.has(attribute.oid)) {
+        throw new TypeError("RFC 3161 TSA signed attributes must not repeat an attribute type.");
+      }
+      seenAttributeOids.add(attribute.oid);
+    }
     if (signedData.digestAlgorithms[0]!.oid !== signer.digestAlgorithm.oid ||
         !parametersAreAbsentOrNull(signedData.digestAlgorithms[0]!.parameters) ||
         !parametersAreAbsentOrNull(signer.digestAlgorithm.parameters)) {
@@ -440,7 +447,7 @@ export async function validateTimeStampToken(
       throw new TypeError("RFC 3161 SignerIdentifier does not identify the certificate in SigningCertificate.");
     }
     const metadata = tsaCertificate.metadata;
-    if (metadata.isCa !== false) {
+    if (metadata.isCa === true) {
       throw new TypeError("RFC 3161 TSA certificate must be an end-entity certificate with BasicConstraints CA:FALSE.");
     }
     if (!metadata.keyUsage.includes("digitalSignature") &&
