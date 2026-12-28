@@ -1,0 +1,2 @@
+# Pinned independent PDF signature validator/signing provider for E2E interoperability.
+pyHanko==0.37.0

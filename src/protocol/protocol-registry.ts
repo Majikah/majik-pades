@@ -19,6 +19,10 @@ export class ProtocolHandlerRegistry {
         typeof handler.sign !== "function" ||
         typeof handler.verify !== "function" ||
         (handler.signHybrid !== undefined && typeof handler.signHybrid !== "function") ||
+        (handler.createCertificateSigningRequest !== undefined &&
+          typeof handler.createCertificateSigningRequest !== "function") ||
+        (handler.signerFromKey !== undefined &&
+          typeof handler.signerFromKey !== "function") ||
         (handler.verifyHybrid !== undefined && typeof handler.verifyHybrid !== "function")
       )
         throw new MajikPAdESError(
@@ -33,12 +37,19 @@ export class ProtocolHandlerRegistry {
       const sign: PAdESProtocolHandler["sign"] = handler.sign.bind(handler);
       const verify: PAdESProtocolHandler["verify"] =
         handler.verify.bind(handler);
+      const createCertificateSigningRequest =
+        handler.createCertificateSigningRequest?.bind(handler);
+      const signerFromKey = handler.signerFromKey?.bind(handler);
       const signHybrid = handler.signHybrid?.bind(handler);
       const verifyHybrid = handler.verifyHybrid?.bind(handler);
       const snapshot: PAdESProtocolHandler = Object.freeze({
         version: handler.version,
         sign,
         verify,
+        ...(createCertificateSigningRequest === undefined
+          ? {}
+          : { createCertificateSigningRequest }),
+        ...(signerFromKey === undefined ? {} : { signerFromKey }),
         ...(signHybrid === undefined ? {} : { signHybrid }),
         ...(verifyHybrid === undefined ? {} : { verifyHybrid }),
       });

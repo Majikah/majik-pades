@@ -57,7 +57,11 @@ import {
   createSigningCertificateV2Attribute,
   encodeSignedAttributesForSignature,
 } from "../../../src/core/cms/attributes.js";
-import { encodeCmsSignedData } from "../../../src/core/cms/codec.js";
+import {
+  decodeCmsSignedData,
+  encodeCmsSignedData,
+  getDerElementLength,
+} from "../../../src/core/cms/codec.js";
 import {
   CMS_OIDS,
   type CmsAttribute,
@@ -504,6 +508,60 @@ describe("PAdES Baseline B-B service", () => {
 
 
 
+  it("accepts RFC 5754 SHA-512 digest AlgorithmIdentifiers with NULL parameters", async () => {
+    const backend = new MemoryPdfBackend();
+    const service = new PAdESBaselineService(
+      backend,
+      new MemoryCertificateProvider(),
+      { now: () => new Date("2026-12-28T00:00:00.000Z") },
+    );
+    const signed = await service.sign(
+      new TextEncoder().encode("%PDF-1.7\n"),
+      signer,
+      signOptions,
+    );
+    const snapshot = await backend.inspect(signed.document);
+    const signature = snapshot.signatures[0];
+    if (!signature) throw new Error("The memory PDF backend did not return its signature.");
+    const cmsLength = getDerElementLength(signature.contents);
+    const signedData = decodeCmsSignedData(
+      signature.contents.subarray(0, cmsLength),
+      strictAsn1Codec,
+    );
+    const nullParameters = primitive(UNIVERSAL.null, new Uint8Array());
+    const withNullParameters: CmsSignedData = Object.freeze({
+      ...signedData,
+      digestAlgorithms: Object.freeze(signedData.digestAlgorithms.map((algorithm) =>
+        Object.freeze({ ...algorithm, parameters: nullParameters }),
+      )),
+      signerInfos: Object.freeze(signedData.signerInfos.map((item) =>
+        Object.freeze({
+          ...item,
+          digestAlgorithm: Object.freeze({
+            ...item.digestAlgorithm,
+            parameters: nullParameters,
+          }),
+        }),
+      )),
+    });
+    const cmsWithNullParameters = encodeCmsSignedData(
+      withNullParameters,
+      strictAsn1Codec,
+    );
+    const compatibleDocument = embedPdfContents(
+      signed.document,
+      { start: signature.byteRange[1], end: signature.byteRange[2] },
+      cmsWithNullParameters,
+    );
+    const reports = await service.verify(compatibleDocument, {
+      signatureProviders: [signatureProvider],
+    });
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.pdfIntegrity).toBe("valid");
+    expect(reports[0]?.cryptographicSignature).toBe("valid");
+    expect(reports[0]?.profileConformance).toBe("valid");
+    expect(reports[0]?.overall).toBe("valid");
+  });
   it("detects changes to bytes covered by the PDF ByteRange", async () => {
     const backend = new MemoryPdfBackend();
     const service = new PAdESBaselineService(
