@@ -149,7 +149,7 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 ### Still required before Stage 4 can be closed
 
 - [ ] Run `npm ci`, `npm run type-safety`, `npm run typecheck`, `npm test`, `npm run build`, `npm run package:smoke`, and `npm run check` on Node.js 22.12.0+; record actual output.
-- [ ] Add and run retry-count/fresh-nonce regression tests for transient TSA transport failures.
+- [ ] Execute the authored retry-count/fresh-nonce regression test for transient TSA transport failures.
 - [ ] Validate against a live RFC 3161 TSA using a real TSA certificate, certificate chain, and production trust policy.
 - [ ] Run real LibPDF-backed B-T signing and verification fixtures; prove timestamp-token bytes fit the configured Contents reservation and prior PDF revisions remain byte-for-byte preserved.
 - [ ] Verify B-T PDFs in both directions with exact-version Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator covering ETSI EN 319 142-1 V1.3.1. Record exact products, builds, OS, algorithms, profile, trust configuration, direction, and evidence.
