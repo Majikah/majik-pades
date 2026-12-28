@@ -46,7 +46,7 @@ export function validatePdfByteRange(
   if (revisionLength > SECURITY_LIMITS.maxPdfDocumentBytes) {
     throw new RangeError("PDF revision exceeds the hard document byte ceiling.");
   }
-  if (!(byteRange instanceof Array) || byteRange.length !== 4 || byteRange.some((value) => !Number.isSafeInteger(value) || value < 0)) {
+  if (!Array.isArray(byteRange) || byteRange.length !== 4 || byteRange.some((value) => !Number.isSafeInteger(value) || value < 0)) {
     throw new TypeError("PDF ByteRange must contain four non-negative safe integers.");
   }
   const [firstOffset, firstLength, secondOffset, secondLength] = byteRange;
