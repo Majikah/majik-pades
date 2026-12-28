@@ -44,7 +44,7 @@ RFC 9882 specifies pure-mode ML-DSA for CMS signed attributes and requires SHA-5
 - Majik Signature remains responsible for the standalone Ed25519 and ML-DSA-65 low-level signature handlers.
 - MajikPAdES owns the hybrid orchestration, certificate pairing, PAdES baseline eligibility, CMS integration, PDF incremental revisions, and combined verification.
 - No Majik Key or Majik Signature source changes or package releases are required.
-- RFC 10073 composite OIDs .39, .45 and .48 remain separate algorithm identifiers and are not used by this profile.
+- RFC 10073 composite OIDs .39, .45 and .48 remain separate algorithm identifiers and are not used by this profile. The .45 ML-DSA-65 + ECDSA P-256 composite retains separate PAdES profile eligibility; its implementation remains blocked by the absence of a released dedicated Majik Key composite key and Majik Signature handler.
 
 ## Interoperability status
 
