@@ -513,18 +513,30 @@ async function requestWithTimeout(
   requestDer: Uint8Array,
   timeoutMs: number,
 ): Promise<Uint8Array> {
+  if (!(requestDer instanceof Uint8Array) || requestDer.length === 0 || requestDer.length > SECURITY_LIMITS.maxTsaRequestBytes) {
+    throw new RangeError("RFC 3161 TimeStampReq exceeds the package hard byte ceiling.");
+  }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("RFC 3161 document timestamp request timed out."));
+    }, timeoutMs);
+  });
   try {
-    return await provider.timestamp(requestDer, {
-      timeoutMs,
-      signal: controller.signal,
-    });
+    const response = await Promise.race([
+      Promise.resolve().then(() => provider.timestamp(new Uint8Array(requestDer), { timeoutMs, signal: controller.signal })),
+      timeout,
+    ]);
+    if (!(response instanceof Uint8Array) || response.length === 0 || response.length > SECURITY_LIMITS.maxTsaResponseBytes) {
+      throw new RangeError("RFC 3161 TimeStampResp must be non-empty bytes within the package hard response limit.");
+    }
+    return new Uint8Array(response);
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
-
 function assertZeroPadding(contents: Uint8Array, derLength: number): void {
   if (derLength <= 0 || derLength > contents.length) {
     throw new TypeError(
