@@ -77,9 +77,9 @@ const PUBLIC_KEY = new Uint8Array(
 );
 const PUBLIC_KEY_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 const COMPOSITE_P256_KEY_ID =
-  "pq:composite-ml-dsa-65-ecdsa-p256" as keyof typeof KEY_ALGORITHMS;
+  "pq:composite-ml-dsa-65-ecdsa-p256" as unknown as keyof typeof KEY_ALGORITHMS;
 const COMPOSITE_P256_KEY_ID_VALUE =
-  "pq:composite-ml-dsa-65-ecdsa-p256" as KeyId;
+  "pq:composite-ml-dsa-65-ecdsa-p256" as unknown as KeyId;
 const COMPOSITE_P256_OID = "1.3.6.1.5.5.7.6.45";
 
 const publicKeyObject = createPublicKey({
