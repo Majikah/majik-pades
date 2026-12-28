@@ -211,7 +211,6 @@ export class PAdESLongTermValidationService {
       ...(options.allowExperimentalAlgorithms === undefined
         ? {}
         : { allowExperimentalAlgorithms: options.allowExperimentalAlgorithms }),
-      ...(options.ed25519FieldName === undefined ? {} : { ed25519FieldName: options.ed25519FieldName }),
     };
     const baseReports = await this.#baseline.verify(document, baselineOptions);
     const reportByField = indexReports(baseReports);
