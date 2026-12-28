@@ -3,7 +3,7 @@ import {KEY_ALGORITHMS,KeyId} from "@majikah/majik-key";
 import type {SignatureHandler,SignatureHandlerRegistry} from "@majikah/majik-signature";
 import {MajikSignatureAdapter} from "../../../src/adapters/majik-signature/signer-provider.js";
 import {ALGORITHM_IDENTIFIER_REGISTRY} from "../../../src/core/crypto/algorithm-registry.js";
-import type {KeyProvider} from "../../../src/core/crypto/key-provider.js";
+import type {KeyProvider,SigningKeyReference} from "../../../src/core/crypto/key-provider.js";
 describe("MajikSignatureAdapter",()=>{
  it("passes exact CMS input bytes to the public low-level handler",async()=>{
   const definition=KEY_ALGORITHMS[KeyId.ED25519]!;
@@ -13,7 +13,7 @@ describe("MajikSignatureAdapter",()=>{
   const registry={get:(id:string)=>id===KeyId.ED25519?handler:undefined,list:()=>[handler]} as unknown as SignatureHandlerRegistry;
   const keyProvider:KeyProvider={
    getPublicKey:vi.fn(async()=>new Uint8Array([1])),
-   withPrivateKey:vi.fn(async(_ref,use)=>use(new Uint8Array([2,3])))
+   withPrivateKey:async <T>(_reference:SigningKeyReference,use:(privateKey:Uint8Array)=>Promise<T>):Promise<T>=>use(new Uint8Array([2,3]))
   };
   const adapter=new MajikSignatureAdapter(keyProvider,ALGORITHM_IDENTIFIER_REGISTRY,registry);
   const provider=adapter.require(KeyId.ED25519);
