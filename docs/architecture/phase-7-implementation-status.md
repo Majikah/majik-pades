@@ -11,17 +11,18 @@
 | Composite | OID | Intended use | PAdES status in this implementation |
 |---|---|---|---|
 | id-MLDSA65-ECDSA-P256-SHA512 | 1.3.6.1.5.5.7.6.45 | ML-DSA-65 + ECDSA P-256 | Mapped and permitted by the baseline PAdES profile registry, subject to certificate/key binding and a matching released handler |
+| id-MLDSA44-Ed25519-SHA512 | 1.3.6.1.5.5.7.6.39 | ML-DSA-44 + Ed25519 | Recognized for parsing; no PAdES signing eligibility |
 | id-MLDSA65-Ed25519-SHA512 | 1.3.6.1.5.5.7.6.48 | ML-DSA-65 + Ed25519 | Recognized for parsing; no PAdES signing eligibility |
 
-ETSI TS 119 312 V2.2.1 Table 3.3 recommends the ML-DSA-65 + ECDSA P-256/P-384 combinations for CAdES, XAdES, and PAdES. Ed25519 + ML-DSA-65 is listed as a general-purpose composite and is not treated as the PAdES-recommended hybrid. The existing Ed25519 + ML-DSA-87 separate-key profile is not a standardized composite and must never be relabelled with either OID.
+ETSI TS 119 312 V2.2.1 Table 3.3 recommends the ML-DSA-65 + ECDSA P-256/P-384 combinations for CAdES, XAdES, and PAdES. RFC 10073 Section 10.4 separately recommends ML-DSA-44 + Ed25519 for performance- and bandwidth-sensitive general-purpose applications, and ML-DSA-65 + Ed25519 for a different general-purpose security-strength use case. Neither Ed25519 composite is enabled as a PAdES signing profile here. The existing Ed25519 + ML-DSA-87 separate-key profile is not a standardized composite and must never be relabelled with either OID.
 
 ## PAdES source implementation
 
 ### Algorithm and certificate mapping
 
 - Registers the RFC 10073 P-256 composite OID 1.3.6.1.5.5.7.6.45 for both the CMS signature AlgorithmIdentifier and the X.509 SubjectPublicKeyInfo algorithm.
-- Registers the Ed25519 composite OID 1.3.6.1.5.5.7.6.48 for recognition only.
-- Requires absent AlgorithmIdentifier parameters for both composite OIDs.
+- Registers the ML-DSA-44 + Ed25519 OID 1.3.6.1.5.5.7.6.39 and ML-DSA-65 + Ed25519 OID 1.3.6.1.5.5.7.6.48 for recognition only.
+- Requires absent AlgorithmIdentifier parameters for all three recognized composite OIDs (.39, .45, and .48).
 - Selects SHA-512 for CMS digestAlgorithms and SignerInfo.digestAlgorithm for the composite.
 - Permits the P-256 composite through the same B-B/B-T/B-LT/B-LTA eligibility path used by the baseline service; leaves standalone ML-DSA and the Ed25519 composite disallowed for PAdES signing.
 - Relies on the existing certificate SubjectPublicKeyInfo equality check, signature-provider AlgorithmIdentifier equality check, and public-key binding check.
@@ -30,6 +31,7 @@ ETSI TS 119 312 V2.2.1 Table 3.3 recommends the ML-DSA-65 + ECDSA P-256/P-384 co
 
 - Reuses the existing CMS encoder and PAdES baseline service; a composite is represented as one signature algorithm and one combined signature value, not as multiple signer records.
 - Adds a CMS structure regression test asserting one SignerInfo, one SHA-512 digestAlgorithms entry equal to the SignerInfo digestAlgorithm, the .45 composite OID, absent parameters, and the combined signature value.
+- Adds a separate generic CMS structure round-trip for `.39`, confirming one SignerInfo, SHA-512, and absent parameters without granting it PAdES signing eligibility.
 - Adds a capability-gated end-to-end test that creates a dedicated composite key through Majik Key, signs through the Majik Signature registry, and signs/verifies a PAdES B-B document through the normal provider interface.
 
 ## Cross-repository dependencies
