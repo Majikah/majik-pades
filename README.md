@@ -68,7 +68,7 @@ See:
 
 The high-level facade follows the static-and-instance convention used by Majik Signature. Pass a PDF as the Majik Signature FileLike type (Blob, File, Uint8Array, or ArrayBuffer) and pass the unlocked MajikKey account directly. Supply the matching end-entity X.509 certificate as a FileLike value:
 
-    import { MajikKey, KeyId } from "@majikah/majik-key";
+    import { KeyId } from "@majikah/majik-key";
     import { MajikPAdES } from "@majikah/majik-pades";
 
     const result = await MajikPAdES.sign(pdfFile, unlockedKey, {

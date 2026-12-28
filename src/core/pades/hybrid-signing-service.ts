@@ -253,6 +253,9 @@ export class PAdESHybridSigningService {
       throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
     }
 
+    const keyProvider = new MajikKeyAdapter(account);
+    const references = keyProvider.hybridReferences();
+
     const safeOptions = readHybridOptions(options);
     if (!safeOptions.certificates || !safeOptions.ed25519 || !safeOptions.mlDsa65) {
       throw new TypeError(
@@ -289,11 +292,6 @@ export class PAdESHybridSigningService {
       throw new TypeError("PDF document must be non-empty.");
     }
 
-    const keyProvider = new MajikKeyAdapter(account);
-    const allowExperimental =
-      edOptions.allowExperimentalAlgorithms === true &&
-      mlOptions.allowExperimentalAlgorithms === true;
-    const references = keyProvider.hybridReferences(allowExperimental);
     const signatures = new MajikSignatureAdapter(
       keyProvider,
       ALGORITHM_IDENTIFIER_REGISTRY,

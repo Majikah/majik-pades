@@ -196,6 +196,15 @@ export function createPAdESSignOptions(
   }
 
   const timestamp = values.timestamp as PAdESBaselineSignOptions["timestamp"];
+  if (values.profile === "B-T" && timestamp === undefined) {
+    throw new TypeError(
+      "PAdES B-T signing requires an explicit RFC 3161 TSA and trust configuration.",
+    );
+  }
+  if (values.profile === "B-B" && timestamp !== undefined) {
+    throw new TypeError("Timestamp options are only valid when signing PAdES B-T.");
+  }
+
   return Object.freeze({
     profile: values.profile,
     field,
