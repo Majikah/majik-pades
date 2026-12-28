@@ -37,7 +37,7 @@ export const DEFAULT_CMS_DECODE_LIMITS: Asn1Limits = Object.freeze({
 function assertBoundedArray(
   value: unknown,
   name: string,
-  maximum = SECURITY_LIMITS.maxCollectionItems,
+  maximum: number = SECURITY_LIMITS.maxCollectionItems,
 ): asserts value is readonly unknown[] {
   if (!Array.isArray(value) || value.length > maximum) {
     throw new RangeError("CMS " + name + " must be an array within the configured item limit.");
