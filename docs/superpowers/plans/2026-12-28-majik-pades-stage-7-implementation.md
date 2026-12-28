@@ -8,7 +8,7 @@ Add standards-defined, algorithm-level Composite ML-DSA support to the PAdES pip
 
 The PAdES-recommended Phase 7 composite is RFC 10073 id-MLDSA65-ECDSA-P256-SHA512 (OID 1.3.6.1.5.5.7.6.45). ETSI TS 119 312 V2.2.1 Table 3.3 recommends ML-DSA-65 with ECDSA P-256/P-384 for CAdES/XAdES/PAdES.
 
-RFC 10073 id-MLDSA65-Ed25519-SHA512 (OID 1.3.6.1.5.5.7.6.48) is a separate general-purpose hybrid. It may be exposed by Majik Key and Majik Signature, and recognized by the CMS/X.509 mapping, but it is not permitted as a PAdES signing algorithm by this implementation.
+RFC 10073 id-MLDSA44-Ed25519-SHA512 (OID 1.3.6.1.5.5.7.6.39) and id-MLDSA65-Ed25519-SHA512 (OID 1.3.6.1.5.5.7.6.48) are separate general-purpose hybrids. RFC 10073 Section 10.4 recommends ML-DSA-44 + Ed25519 for performance- and bandwidth-sensitive applications. Both may be exposed by Majik Key and Majik Signature and recognized by the CMS/X.509 mapping, but neither is permitted as a PAdES signing algorithm by this implementation.
 
 The existing Majik Signature default pair (Ed25519 + ML-DSA-87) remains two separate signatures/keys in the native multi-algorithm API. It is not a standardized composite and must not be re-encoded under either RFC 10073 OID.
 
@@ -25,7 +25,8 @@ The existing Majik Signature default pair (Ed25519 + ML-DSA-87) remains two sepa
 ### RFC 10082 CMS
 
 - One CMS SignerInfo per PDF signature.
-- One composite signature AlgorithmIdentifier: OID 1.3.6.1.5.5.7.6.45.
+- One composite signature AlgorithmIdentifier for PAdES signing: OID 1.3.6.1.5.5.7.6.45.
+- General-purpose CMS/X.509 recognition only: OID 1.3.6.1.5.5.7.6.39 and OID 1.3.6.1.5.5.7.6.48; they remain outside the permitted PAdES signing profile list.
 - AlgorithmIdentifier parameters absent.
 - SignedData.digestAlgorithms contains SHA-512.
 - SignerInfo.digestAlgorithm is the same SHA-512 identifier.
@@ -50,7 +51,7 @@ The existing Majik Signature default pair (Ed25519 + ML-DSA-87) remains two sepa
 
 ## Current source status
 
-PAdES OID/parameter mappings, ETSI eligibility, CMS one-SignerInfo coverage, and a capability-gated end-to-end signing/verification test are authored in the Phase 7 branch. The upstream key and handler PRs remain open; MajikPAdES still pins the currently released packages. Therefore the end-to-end test has not yet been activated or executed.
+PAdES OID/parameter mappings, ETSI eligibility, CMS one-SignerInfo coverage for the PAdES profile, generic CMS recognition coverage for the ML-DSA-44 composite, and a capability-gated end-to-end signing/verification test are authored in the Phase 7 branch. The upstream key and handler PRs remain open; MajikPAdES still pins the currently released packages. Therefore the end-to-end test has not yet been activated or executed.
 
 ## Exit criteria
 
