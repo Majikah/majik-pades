@@ -61,8 +61,12 @@ Certificate issuance is not part of MajikPAdES. The library consumes certificate
 
 ## Time, revocation, and validation evidence
 
-- **RFC 3161** — Time-Stamp Protocol (TSP).
+- **RFC 3161** — Time-Stamp Protocol (TSP), including TimeStampReq, TimeStampResp, TSTInfo, nonce, policy, and TSA certificate requirements.
   - https://www.rfc-editor.org/rfc/rfc3161.html
+- **RFC 5816** — ESSCertIDv2 and SHA-256 certificate identifiers for CAdES/CMS signing-certificate attributes.
+  - https://www.rfc-editor.org/rfc/rfc5816.html
+- **ETSI EN 319 122-1 V1.3.1** — CAdES signature-time-stamp unsigned attribute and token requirements.
+  - https://www.etsi.org/deliver/etsi_en/319100_319199/31912201/01.03.01_60/en_31912201v010301p.pdf
 - **RFC 6960** — Online Certificate Status Protocol (OCSP).
   - https://www.rfc-editor.org/rfc/rfc6960.html
 - **RFC 5280** — Certificate path and CRL validation.

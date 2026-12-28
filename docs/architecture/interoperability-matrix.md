@@ -8,7 +8,7 @@ This is the authoritative record of source implementation and independently test
 |---|---|---:|---|---|
 | PAdES B-B signing | ETSI EN 319 142-1 V1.3.1 | 3 | Source implemented in PR #7; runtime validation pending | None |
 | PAdES B-B verification | ETSI EN 319 142-1 V1.3.1 | 3 | Source implemented in PR #7; runtime validation pending | None |
-| PAdES B-T | ETSI EN 319 142-1 V1.3.1 / RFC 3161 | 4 | Not implemented | None |
+| PAdES B-T | ETSI EN 319 142-1 V1.3.1 / RFC 3161 | 4 | Source submitted in PR #8; runtime/live-TSA validation pending | None |
 | PAdES B-LT | ETSI EN 319 142-1 V1.3.1 | 5 | Not implemented | None |
 | PAdES B-LTA | ETSI EN 319 142-1 V1.3.1 | 6 | Not implemented | None |
 | Sequential signatures | ISO 32000 / ETSI EN 319 142-1 | 3+ | Not implemented | None |

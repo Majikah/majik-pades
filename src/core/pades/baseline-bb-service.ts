@@ -12,7 +12,11 @@ import type { PdfBackend } from "../pdf/pdf-backend.js";
 import { extractPdfSignedBytes } from "../pdf/byte-range.js";
 import type { PreparedPdfSignature, PdfSignatureSnapshot } from "../pdf/types.js";
 import { evaluatePAdESBaselineBB, PADES_CADES_DETACHED_SUBFILTER } from "./baseline-bb.js";
-import type { PAdESSigner, PAdESSignOptions, PAdESSignResult, PAdESVerifyOptions, PAdESVerificationReport } from "../../protocol/v1/types.js";
+import { evaluatePAdESBaselineBT } from "./baseline-bt.js";
+import { createTimeStampRequest, extractTimeStampToken } from "../timestamp/rfc3161.js";
+import { validateTimeStampToken } from "../timestamp/validator.js";
+import { createSignatureTimeStampAttribute } from "../timestamp/attributes.js";
+import type { PAdESSigner, PAdESSignOptions, PAdESSignResult, PAdESTimestampOptions, PAdESVerifyOptions, PAdESVerificationReport } from "../../protocol/v1/types.js";
 import { KEY_ALGORITHMS, KeyId } from "@majikah/majik-key";
 import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import { createPadesSignedAttributes, encodeSignedAttributesForSignature, readMessageDigestAttribute, readSigningCertificateV2Hash } from "../cms/attributes.js";
@@ -61,8 +65,16 @@ export class PAdESBaselineService {
     signer: PAdESSigner,
     options: PAdESSignOptions,
   ): Promise<PAdESSignResult> {
-    if (options.profile !== "B-B") {
+    const isBaselineBT = options.profile === "B-T";
+    if (options.profile !== "B-B" && !isBaselineBT) {
       throw new UnsupportedOperationError("PAdES " + options.profile + " signing");
+    }
+    if (isBaselineBT !== (options.timestamp !== undefined)) {
+      throw new TypeError(
+        isBaselineBT
+          ? "PAdES B-T signing requires an explicit RFC 3161 TSA and trust configuration."
+          : "Timestamp options are only valid when signing PAdES B-T.",
+      );
     }
     if (!(document instanceof Uint8Array) || document.length === 0) {
       throw new TypeError("PDF document must be a non-empty Uint8Array.");
@@ -111,11 +123,11 @@ export class PAdESBaselineService {
     const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(keyId);
     if (
       !mapping ||
-      !mapping.permittedProfiles.includes("B-B") ||
+      !mapping.permittedProfiles.includes(options.profile) ||
       mapping.digestAlgorithms.length !== 1 ||
       !DIGEST_ALGORITHM_REGISTRY.get(mapping.digestAlgorithms[0]!)
     ) {
-      throw new TypeError("The selected Majik Key algorithm has no single registered PAdES B-B digest mapping.");
+      throw new TypeError("The selected Majik Key algorithm has no single registered digest mapping for PAdES " + options.profile + ".");
     }
     const digestAlgorithmOid = mapping.digestAlgorithms[0]!;
     const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.require(digestAlgorithmOid);
@@ -151,6 +163,9 @@ export class PAdESBaselineService {
     if (!(await signer.provider.verify(signedAttributes, signature, metadata.publicKey))) {
       throw new TypeError("SignatureProvider output does not verify with the supplied signer certificate public key.");
     }
+    const timestampAttribute = options.timestamp === undefined
+      ? undefined
+      : await this.#requestSignatureTimestamp(signature, digestAlgorithmOid, options.timestamp);
 
     const certificateValue = this.#codec.decodeDer(signer.certificate, DEFAULT_ASN1_LIMITS);
     const issuerNameDer = metadata.issuerNameDer;
@@ -170,6 +185,9 @@ export class PAdESBaselineService {
       signedAttributes: attributes,
       signatureAlgorithm,
       signature: new Uint8Array(signature),
+      ...(timestampAttribute === undefined
+        ? {}
+        : { unsignedAttributes: Object.freeze([timestampAttribute]) }),
     });
     const signedData: CmsSignedData = Object.freeze({
       version: 1,
@@ -184,14 +202,17 @@ export class PAdESBaselineService {
         cmsValidation.diagnostics.map((item) => item.code).join(", "));
     }
 
-    const profile = evaluatePAdESBaselineBB({
+    const profileInput = {
       subFilter: PADES_CADES_DETACHED_SUBFILTER,
       signedData,
       certificateBindingValid: true,
       certificateKeyMatch: true,
       algorithmAllowed: true,
       messageDigestValid: true,
-    });
+    };
+    const profile = isBaselineBT
+      ? evaluatePAdESBaselineBT({ ...profileInput, timestampStatus: "valid" })
+      : evaluatePAdESBaselineBB(profileInput);
     if (profile.status !== "conformant") {
       throw new TypeError("Generated signature failed PAdES B-B preflight.");
     }
@@ -200,12 +221,84 @@ export class PAdESBaselineService {
     const updatedDocument = await this.#pdf.embedSignature(prepared, cmsDer);
     return Object.freeze({
       document: new Uint8Array(updatedDocument),
-      profile: "B-B",
+      profile: options.profile,
       signatureFieldName: prepared.fieldName,
       signatureAlgorithm: copyIdentifier(signer.provider.algorithm),
       digestAlgorithm: Object.freeze({ oid: digestAlgorithmOid }),
       revision: prepared.revision,
     });
+  }
+
+  async #requestSignatureTimestamp(
+    signature: Uint8Array,
+    digestAlgorithmOid: string,
+    options: PAdESTimestampOptions,
+  ): Promise<import("../cms/types.js").CmsAttribute> {
+    const timeoutMs = options.timeoutMs;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120_000) {
+      throw new RangeError("RFC 3161 TSA timeoutMs must be between 100 and 120000 milliseconds.");
+    }
+    const maxAttempts = options.maxAttempts ?? 1;
+    if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3) {
+      throw new RangeError("RFC 3161 maxAttempts must be an integer from 1 to 3.");
+    }
+    if (options.nonce !== undefined && maxAttempts !== 1) {
+      throw new TypeError("A caller-supplied RFC 3161 nonce cannot be reused across retries.");
+    }
+    if (options.signatureProviders.length === 0 || options.trustAnchors.length === 0) {
+      throw new TypeError("PAdES B-T signing requires TSA signature providers and explicit trust anchors.");
+    }
+
+    let responseDer: Uint8Array | undefined;
+    let request: ReturnType<typeof createTimeStampRequest> | undefined;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      request = createTimeStampRequest({
+        digestAlgorithmOid,
+        messageImprint: createDigest(digestAlgorithmOid, signature),
+        ...(options.policyOid === undefined ? {} : { policyOid: options.policyOid }),
+        ...(attempt === 1 && options.nonce !== undefined
+          ? { nonce: options.nonce }
+          : {}),
+      }, this.#codec);
+      try {
+        responseDer = await requestTsaWithTimeout(
+          options.tsaProvider,
+          request.der,
+          timeoutMs,
+        );
+        break;
+      } catch (error: unknown) {
+        if (attempt === maxAttempts) {
+          throw new TypeError(
+            "RFC 3161 TSA transport failed after " + attempt + " attempt(s): " +
+            errorMessage(error),
+          );
+        }
+      }
+    }
+    if (!responseDer || !request) {
+      throw new TypeError("RFC 3161 TSA did not return a response.");
+    }
+
+    // A malformed or rejected TSA response is not retried: it is protocol evidence,
+    // not a transient transport failure.
+    const token = extractTimeStampToken(responseDer, this.#codec);
+    const validation = await validateTimeStampToken(token, signature, {
+      signatureProviders: options.signatureProviders,
+      certificateProvider: this.#certificates,
+      trustProvider: options.trustProvider,
+      trustAnchors: options.trustAnchors,
+      ...(options.intermediates === undefined ? {} : { intermediates: options.intermediates }),
+      expectedRequest: request,
+      codec: this.#codec,
+    });
+    if (validation.status !== "valid") {
+      throw new TypeError(
+        "RFC 3161 token did not pass signature, imprint, certificate, and trust validation: " +
+        validation.diagnostics.map((item) => item.code + ": " + item.message).join("; "),
+      );
+    }
+    return createSignatureTimeStampAttribute(token, this.#codec);
   }
 
   /** Verify every recognized PDF signature and preserve separate trust/profile results. */
@@ -237,6 +330,8 @@ export class PAdESBaselineService {
     let pdfIntegrity: VerificationStatus = "indeterminate";
     let cryptographicSignature: VerificationStatus = "indeterminate";
     let certificatePath: VerificationStatus = "indeterminate";
+    let timestampStatus: VerificationStatus = "unsupported";
+    let hasTimestampAttributes = false;
     let profileConformance: VerificationStatus = "indeterminate";
     let algorithmAllowed: boolean | undefined;
     let certificateBindingValid: boolean | undefined;
@@ -264,6 +359,10 @@ export class PAdESBaselineService {
       if (!signer) {
         throw new TypeError("PAdES PDF signature must contain exactly one CMS SignerInfo.");
       }
+      const timestampAttributes = (signer.unsignedAttributes ?? []).filter(
+        (attribute) => attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
+      );
+      hasTimestampAttributes = timestampAttributes.length > 0;
 
       signatureAlgorithm = fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec);
       digestAlgorithm = fromCmsAlgorithmIdentifier(signer.digestAlgorithm, this.#codec);
@@ -331,7 +430,7 @@ export class PAdESBaselineService {
           );
         const mappedAllowed = mapping !== undefined &&
           mappedLifecycleAllowed &&
-          mapping.permittedProfiles.includes("B-B") &&
+          mapping.permittedProfiles.includes(hasTimestampAttributes ? "B-T" : "B-B") &&
           mapping.digestAlgorithms.includes(signer.digestAlgorithm.oid) &&
           signer.digestAlgorithm.parameters === undefined &&
           mappedCertificateKeyMatch;
@@ -374,14 +473,72 @@ export class PAdESBaselineService {
         certificatePath = await this.#validateTrust(signerCertificate.der, signerCertificate.metadata, options, addDiagnostic);
       }
 
-      const profileResult = evaluatePAdESBaselineBB({
+      if (hasTimestampAttributes) {
+        timestampStatus = "valid";
+        for (const attribute of timestampAttributes) {
+          if (attribute.values.length !== 1) {
+            timestampStatus = "invalid";
+            addDiagnostic(
+              "SIGNATURE_TIMESTAMP_ATTRIBUTE_CARDINALITY",
+              "Each signature-time-stamp attribute must contain exactly one TimeStampToken value.",
+              "error",
+            );
+            continue;
+          }
+          try {
+            const tokenDer = this.#codec.encodeDer(attribute.values[0]!);
+            const timestampValidation = await validateTimeStampToken(
+              tokenDer,
+              signer.signature,
+              {
+                signatureProviders: options.timestampSignatureProviders ?? [],
+                certificateProvider: this.#certificates,
+                ...(options.timestampTrustProvider === undefined
+                  ? {}
+                  : { trustProvider: options.timestampTrustProvider }),
+                ...(options.timestampTrustAnchors === undefined
+                  ? {}
+                  : { trustAnchors: options.timestampTrustAnchors }),
+                ...(options.timestampIntermediates === undefined
+                  ? {}
+                  : { intermediates: options.timestampIntermediates }),
+                codec: this.#codec,
+              },
+            );
+            if (timestampValidation.status === "invalid") {
+              timestampStatus = "invalid";
+            } else if (timestampValidation.status === "unsupported" &&
+                timestampStatus !== "invalid") {
+              timestampStatus = "unsupported";
+            } else if (timestampValidation.status === "indeterminate" &&
+                timestampStatus === "valid") {
+              timestampStatus = "indeterminate";
+            }
+            for (const item of timestampValidation.diagnostics) {
+              addDiagnostic(item.code, item.message, item.severity);
+            }
+          } catch (error: unknown) {
+            timestampStatus = "invalid";
+            addDiagnostic(
+              "SIGNATURE_TIMESTAMP_VALIDATION_ERROR",
+              errorMessage(error),
+              "error",
+            );
+          }
+        }
+      }
+
+      const profileInput = {
         subFilter: signature.subFilter,
         signedData,
         certificateBindingValid,
         certificateKeyMatch,
         algorithmAllowed,
         messageDigestValid,
-      });
+      };
+      const profileResult = hasTimestampAttributes
+        ? evaluatePAdESBaselineBT({ ...profileInput, timestampStatus })
+        : evaluatePAdESBaselineBB(profileInput);
       profileConformance = profileResult.status === "conformant"
         ? "valid"
         : profileResult.status === "non-conformant"
@@ -407,17 +564,21 @@ export class PAdESBaselineService {
     if (certificatePath === "indeterminate") {
       addDiagnostic("CERTIFICATE_TRUST_NOT_ESTABLISHED", "Certificate trust is indeterminate unless the caller supplies trust anchors, validation time, and a TrustProvider. An embedded signer certificate is not a trust anchor.", "warning");
     }
-    addDiagnostic("REVOCATION_NOT_EVALUATED", "B-B verification does not perform revocation evaluation; no revocation status is asserted.", "info");
-    addDiagnostic("TIMESTAMP_NOT_EVALUATED", "B-B verification does not assert trusted time; RFC 3161 timestamp validation is part of B-T.", "info");
+    addDiagnostic("REVOCATION_NOT_EVALUATED", "This B-B/B-T verifier does not perform revocation evaluation; no revocation status is asserted.", "info");
+    if (!hasTimestampAttributes) {
+      addDiagnostic("TIMESTAMP_NOT_EVALUATED", "No RFC 3161 signature-time-stamp attribute is present; this signature is evaluated as B-B.", "info");
+    }
 
     const overall: VerificationStatus =
       pdfIntegrity === "invalid" ||
       cryptographicSignature === "invalid" ||
-      profileConformance === "invalid"
+      profileConformance === "invalid" ||
+      (hasTimestampAttributes && timestampStatus === "invalid")
         ? "invalid"
         : pdfIntegrity === "valid" &&
             cryptographicSignature === "valid" &&
-            profileConformance === "valid"
+            profileConformance === "valid" &&
+            (!hasTimestampAttributes || timestampStatus === "valid")
           ? "valid"
           : "indeterminate";
 
@@ -427,8 +588,8 @@ export class PAdESBaselineService {
       cryptographicSignature,
       certificatePath,
       revocation: "unsupported",
-      timestamp: "unsupported",
-      profileId: "B-B",
+      timestamp: timestampStatus,
+      profileId: hasTimestampAttributes ? "B-T" : "B-B",
       profileEdition: "ETSI EN 319 142-1 V1.3.1 (2026-11)",
       profileConformance,
       documentModifications,
@@ -607,4 +768,37 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown provider or parsing error.";
+}
+/** Enforce a hard transport timeout while propagating an AbortSignal to the TSA adapter. */
+async function requestTsaWithTimeout(
+  provider: PAdESTimestampOptions["tsaProvider"],
+  requestDer: Uint8Array,
+  timeoutMs: number,
+): Promise<Uint8Array> {
+  const controller = new AbortController();
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((
+    _resolve: (value: never | PromiseLike<never>) => void,
+    reject: (reason: unknown) => void,
+  ) => {
+    timeoutHandle = setTimeout(() => {
+      controller.abort();
+      reject(new Error("RFC 3161 TSA request timed out after " + timeoutMs + " milliseconds."));
+    }, timeoutMs);
+  });
+  try {
+    const response = await Promise.race([
+      Promise.resolve().then(() => provider.timestamp(
+        new Uint8Array(requestDer),
+        { timeoutMs, signal: controller.signal },
+      )),
+      timeout,
+    ]);
+    if (!(response instanceof Uint8Array) || response.length === 0) {
+      throw new TypeError("RFC 3161 TSA transport must return non-empty DER bytes.");
+    }
+    return new Uint8Array(response);
+  } finally {
+    if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+  }
 }

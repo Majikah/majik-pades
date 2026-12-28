@@ -119,7 +119,7 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 
 ### Stage 3 implementation limitations
 
-- Protocol V1 implements PAdES B-B only. B-T timestamp acquisition/validation, B-LT revocation and DSS evidence, and B-LTA archival timestamps remain separate future stages.
+- Stage 3 (PR #7) delivered the B-B source workflow. Stage 4 adds B-T trusted timestamps; B-LT revocation/DSS evidence and B-LTA archival timestamps remain separate future stages.
 - Verification requires caller-supplied signature providers. RSA/ECDSA and other third-party algorithms are not implicitly enabled; external AlgorithmIdentifiers require an explicit caller policy.
 - Certificate-path validation requires an injected TrustProvider, explicit trust anchors, and validation time. Embedded certificates are never trust anchors.
 - Revocation is not evaluated in B-B. No trusted signing time or B-T claim is made.
@@ -130,12 +130,32 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 
 ## Stage 4 — PAdES B-T
 
-- [ ] Implement RFC 3161 request generation.
-- [ ] Validate TSA response, nonce, imprint, policy, and timestamp token.
-- [ ] Validate TSA certificate path under explicit trust policy.
-- [ ] Add signature-time-stamp attribute.
-- [ ] Handle TSA timeout, malformed response, unavailable server, and invalid token.
-- [ ] Verify B-T with an independent validator.
+**Source status:** RFC 3161 signing and verification source, transport adapter, and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Phase 4 is not considered closed until clean runtime checks, live TSA/credential validation, and independent-validator evidence are recorded.
+
+### Implemented in source
+
+- [x] Generate bounded DER RFC 3161 TimeStampReq values with a fresh cryptographic nonce, optional requested policy, validated MessageImprint, and certReq.
+- [x] Parse TimeStampResp status and extract only successful TimeStampTokens.
+- [x] Parse TSTInfo, including policy, messageImprint, serial, GeneralizedTime, Accuracy, nonce, TSA GeneralName, and extensions.
+- [x] Bind the token MessageImprint to the raw CMS SignerInfo.signature octets, and verify the request nonce and requested policy.
+- [x] Validate the token CMS content type, digestAlgorithms, signed contentType/messageDigest attributes, SigningCertificate/SigningCertificateV2 certificate binding, SignerIdentifier, and TSA signature.
+- [x] Require a TSA certificate with critical exclusive id-kp-timeStamping EKU, compatible KeyUsage, validity at genTime, and an explicit TrustProvider/trust-anchor path.
+- [x] Add the signature-time-stamp unsigned CMS attribute while preserving the single SignerInfo and existing incremental PDF Contents workflow.
+- [x] Verify one or more signature-time-stamp attributes and report timestamp status separately from signer certificate trust and cryptographic signature status.
+- [x] Add an HTTPS-first HTTP TSA transport with redirect refusal, media-type checks, bounded streamed responses, and explicit opt-in for insecure development HTTP.
+- [x] Add bounded service timeout/retry handling. Malformed, denied, mismatched, or untrusted tokens fail closed; timeout and TSA/provider outages are not treated as valid time evidence.
+- [x] Add unit coverage for request/response parsing, nonce/policy/imprint mismatches, signature verification, explicit TSA trust, HTTP transport limits, B-T signing/verification, and timeout behavior.
+
+### Still required before Stage 4 can be closed
+
+- [ ] Run `npm ci`, `npm run type-safety`, `npm run typecheck`, `npm test`, `npm run build`, `npm run package:smoke`, and `npm run check` on Node.js 22.12.0+; record actual output.
+- [ ] Execute the authored retry-count/fresh-nonce regression test for transient TSA transport failures.
+- [ ] Validate against a live RFC 3161 TSA using a real TSA certificate, certificate chain, and production trust policy.
+- [ ] Run real LibPDF-backed B-T signing and verification fixtures; prove timestamp-token bytes fit the configured Contents reservation and prior PDF revisions remain byte-for-byte preserved.
+- [ ] Verify B-T PDFs in both directions with exact-version Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator covering ETSI EN 319 142-1 V1.3.1. Record exact products, builds, OS, algorithms, profile, trust configuration, direction, and evidence.
+- [ ] Close inherited Stage 2/3 runtime, parser-resource, real-PDF, real Majik credential, and independent ASN.1/CMS vector gates.
+
+**Implementation evidence:** [Phase 4 implementation status](docs/architecture/phase-4-implementation-status.md), [Stage 4 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-4-implementation.md), and [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 ## Stage 5 — PAdES B-LT
 

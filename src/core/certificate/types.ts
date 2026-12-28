@@ -17,6 +17,12 @@ export interface CertificateMetadata {
   readonly issuerNameDer?: Uint8Array;
   /** SubjectKeyIdentifier extension value when present. */
   readonly subjectKeyIdentifier?: Uint8Array;
+  /** DER-encoded subject Name, used to check the optional RFC 3161 tsa directoryName. */
+  readonly subjectNameDer?: Uint8Array;
+  /** ExtendedKeyUsage purpose OIDs in certificate order. */
+  readonly extendedKeyUsage?: readonly string[];
+  /** Whether the ExtendedKeyUsage extension was marked critical. */
+  readonly extendedKeyUsageCritical?: boolean;
 }
 /** Structured certificate or trust diagnostic. */
 export interface TrustDiagnostic {

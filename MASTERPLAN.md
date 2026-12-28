@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source merged in PR #6; Phase 3 B-B source submitted in PR #7; runtime/security/interoperability verification pending  
+**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source merged in PR #6; Phase 3 B-B source merged in PR #7; Phase 4 B-T source submitted in PR #8; runtime/security/interoperability verification pending  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -123,17 +123,32 @@ Acceptance still required:
 - Test third-party verification providers and each advertised algorithm.
 - Close the inherited Stage 2 parser-resource, PDF fixture, and independent ASN.1/CMS vector gates.
 
-B-B implementation does not include RFC 3161 timestamps, OCSP/CRL acquisition, DSS/VRI augmentation, or archival timestamps. Trust-path validation is caller-policy-driven through an injected TrustProvider, explicit trust anchors, and validation time. B-B does not assert revocation or trusted time. No platform-interoperability or PAdES-conformance claim is made until independent evidence is recorded.
+The Phase 3 B-B implementation does not include OCSP/CRL acquisition, DSS/VRI augmentation, or archival timestamps. Phase 4 adds RFC 3161 signature timestamps for B-T. Signer and TSA trust paths remain caller-policy-driven through injected TrustProviders and explicit trust anchors; timestamp-token validation evaluates TSA trust at genTime. B-B itself does not assert revocation or trusted time. No platform-interoperability or PAdES-conformance claim is made until independent evidence is recorded.
 
 See [Phase 3 implementation status](docs/architecture/phase-3-implementation-status.md), [Stage 3 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-3-implementation.md), and [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 ### Stage 4 — Trusted time (B-T)
 
-Deliver:
-- RFC 3161 TSA client/provider interface.
-- Signature timestamp attribute.
-- Timestamp-token validation.
-- Failure, timeout, malformed response, and untrusted TSA handling.
+**Implementation status:** Source implementation and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Stage 4 remains open pending clean runtime checks, live TSA/real credential validation, real PDF fixtures, and independent-validator evidence.
+
+Delivered in source:
+- RFC 3161 DER TimeStampReq construction, TimeStampResp status handling, and TSTInfo parsing.
+- Fresh nonce, optional TSA policy, bounded digest/MessageImprint and strict response correlation.
+- Timestamp-token CMS validation, including signed contentType/messageDigest, SigningCertificate/SigningCertificateV2, SignerIdentifier, and TSA signature verification.
+- TSA certificate purpose enforcement: critical exclusive id-kp-timeStamping EKU, KeyUsage, and certificate validity at genTime.
+- Caller-supplied TSA TrustProvider and explicit trust anchors; embedded TSA certificates are never anchors.
+- CAdES signature-time-stamp unsigned attribute creation, B-T signing preflight, B-T verification, and separate timestamp/trust reporting.
+- HTTPS-first bounded HTTP TSA transport with redirect refusal, response media-type/size checks, timeout, and bounded transient transport retries.
+- Unit and service regression tests for token parsing/verification, policy/nonce/imprint handling, trust outages, transport bounds, B-T signing/verification, and timeout behavior.
+
+Still required:
+- Execute npm clean-install, strong typing, typecheck, tests, build, package smoke, and aggregate checks on Node.js 22.12.0+.
+- Execute the authored retry-count/fresh-nonce regression test and exercise live TSA failure modes.
+- Validate using real TSA certificates/chains, real Majik credentials, and real LibPDF-backed PDFs.
+- Verify bidirectional B-T compatibility with version-pinned Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator for the target ETSI EN 319 142-1 V1.3.1 edition.
+- Record exact algorithms, builds, OS, PDF profiles, trust inputs, directions, and evidence in the interoperability matrix.
+
+See [Phase 4 implementation status](docs/architecture/phase-4-implementation-status.md) and the [Stage 4 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-4-implementation.md).
 
 ### Stage 5 — Long-term validation (B-LT)
 

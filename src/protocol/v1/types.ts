@@ -3,6 +3,8 @@ import type { SignatureProvider } from "../../core/crypto/signer-provider.js";
 import type { SigningKeyReference, KeyProvider } from "../../core/crypto/key-provider.js";
 import type { AlgorithmIdentifier } from "../../core/crypto/algorithm-identifiers.js";
 import type { TrustProvider } from "../../core/certificate/trust-provider.js";
+import type { TsaProvider } from "../../core/timestamp/tsa-provider.js";
+import type { TimestampOptions } from "../../core/timestamp/types.js";
 import type { PdfSignatureFieldOptions } from "../../core/pdf/types.js";
 import type {
   PAdESDiagnostic,
@@ -21,9 +23,20 @@ export interface PAdESSigner {
   readonly keyProvider: KeyProvider;
 }
 
+/** Explicit RFC 3161 transport, signature-verification, and TSA trust policy for B-T. */
+export interface PAdESTimestampOptions extends TimestampOptions {
+  readonly tsaProvider: TsaProvider;
+  /** Public verification providers for TSA token signatures. */
+  readonly signatureProviders: readonly SignatureProvider[];
+  /** Explicit certificate-path validator and trust anchors for the TSA certificate. */
+  readonly trustProvider: TrustProvider;
+  readonly trustAnchors: readonly Uint8Array[];
+  readonly intermediates?: readonly Uint8Array[];
+}
+
 /** Options for a PAdES signing operation. */
 export interface PAdESSignOptions {
-  /** Only B-B is implemented in protocol V1. */
+  /** B-B, or B-T when a complete RFC 3161 timestamp policy is supplied. */
   readonly profile: PAdESProfileId;
   /** Required visible or invisible signature-widget placement. */
   readonly field: PdfSignatureFieldOptions;
@@ -31,6 +44,8 @@ export interface PAdESSignOptions {
   readonly contentsCapacity?: number;
   /** Permit a Majik Key experimental algorithm only with explicit opt-in. */
   readonly allowExperimentalAlgorithms?: boolean;
+  /** Required for B-T; prohibited for B-B. */
+  readonly timestamp?: PAdESTimestampOptions;
 }
 
 /** Result of a PDF signing operation. */
@@ -62,6 +77,12 @@ export interface PAdESVerifyOptions {
    */
   readonly additionalPermittedAlgorithms?: readonly AlgorithmIdentifier[];
   readonly allowExperimentalAlgorithms?: boolean;
+  /** TSA token signature verifiers; timestamps are never trusted from embedded certificates alone. */
+  readonly timestampSignatureProviders?: readonly SignatureProvider[];
+  /** Explicit trust path policy for timestamp-authority certificates. */
+  readonly timestampTrustProvider?: TrustProvider;
+  readonly timestampTrustAnchors?: readonly Uint8Array[];
+  readonly timestampIntermediates?: readonly Uint8Array[];
 }
 
 /**
