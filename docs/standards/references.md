@@ -39,6 +39,8 @@ This file records the normative standards baseline for MajikPAdES. A cited stand
 
 ## Certificates, PKIX, and CMS algorithm identifiers
 
+- **RFC 2986** — PKCS #10: Certification Request Syntax Specification. Defines the signed CertificationRequestInfo containing the requester's subject name and public key, plus proof of possession and optional attributes; the request is submitted to a CA for certificate issuance.
+  - https://www.rfc-editor.org/rfc/rfc2986.html
 - **RFC 5280** — Internet X.509 Public Key Infrastructure certificate and CRL profile.
   - https://www.rfc-editor.org/rfc/rfc5280.html
 - **RFC 3279** — Algorithms and Identifiers for the Internet X.509 Public Key Infrastructure Certificate and CRL Profile.
@@ -60,7 +62,7 @@ This file records the normative standards baseline for MajikPAdES. A cited stand
   - https://www.rfc-editor.org/rfc/rfc10082.html
   - CMS encodes each composite as one signature AlgorithmIdentifier in one SignerInfo. Parameters are absent. The CMS digest for .39, .45, and .48 is SHA-512 per RFC 10082 Table 1. Do not split the composite into separate SignerInfo entries or substitute a private algorithm identifier.
 
-Certificate issuance is not part of MajikPAdES. The library consumes certificates and delegates issuance to MajikX509 or another PKI. A standardized OID does not itself imply Majik Key support, PAdES eligibility, or application interoperability.
+MajikPAdES can create PKCS#10 certificate signing requests from unlocked Majik Key slots, but it does not issue X.509 certificates or act as a CA. The issuing CA owns the certificate issuer DN, serial number, validity interval, certificate signature, and trust chain. The library consumes CA-issued certificates and can delegate issuance to MajikX509 or another PKI. A standardized OID does not itself imply Majik Key support, PAdES eligibility, or application interoperability.
 
 ## Time, revocation, and validation evidence
 

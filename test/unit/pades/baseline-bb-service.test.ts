@@ -67,7 +67,7 @@ import { RFC3161_OIDS } from "../../../src/core/timestamp/rfc3161.js";
 import type { TsaProvider } from "../../../src/core/timestamp/tsa-provider.js";
 import type {
   PAdESSigner,
-  PAdESSignOptions,
+  PAdESBaselineSignOptions,
 } from "../../../src/protocol/v1/types.js";
 
 const keyPair = generateKeyPairSync("ed25519");
@@ -454,7 +454,7 @@ function createTimestampResponse(
   ]);
   return strictAsn1Codec.encodeDer(response);
 }
-const signOptions: PAdESSignOptions = Object.freeze({
+const signOptions: PAdESBaselineSignOptions = Object.freeze({
   profile: "B-B",
   field: Object.freeze({
     name: "Signature1",
@@ -603,7 +603,7 @@ describe("PAdES Baseline B-B service", () => {
       timeoutMs: 5000,
       maxAttempts: 2,
     });
-    const options: PAdESSignOptions = Object.freeze({
+    const options: PAdESBaselineSignOptions = Object.freeze({
       ...signOptions,
       profile: "B-T",
       timestamp: timestampOptions,
@@ -733,7 +733,7 @@ describe("PAdES Baseline B-B service", () => {
       new MemoryCertificateProvider(),
       { now: () => new Date("2026-12-28T00:00:00.000Z") },
     );
-    const options: PAdESSignOptions = Object.freeze({
+    const options: PAdESBaselineSignOptions = Object.freeze({
       ...signOptions,
       profile: "B-T",
       timestamp: Object.freeze({

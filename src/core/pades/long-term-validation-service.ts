@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { equalBytes } from "../utils/bytes.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type {
   PAdESValidationMaterial,
@@ -971,11 +972,3 @@ function sha256(bytes: Uint8Array): Uint8Array {
   return new Uint8Array(createHash("sha256").update(bytes).digest());
 }
 
-function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index]! ^ right[index]!;
-  }
-  return difference === 0;
-}

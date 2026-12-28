@@ -33,6 +33,9 @@ import type {
   VerificationStatus,
 } from "../validation/types.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
+import { readPlainDataRecord, readDenseDataArray } from "../security/untrusted-input.js";
+import { errorToMessage } from "../utils/errors.js";
+import { assertPdfContentsZeroPadding } from "../pdf/contents.js";
 
 const DEFAULT_TIMESTAMP_CAPACITY = 64 * 1024;
 const MAX_TIMESTAMP_CAPACITY = 16 * 1024 * 1024;
@@ -161,7 +164,7 @@ export class PAdESDocumentTimeStampService {
             "RFC 3161 document timestamp transport failed after " +
               attempt +
               " attempt(s): " +
-              errorMessage(error),
+              errorToMessage(error, "Unknown RFC 3161 document timestamp error."),
           );
         }
       }
@@ -258,7 +261,7 @@ export class PAdESDocumentTimeStampService {
         { start: timestamp.byteRange[1], end: timestamp.byteRange[2] },
       );
       const derLength = getDerElementLength(timestamp.contents);
-      assertZeroPadding(timestamp.contents, derLength);
+      assertPdfContentsZeroPadding(timestamp.contents, derLength, "Document timestamp Contents");
       const token = timestamp.contents.subarray(0, derLength);
       const readDssValidationData = this.#pdf.readDssValidationData;
       const validationData: PdfDssValidationData =
@@ -329,7 +332,7 @@ export class PAdESDocumentTimeStampService {
           Object.freeze({
             code: "DOCUMENT_TIMESTAMP_INVALID",
             severity: "error" as const,
-            message: errorMessage(error),
+            message: errorToMessage(error, "Unknown RFC 3161 document timestamp error."),
           }),
         ]),
       });
@@ -417,59 +420,17 @@ function createUniqueFieldName(
   return candidate;
 }
 
-function readTimestampDataRecord(
+function readTimestampArray(
   input: unknown,
-  allowed: readonly string[],
   label: string,
-): Readonly<Record<string, unknown>> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new TypeError(label + " must be a plain object.");
-  }
-  let prototype: object | null;
-  let descriptors: PropertyDescriptorMap;
-  try {
-    prototype = Object.getPrototypeOf(input) as object | null;
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError(label + " could not be inspected safely.", { cause: error });
-  }
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError(label + " must be a plain object.");
-  }
-  const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (typeof key !== "string" || !allowed.includes(key)) {
-      throw new TypeError(label + " contains an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError(label + " must not contain accessors.");
-    }
-    result[key] = descriptor.value;
-  }
-  return Object.freeze(result);
-}
-
-function readTimestampArray(input: unknown, label: string, required: boolean): readonly unknown[] | undefined {
-  if (input === undefined && !required) return undefined;
-  if (!Array.isArray(input) || input.length > SECURITY_LIMITS.maxCollectionItems || (required && input.length === 0)) {
-    throw new RangeError(label + " must be a non-empty or optional bounded array.");
-  }
-  const array: readonly unknown[] = input;
-  const descriptors: Record<string, PropertyDescriptor> = Object.getOwnPropertyDescriptors(array);
-  const keys = Reflect.ownKeys(array);
-  if (keys.length !== array.length + 1 || !keys.includes("length")) {
-    throw new TypeError(label + " must not contain sparse or custom array properties.");
-  }
-  const values: unknown[] = [];
-  for (let index = 0; index < array.length; index += 1) {
-    const descriptor = descriptors[String(index)];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError(label + " must not contain accessor elements or holes.");
-    }
-    values.push(descriptor.value);
-  }
-  return Object.freeze(values);
+  required: boolean,
+): readonly unknown[] | undefined {
+  return readDenseDataArray(
+    input,
+    label,
+    SECURITY_LIMITS.maxCollectionItems,
+    required,
+  );
 }
 
 function snapshotCertificateBytes(input: unknown, label: string, required: boolean): readonly Uint8Array[] | undefined {
@@ -491,14 +452,14 @@ function readTimestampBytes(input: unknown, label: string, maximum: number, allo
 }
 
 function snapshotTimestampPdfInspection(input: PdfDocumentSnapshot, documentLength: number): PdfDocumentSnapshot {
-  const value = readTimestampDataRecord(input, ["pdfVersion", "byteLength", "revisionCount", "encrypted", "signatures", "documentTimeStamps", "fields"], "PdfDocumentSnapshot");
+  const value = readPlainDataRecord(input, ["pdfVersion", "byteLength", "revisionCount", "encrypted", "signatures", "documentTimeStamps", "fields"], "PdfDocumentSnapshot");
   if (typeof value.pdfVersion !== "string" || value.pdfVersion.length === 0 || value.pdfVersion.length > 16 || !Number.isSafeInteger(value.byteLength) || value.byteLength !== documentLength || !Number.isSafeInteger(value.revisionCount) || (value.revisionCount as number) < 1 || (value.revisionCount as number) > SECURITY_LIMITS.maxPdfIndirectObjects || typeof value.encrypted !== "boolean") {
     throw new TypeError("PdfBackend.inspect returned an invalid document snapshot.");
   }
   if (!Array.isArray(value.signatures)) throw new TypeError("PdfBackend.inspect must return a signatures array.");
   const signatures = readTimestampArray(value.signatures, "PDF signatures", false) ?? Object.freeze([]);
   const safeSignatures: PdfSignatureSnapshot[] = signatures.map((candidate: unknown) => {
-    const signature = readTimestampDataRecord(candidate, ["fieldName", "subFilter", "byteRange", "contents", "signerInfoCount", "revision", "fieldLock", "docMdpPermission"], "PDF signature snapshot");
+    const signature = readPlainDataRecord(candidate, ["fieldName", "subFilter", "byteRange", "contents", "signerInfoCount", "revision", "fieldLock", "docMdpPermission"], "PDF signature snapshot");
     if (typeof signature.fieldName !== "string" || signature.fieldName.length === 0 || signature.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || typeof signature.subFilter !== "string" || signature.subFilter.length === 0 || signature.subFilter.length > 128 || signature.signerInfoCount !== 1 || !Number.isSafeInteger(signature.revision) || (signature.revision as number) < 1 || (signature.revision as number) > (value.revisionCount as number)) {
       throw new TypeError("PDF signature snapshot is invalid or outside supported limits.");
     }
@@ -518,7 +479,7 @@ function snapshotTimestampPdfInspection(input: PdfDocumentSnapshot, documentLeng
   if (safeSignatures.length > SECURITY_LIMITS.maxPdfSignatures) throw new RangeError("PDF signature count exceeds the package ceiling.");
   const timestamps = readTimestampArray(value.documentTimeStamps, "PDF document timestamps", false);
   const safeTimestamps = timestamps === undefined ? undefined : Object.freeze(timestamps.map((candidate: unknown) => {
-    const timestamp = readTimestampDataRecord(candidate, ["fieldName", "subFilter", "byteRange", "contents", "revision"], "PDF document timestamp snapshot");
+    const timestamp = readPlainDataRecord(candidate, ["fieldName", "subFilter", "byteRange", "contents", "revision"], "PDF document timestamp snapshot");
     if (typeof timestamp.fieldName !== "string" || timestamp.fieldName.length === 0 || timestamp.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || timestamp.subFilter !== "ETSI.RFC3161" || !Number.isSafeInteger(timestamp.revision) || (timestamp.revision as number) < 1 || (timestamp.revision as number) > (value.revisionCount as number)) {
       throw new TypeError("PDF document timestamp snapshot is invalid.");
     }
@@ -549,7 +510,7 @@ function snapshotTimestampPdfInspection(input: PdfDocumentSnapshot, documentLeng
 }
 
 function snapshotTimestampDss(input: PdfDssValidationData): PdfDssValidationData {
-  const value = readTimestampDataRecord(input, ["certificates", "ocspResponses", "crls"], "PDF DSS validation data");
+  const value = readPlainDataRecord(input, ["certificates", "ocspResponses", "crls"], "PDF DSS validation data");
   let totalBytes = 0;
   let totalItems = 0;
   const copyCollection = (candidate: unknown, label: string): readonly Uint8Array[] => {
@@ -676,11 +637,11 @@ function snapshotTimestampCertificateProvider(input: CertificateProvider): Certi
     const safe = readTimestampBytes(certificate, "X.509 certificate", 1024 * 1024);
     const result = await inspectRaw(safe);
     if (typeof result !== "object" || result === null) throw new TypeError("CertificateProvider.inspect returned invalid metadata.");
-    const metadata = readTimestampDataRecord(result, ["subject", "issuer", "serialNumber", "notBefore", "notAfter", "publicKeyAlgorithm", "publicKey", "keyUsage", "isCa", "issuerNameDer", "subjectKeyIdentifier", "subjectNameDer", "extendedKeyUsage", "extendedKeyUsageCritical"], "CertificateMetadata");
+    const metadata = readPlainDataRecord(result, ["subject", "issuer", "serialNumber", "notBefore", "notAfter", "publicKeyAlgorithm", "publicKey", "keyUsage", "isCa", "issuerNameDer", "subjectKeyIdentifier", "subjectNameDer", "extendedKeyUsage", "extendedKeyUsageCritical"], "CertificateMetadata");
     if (typeof metadata.subject !== "string" || metadata.subject.length === 0 || metadata.subject.length > 4096 || typeof metadata.issuer !== "string" || metadata.issuer.length === 0 || metadata.issuer.length > 4096 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(metadata.subject + metadata.issuer) || !(metadata.notBefore instanceof Date) || !Number.isFinite(metadata.notBefore.getTime()) || !(metadata.notAfter instanceof Date) || !Number.isFinite(metadata.notAfter.getTime()) || metadata.notAfter.getTime() <= metadata.notBefore.getTime()) throw new TypeError("CertificateProvider returned invalid certificate identity or validity metadata.");
     const serialNumber = readTimestampBytes(metadata.serialNumber, "Certificate serial number", 128);
     const publicKey = readTimestampBytes(metadata.publicKey, "Certificate public key", SECURITY_LIMITS.maxAsn1Bytes);
-    const algorithm = readTimestampDataRecord(metadata.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo algorithm");
+    const algorithm = readPlainDataRecord(metadata.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo algorithm");
     if (typeof algorithm.oid !== "string" || algorithm.oid.length === 0 || algorithm.oid.length > 256 || (algorithm.parameters !== undefined && (!(algorithm.parameters instanceof Uint8Array) || algorithm.parameters.length > SECURITY_LIMITS.maxAsn1Bytes))) throw new TypeError("Certificate public-key algorithm metadata is invalid.");
     const keyUsage = readTimestampArray(metadata.keyUsage, "Certificate keyUsage", true)!;
     if (keyUsage.length > 32 || keyUsage.some(value => typeof value !== "string" || value.length === 0 || value.length > 64)) throw new TypeError("Certificate keyUsage metadata is invalid.");
@@ -756,7 +717,7 @@ function snapshotTimestampProviders(input: unknown): readonly SignatureProvider[
     if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
       throw new TypeError("Document timestamp SignatureProvider has an invalid contract.");
     }
-    const identifier = readTimestampDataRecord(algorithm, ["oid", "parameters"], "Document timestamp SignatureProvider AlgorithmIdentifier");
+    const identifier = readPlainDataRecord(algorithm, ["oid", "parameters"], "Document timestamp SignatureProvider AlgorithmIdentifier");
     if (typeof identifier.oid !== "string" || (identifier.parameters !== undefined && !(identifier.parameters instanceof Uint8Array))) {
       throw new TypeError("Document timestamp SignatureProvider AlgorithmIdentifier is malformed.");
     }
@@ -781,7 +742,7 @@ function snapshotTimestampTrustProvider(input: unknown): TrustProvider {
 }
 
 function snapshotVerifyOptions(input: PAdESDocumentTimeStampVerifyOptions): PAdESDocumentTimeStampVerifyOptions {
-  const value = readTimestampDataRecord(input, [
+  const value = readPlainDataRecord(input, [
     "signatureProviders", "trustProvider", "trustAnchors", "intermediates",
     "tsaProvider", "timeoutMs", "maxAttempts", "nonce", "policyOid",
     "fieldName", "digestAlgorithmOid", "contentsCapacity",
@@ -798,7 +759,7 @@ function snapshotVerifyOptions(input: PAdESDocumentTimeStampVerifyOptions): PAdE
 }
 
 function snapshotCreateOptions(input: PAdESDocumentTimeStampOptions): PAdESDocumentTimeStampOptions {
-  const value = readTimestampDataRecord(input, [
+  const value = readPlainDataRecord(input, [
     "signatureProviders", "trustProvider", "trustAnchors", "intermediates",
     "tsaProvider", "timeoutMs", "maxAttempts", "nonce", "policyOid",
     "fieldName", "digestAlgorithmOid", "contentsCapacity",
@@ -987,27 +948,5 @@ async function requestWithTimeout(
     if (timer !== undefined) clearTimeout(timer);
   }
 }
-function assertZeroPadding(contents: Uint8Array, derLength: number): void {
-  if (derLength <= 0 || derLength > contents.length) {
-    throw new TypeError(
-      "Document timestamp Contents does not contain a complete DER token.",
-    );
-  }
-  for (let index = derLength; index < contents.length; index += 1) {
-    if (contents[index] !== 0) {
-      throw new TypeError(
-        "Document timestamp Contents padding must consist only of zero octets.",
-      );
-    }
-  }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Unknown RFC 3161 document timestamp error.";
-}
-
-
 Object.freeze(PAdESDocumentTimeStampService.prototype);
 Object.freeze(PAdESDocumentTimeStampService);

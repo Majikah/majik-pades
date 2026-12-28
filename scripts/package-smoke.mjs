@@ -16,6 +16,19 @@ assert.equal(typeof root.NodeX509CertificateProvider,"function");
 assert.equal(typeof root.evaluatePAdESBaselineBB,"function");
 assert.equal(typeof profiles.requirePAdESProfile,"function");
 assert.equal(typeof utils.concatBytes,"function");
+assert.equal(typeof utils.normalizeToBytes,"function");
+assert.equal(typeof utils.createPAdESSignOptions,"function");
+assert.equal(typeof utils.buildPAdESSignedAttributes,"function");
+assert.equal(typeof utils.parseCmsSignedData,"function");
+assert.equal(typeof utils.inspectPAdESDocumentSnapshot,"function");
+assert.equal(typeof utils.planPAdESUpgrade,"function");
+assert.equal(typeof root.MajikPAdES.sign,"function");
+assert.equal(typeof root.MajikPAdES.signHybrid,"function");
+assert.equal(typeof root.MajikPAdES.createCertificateSigningRequest,"function");
+assert.equal(typeof root.MajikPAdES.signerFromKey,"function");
+assert.equal(typeof root.createPAdESCertificateSigningRequest,"function");
+assert.equal(typeof root.createPAdESHybridSigner,"function");
+assert.equal(typeof root.MajikPAdES.verify,"function");
 assert.equal(typeof asn1.strictAsn1Codec.decodeDer,"function");
 assert.equal(typeof pdf.validatePdfByteRange,"function");
 assert.equal(typeof cms.encodeCmsSignedData,"function");
@@ -29,4 +42,4 @@ for(const path of ["dist/index.js","dist/index.d.ts","dist/core/pades/profiles.j
 "dist/adapters/libpdf-core/index.js","dist/adapters/libpdf-core/index.d.ts"]){
  await access(new URL("../"+path,import.meta.url));
 }
-console.log("MajikPAdES root, profile, utility, ASN.1, PDF, CMS, B-B, X.509, and LibPDF backend exports resolved.");
+console.log("MajikPAdES root, account-first FileLike API, profile, utility, ASN.1, PDF, CMS, X.509, and LibPDF backend exports resolved.");

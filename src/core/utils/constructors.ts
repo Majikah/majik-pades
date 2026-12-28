@@ -1,6 +1,8 @@
 import type { SigningKeyReference } from "../crypto/key-provider.js";
 import type { PdfSignatureFieldOptions } from "../pdf/types.js";
+import type { PAdESBaselineSignOptions, PAdESSignOptions } from "../../protocol/v1/types.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
+import { readPlainDataRecord, readDenseDataArray } from "../security/untrusted-input.js";
 
 /** Validate and create an immutable non-secret key reference. */
 export function createSigningKeyReference(
@@ -26,81 +28,43 @@ export function createSigningKeyReference(
   return Object.freeze({ id, keyId });
 }
 
-/** Read only own data properties from a plain input record; never invoke getters. */
-function readPlainDataRecord(
-  input: unknown,
-  allowedKeys: readonly string[],
-): Readonly<Record<string, unknown>> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new TypeError("A plain options object is required.");
-  }
-  let prototype: object | null;
-  let keys: readonly PropertyKey[];
-  let descriptors: PropertyDescriptorMap;
-  try {
-    prototype = Object.getPrototypeOf(input) as object | null;
-    keys = Reflect.ownKeys(input);
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError("Options object could not be inspected safely.", { cause: error });
-  }
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError("Options must be a plain object.");
-  }
-  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const key of keys) {
-    if (typeof key !== "string" || !allowedKeys.includes(key)) {
-      throw new TypeError("Options contain an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Options must not contain accessor properties.");
-    }
-    values[key] = descriptor.value;
-  }
-  return values;
-}
-
 /** Validate a dense four-number rectangle without invoking array accessors. */
 function readPdfSignatureRect(
   value: unknown,
 ): readonly [number, number, number, number] {
-  if (!Array.isArray(value) || value.length !== 4) {
+  let values: readonly unknown[] | undefined;
+  try {
+    values = readDenseDataArray(value, "Signature field rect", 4, true);
+  } catch (error: unknown) {
+    // Keep the field-specific contract clear when an oversized array has more
+    // than the four permitted coordinates, without relaxing the allocation cap.
+    if (error instanceof RangeError) {
+      throw new TypeError(
+        "Signature field rect must contain exactly four finite coordinates.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+  if (!values || values.length !== 4) {
     throw new TypeError("Signature field rect must contain exactly four finite coordinates.");
   }
-  let descriptors: Record<string, PropertyDescriptor>;
-  let keys: readonly PropertyKey[];
-  try {
-    descriptors = Object.getOwnPropertyDescriptors(value);
-    keys = Reflect.ownKeys(value);
-  } catch (error: unknown) {
-    throw new TypeError("Signature field rect could not be inspected safely.", { cause: error });
-  }
-  for (const key of keys) {
-    if (key === "length") continue;
-    if (typeof key !== "string" || !/^[0-3]$/.test(key)) {
-      throw new TypeError("Signature field rect contains an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Signature field rect must not contain accessor properties.");
-    }
-  }
-  const values: number[] = [];
-  for (let index = 0; index < 4; index += 1) {
-    const descriptor = descriptors[String(index)];
-    const coordinate: unknown = descriptor && "value" in descriptor
-      ? descriptor.value
-      : undefined;
+  const coordinates: number[] = [];
+  for (const coordinate of values) {
     if (typeof coordinate !== "number" || !Number.isFinite(coordinate)) {
       throw new TypeError("Signature field rect must contain four finite coordinates.");
     }
     if (Math.abs(coordinate) > SECURITY_LIMITS.maxPdfCoordinateMagnitude) {
       throw new TypeError("Signature field rect must use bounded coordinates.");
     }
-    values.push(coordinate);
+    coordinates.push(coordinate);
   }
-  return Object.freeze([values[0]!, values[1]!, values[2]!, values[3]!] as const);
+  return Object.freeze([
+    coordinates[0]!,
+    coordinates[1]!,
+    coordinates[2]!,
+    coordinates[3]!,
+  ] as const);
 }
 
 /** Validate and snapshot an immutable visible-signature field specification. */
@@ -114,7 +78,7 @@ export function createPdfSignatureFieldOptions(
     "reason",
     "location",
     "contactInfo",
-  ]);
+  ], "PDF signature field options");
   const name = values.name;
   const page = values.page;
   if (
@@ -160,5 +124,112 @@ export function createPdfSignatureFieldOptions(
     ...(optional.reason === undefined ? {} : { reason: optional.reason }),
     ...(optional.location === undefined ? {} : { location: optional.location }),
     ...(optional.contactInfo === undefined ? {} : { contactInfo: optional.contactInfo }),
+  });
+}
+
+
+/**
+ * Validate and snapshot the public options accepted by MajikPAdES.sign().
+ *
+ * @remarks
+ * This constructor validates only the caller-owned request shape and scalar
+ * fields. FileLike bytes are detached and bounded by normalizeToBytes();
+ * timestamp providers and trust material are snapshotted by their owning
+ * service before asynchronous operations.
+ */
+export function createPAdESSignOptions(
+  input: unknown,
+): PAdESSignOptions {
+  const values = readPlainDataRecord(
+    input,
+    [
+      "profile",
+      "field",
+      "certificate",
+      "keyId",
+      "contentsCapacity",
+      "allowExperimentalAlgorithms",
+      "quantumResistanceRequired",
+      "timestamp",
+    ],
+    "PAdES signing options",
+  );
+
+  if (values.profile !== "B-B" && values.profile !== "B-T") {
+    throw new TypeError("PAdES signing profile must be B-B or B-T.");
+  }
+  if (
+    values.certificate === undefined ||
+    values.certificate === null
+  ) {
+    throw new TypeError("A FileLike signer certificate is required.");
+  }
+
+  const field = createPdfSignatureFieldOptions(
+    values.field as PdfSignatureFieldOptions,
+  );
+  const keyId = values.keyId;
+  if (
+    keyId !== undefined &&
+    (typeof keyId !== "string" ||
+      keyId.length === 0 ||
+      keyId.length > 128 ||
+      /[\u0000-\u001f\u007f]/.test(keyId))
+  ) {
+    throw new TypeError("keyId must be a bounded Majik Key algorithm identifier.");
+  }
+
+  const contentsCapacity = values.contentsCapacity;
+  if (
+    contentsCapacity !== undefined &&
+    (typeof contentsCapacity !== "number" ||
+      !Number.isSafeInteger(contentsCapacity) ||
+      contentsCapacity < 1 ||
+      contentsCapacity > SECURITY_LIMITS.maxPdfContentsBytes)
+  ) {
+    throw new RangeError(
+      "contentsCapacity must be a positive integer within the PDF Contents byte ceiling.",
+    );
+  }
+
+  const allowExperimentalAlgorithms = values.allowExperimentalAlgorithms;
+  if (
+    allowExperimentalAlgorithms !== undefined &&
+    typeof allowExperimentalAlgorithms !== "boolean"
+  ) {
+    throw new TypeError("allowExperimentalAlgorithms must be boolean.");
+  }
+
+  const quantumResistanceRequired = values.quantumResistanceRequired;
+  if (
+    quantumResistanceRequired !== undefined &&
+    typeof quantumResistanceRequired !== "boolean"
+  ) {
+    throw new TypeError("quantumResistanceRequired must be boolean.");
+  }
+
+  const timestamp = values.timestamp as PAdESBaselineSignOptions["timestamp"];
+  if (values.profile === "B-T" && timestamp === undefined) {
+    throw new TypeError(
+      "PAdES B-T signing requires an explicit RFC 3161 TSA and trust configuration.",
+    );
+  }
+  if (values.profile === "B-B" && timestamp !== undefined) {
+    throw new TypeError("Timestamp options are only valid when signing PAdES B-T.");
+  }
+
+  return Object.freeze({
+    profile: values.profile,
+    field,
+    certificate: values.certificate as PAdESSignOptions["certificate"],
+    ...(keyId === undefined ? {} : { keyId: keyId as PAdESSignOptions["keyId"] }),
+    ...(contentsCapacity === undefined ? {} : { contentsCapacity }),
+    ...(allowExperimentalAlgorithms === undefined
+      ? {}
+      : { allowExperimentalAlgorithms }),
+    ...(quantumResistanceRequired === undefined
+      ? {}
+      : { quantumResistanceRequired }),
+    ...(timestamp === undefined ? {} : { timestamp }),
   });
 }

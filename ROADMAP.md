@@ -202,6 +202,20 @@ The two-key profile is MajikPAdES orchestration over existing standalone algorit
 
 Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md and CHECKLIST.md. New algorithms require standards references, explicit OIDs, parameter rules, test vectors, and independent validation evidence before they can be marked supported.
 
+## Public API and DRY consolidation
+
+The pre-release API-consolidation work keeps the existing protocol-versioned services and standards implementation while making the common entry point easier to use:
+
+- MajikPAdES.sign(fileLike, unlockedMajikKey, options) selects an eligible account key and performs the required certificate/key and PAdES policy checks.
+- MajikPAdES.verify(fileLike, options) accepts the same Majik Signature FileLike representations.
+- MajikPAdES.signHybrid(fileLike, unlockedMajikKey, options) takes the account directly, requires both Ed25519 and ML-DSA-65 slots, and keeps their certificates explicit.
+- src/core/utils/index.ts is the only public utility barrel. Pure builders/parsers delegate to the canonical CMS/PDF/profile modules; shared input readers and other repeated helpers live under src/core.
+- High-level helpers return detached, bounded byte inputs before any PDF parser or cryptographic provider receives them.
+
+Certificate enrollment is a separate PKI lifecycle: an unlocked Majik Key slot signs a PKCS#10 CSR, a CA issues the X.509 certificate, and `MajikPAdES.signerFromKey()` verifies and binds the issued DER certificates back to the account. The CSR does not claim to set the CA issuer DN, serial, validity, signature, or trust chain. The resulting hybrid signer is an ephemeral handle; locking its Majik Key account prevents subsequent signing.
+
+The implementation branch includes new unit and integration coverage, but those tests, package smoke, and the aggregate check must still be run locally before the change is considered verified. This consolidation does not change the profile acceptance matrix, claim PAdES conformance, or close the Phase 8 parser-isolation and independent-validator gates.
+
 ## Architecture references and implementation handoff
 
 - [Phase 0 close-out record](docs/architecture/phase-0-closeout.md)

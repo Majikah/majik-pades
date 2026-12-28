@@ -3,17 +3,17 @@ export { MajikPAdESV1 } from "./handler.js";
 export type { MajikPAdESV1Dependencies } from "./handler.js";
 export type {
   PAdESSigner,
+  PAdESBaselineSignOptions,
   PAdESSignOptions,
   PAdESTimestampOptions,
   PAdESSignResult,
   PAdESVerifyOptions,
   PAdESVerificationReport,
-} from "./types.js";
-
-export type {
-  PAdESHybridSigner,
   PAdESHybridSignOptions,
   PAdESHybridSignResult,
+  PAdESHybridSigner,
+  PAdESHybridSignerOptions,
   PAdESHybridVerifyOptions,
   PAdESHybridVerificationReport,
+  FileLike,
 } from "./types.js";

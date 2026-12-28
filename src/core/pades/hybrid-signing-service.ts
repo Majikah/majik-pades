@@ -1,8 +1,7 @@
-import { KeyId } from "@majikah/majik-key";
+import { KeyId, MajikKey } from "@majikah/majik-key";
 import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import type { SignatureHandler } from "@majikah/majik-signature";
-import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
-import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
+import { createPAdESHybridSigner } from "./hybrid-signer.js";
 import type { Asn1Codec } from "../asn1/codec.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
@@ -11,6 +10,8 @@ import type { SigningKeyReference } from "../crypto/key-provider.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
 import type { VerificationStatus } from "../validation/types.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
+import { readPlainDataRecord } from "../security/untrusted-input.js";
+import { normalizeToBytes, type FileLike } from "../utils/file.js";
 import { createPdfSignatureFieldOptions } from "../utils/constructors.js";
 import {
   PADES_HYBRID_SIGNATURE_ALGORITHM_OIDS,
@@ -20,50 +21,30 @@ import {
 import { createHybridPAdESBaselineService } from "./baseline-bb-service.js";
 import type { PAdESBaselineService } from "./baseline-bb-service.js";
 import type {
-  PAdESHybridSigner,
   PAdESHybridSignOptions,
   PAdESHybridSignResult,
   PAdESHybridVerifyOptions,
   PAdESHybridVerificationReport,
-  PAdESSignOptions,
+  PAdESBaselineSignOptions,
   PAdESSigner,
+  PAdESHybridSigner,
   PAdESVerificationReport,
 } from "../../protocol/v1/types.js";
 
 /** Build a read-only verifier from an already-published Majik Signature handler. */
-function readHybridComponentOptions(input: unknown): PAdESSignOptions {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new TypeError("Each hybrid component requires a plain PAdES signing options object.");
-  }
-  let prototype: object | null;
-  let descriptors: PropertyDescriptorMap;
-  try {
-    prototype = Object.getPrototypeOf(input) as object | null;
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError("Hybrid component options could not be inspected safely.", { cause: error });
-  }
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError("Hybrid component options must be plain objects.");
-  }
-  const allowed = ["profile", "field", "contentsCapacity", "allowExperimentalAlgorithms", "timestamp"];
-  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (typeof key !== "string" || !allowed.includes(key)) {
-      throw new TypeError("Hybrid component options contain an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Hybrid component options must not contain accessors.");
-    }
-    values[key] = descriptor.value;
-  }
-  if (values.profile !== "B-B" && values.profile !== "B-T") {
+function readHybridComponentOptions(input: unknown): PAdESBaselineSignOptions {
+  const values = readPlainDataRecord(
+    input,
+    ["profile", "field", "contentsCapacity", "allowExperimentalAlgorithms", "timestamp"],
+    "Hybrid PAdES component options",
+  );
+  const profile = values.profile;
+  if (profile !== "B-B" && profile !== "B-T") {
     throw new TypeError("Hybrid component profile must be B-B or B-T.");
   }
-  const field = createPdfSignatureFieldOptions(values.field as PAdESSignOptions["field"]);
-  const timestamp: PAdESSignOptions["timestamp"] | undefined =
-    values.timestamp as PAdESSignOptions["timestamp"] | undefined;
+  const field = createPdfSignatureFieldOptions(
+    values.field as PAdESBaselineSignOptions["field"],
+  );
   const capacity = values.contentsCapacity;
   if (
     capacity !== undefined &&
@@ -80,85 +61,15 @@ function readHybridComponentOptions(input: unknown): PAdESSignOptions {
     throw new TypeError("Hybrid component allowExperimentalAlgorithms must be boolean.");
   }
   return Object.freeze({
-    profile: values.profile,
+    profile,
     field,
     ...(capacity === undefined ? {} : { contentsCapacity: capacity as number }),
     ...(values.allowExperimentalAlgorithms === undefined
       ? {}
-      : { allowExperimentalAlgorithms: values.allowExperimentalAlgorithms as boolean }),
-    ...(timestamp === undefined ? {} : { timestamp }),
-  });
-}
-
-function readHybridSigner(input: PAdESHybridSigner): PAdESHybridSigner {
-  if (typeof input !== "object" || input === null) {
-    throw new TypeError("Hybrid PAdES signer must be an object.");
-  }
-  let descriptors: PropertyDescriptorMap;
-  try {
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError("Hybrid PAdES signer could not be inspected safely.", { cause: error });
-  }
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (key !== "account" && key !== "certificates") {
-      throw new TypeError("Hybrid PAdES signer contains an unsupported property.");
-    }
-    const descriptor = descriptors[key as string];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Hybrid PAdES signer must not contain accessor properties.");
-    }
-  }
-  const accountDescriptor = descriptors.account;
-  const certificatesDescriptor = descriptors.certificates;
-  if (
-    !accountDescriptor ||
-    !("value" in accountDescriptor) ||
-    !certificatesDescriptor ||
-    !("value" in certificatesDescriptor)
-  ) {
-    throw new TypeError("Hybrid PAdES signer must provide an account and two certificates.");
-  }
-  const certificates: unknown = certificatesDescriptor.value;
-  if (typeof certificates !== "object" || certificates === null) {
-    throw new TypeError("Hybrid PAdES certificates must be a plain data record.");
-  }
-  let certificateDescriptors: PropertyDescriptorMap;
-  let certificatePrototype: object | null;
-  try {
-    certificateDescriptors = Object.getOwnPropertyDescriptors(certificates);
-    certificatePrototype = Object.getPrototypeOf(certificates) as object | null;
-  } catch (error: unknown) {
-    throw new TypeError("Hybrid PAdES certificates could not be inspected safely.", { cause: error });
-  }
-  if (certificatePrototype !== Object.prototype && certificatePrototype !== null) {
-    throw new TypeError("Hybrid PAdES certificates must be a plain object.");
-  }
-  const ed = certificateDescriptors.ed25519;
-  const ml = certificateDescriptors.mlDsa65;
-  if (
-    !ed || !("value" in ed) ||
-    !ml || !("value" in ml) ||
-    Reflect.ownKeys(certificateDescriptors).some((key) => key !== "ed25519" && key !== "mlDsa65")
-  ) {
-    throw new TypeError("Hybrid PAdES certificates require exactly two data properties.");
-  }
-  if (
-    !(ed.value instanceof Uint8Array) ||
-    ed.value.length === 0 ||
-    ed.value.length > 1024 * 1024 ||
-    !(ml.value instanceof Uint8Array) ||
-    ml.value.length === 0 ||
-    ml.value.length > 1024 * 1024
-  ) {
-    throw new RangeError("Hybrid PAdES certificates must be non-empty DER bytes within 1 MiB each.");
-  }
-  return Object.freeze({
-    account: accountDescriptor.value as PAdESHybridSigner["account"],
-    certificates: Object.freeze({
-      ed25519: new Uint8Array(ed.value),
-      mlDsa65: new Uint8Array(ml.value),
-    }),
+      : { allowExperimentalAlgorithms: values.allowExperimentalAlgorithms }),
+    ...(values.timestamp === undefined
+      ? {}
+      : { timestamp: values.timestamp as PAdESBaselineSignOptions["timestamp"] }),
   });
 }
 
@@ -193,39 +104,103 @@ function createVerificationProvider(keyId: string): SignatureProvider {
 
 /** Combine two independent validation dimensions without allowing a partial pass. */
 function readHybridOptions(input: unknown): Readonly<Record<string, unknown>> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new TypeError("Hybrid PAdES options must be a plain object.");
-  }
-  let prototype: object | null;
-  let descriptors: PropertyDescriptorMap;
-  try {
-    prototype = Object.getPrototypeOf(input) as object | null;
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError("Hybrid PAdES options could not be inspected safely.", { cause: error });
-  }
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError("Hybrid PAdES options must be a plain object.");
-  }
-  const allowed = [
-    "ed25519", "mlDsa65", "ed25519FieldName", "mlDsa65FieldName",
-    "trustProvider", "trustAnchors", "intermediates", "validationTime",
-    "signatureProviders", "additionalPermittedAlgorithms",
-    "allowExperimentalAlgorithms", "timestampSignatureProviders",
-    "timestampTrustProvider", "timestampTrustAnchors", "timestampIntermediates",
-  ];
-  const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (typeof key !== "string" || !allowed.includes(key)) {
-      throw new TypeError("Hybrid PAdES options contain an unsupported property.");
+  return readPlainDataRecord(
+    input,
+    [
+      "certificates",
+      "ed25519",
+      "mlDsa65",
+      "ed25519FieldName",
+      "mlDsa65FieldName",
+      "trustProvider",
+      "trustAnchors",
+      "intermediates",
+      "validationTime",
+      "signatureProviders",
+      "additionalPermittedAlgorithms",
+      "allowExperimentalAlgorithms",
+      "timestampSignatureProviders",
+      "timestampTrustProvider",
+      "timestampTrustAnchors",
+      "timestampIntermediates",
+    ],
+    "Hybrid PAdES options",
+  );
+}
+
+
+/** Validate the externally supplied, account-bound hybrid signer capability. */
+function readHybridSigner(input: unknown): PAdESHybridSigner {
+  const values = readPlainDataRecord(
+    input,
+    ["ed25519", "mlDsa65", "assertUnlocked"],
+    "PAdES hybrid signer",
+  );
+
+  function readComponent(
+    inputValue: unknown,
+    expectedKeyId: string,
+  ): PAdESSigner {
+    const value = readPlainDataRecord(
+      inputValue,
+      ["certificate", "provider", "keyReference", "keyProvider"],
+      "PAdES hybrid signer component",
+    );
+    const certificate = value.certificate;
+    const provider = value.provider as PAdESSigner["provider"];
+    const keyProvider = value.keyProvider as PAdESSigner["keyProvider"];
+    const reference = readPlainDataRecord(
+      value.keyReference,
+      ["id", "keyId"],
+      "PAdES hybrid signer key reference",
+    );
+    if (
+      !(certificate instanceof Uint8Array) ||
+      certificate.length === 0 ||
+      !provider ||
+      typeof provider.sign !== "function" ||
+      typeof provider.verify !== "function" ||
+      !provider.algorithm ||
+      typeof provider.algorithm.oid !== "string" ||
+      !keyProvider ||
+      typeof keyProvider.getPublicKey !== "function" ||
+      typeof keyProvider.withPrivateKey !== "function" ||
+      typeof reference.id !== "string" ||
+      reference.id.length === 0 ||
+      reference.keyId !== expectedKeyId
+    ) {
+      throw new TypeError(
+        "PAdES hybrid signer component is malformed or has the wrong Majik Key slot.",
+      );
     }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Hybrid PAdES options must not contain accessor properties.");
-    }
-    result[key] = descriptor.value;
+    return Object.freeze({
+      certificate: new Uint8Array(certificate),
+      provider,
+      keyReference: Object.freeze({
+        id: reference.id,
+        keyId: reference.keyId,
+      }),
+      keyProvider,
+    });
   }
-  return Object.freeze(result);
+
+  if (typeof values.assertUnlocked !== "function") {
+    throw new TypeError("PAdES hybrid signer must expose its account lock-state check.");
+  }
+  const assertUnlocked = values.assertUnlocked as () => void;
+  assertUnlocked();
+
+  const ed25519 = readComponent(values.ed25519, KeyId.ED25519);
+  const mlDsa65 = readComponent(values.mlDsa65, KeyId.ML_DSA_65);
+  if (
+    ed25519.keyReference.id !== mlDsa65.keyReference.id ||
+    ed25519.keyProvider !== mlDsa65.keyProvider
+  ) {
+    throw new TypeError(
+      "Both PAdES hybrid signer components must be bound to the same Majik Key account.",
+    );
+  }
+  return Object.freeze({ ed25519, mlDsa65, assertUnlocked });
 }
 
 function combineOverall(
@@ -287,6 +262,7 @@ export interface PAdESHybridSigningServiceOptions {
  */
 export class PAdESHybridSigningService {
   readonly #baseline: PAdESBaselineService;
+  readonly #certificates: CertificateProvider;
 
   /**
    * @param pdf Incremental PDF backend.
@@ -298,6 +274,7 @@ export class PAdESHybridSigningService {
     certificates: CertificateProvider,
     options: PAdESHybridSigningServiceOptions = {},
   ) {
+    this.#certificates = certificates;
     this.#baseline = createHybridPAdESBaselineService(
       pdf,
       certificates,
@@ -313,36 +290,23 @@ export class PAdESHybridSigningService {
    * standalone key slots. Each certificate must match its corresponding key.
    *
    * @param document Unsigned or previously signed PDF bytes.
-   * @param signer Majik Key account and the two corresponding X.509 certificates.
+   * @param account Unlocked Majik Key account containing the required standalone key slots.
    * @param options Component profile, PDF field, and optional timestamp settings.
    * @returns The final PDF and both component signature results.
    */
   async sign(
-    document: Uint8Array,
-    signer: PAdESHybridSigner,
+    inputDocument: FileLike,
+    signerOrAccount: MajikKey | PAdESHybridSigner,
     options: PAdESHybridSignOptions,
   ): Promise<PAdESHybridSignResult> {
-    if (!(document instanceof Uint8Array) || document.length === 0) {
-      throw new TypeError("PDF document must be a non-empty Uint8Array.");
-    }
-    if (document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
-      throw new RangeError("PDF document exceeds the package hard document byte ceiling.");
-    }
-    document = new Uint8Array(document);
     const safeOptions = readHybridOptions(options);
-    const safeSigner = readHybridSigner(signer);
-    if (
-      !safeSigner.account ||
-      !safeSigner.certificates ||
-      !safeOptions.ed25519 ||
-      !safeOptions.mlDsa65
-    ) {
-      throw new TypeError(
-        "PAdES hybrid signing requires one Majik Key account, two certificates, and two component option sets.",
-      );
+    if (!safeOptions.ed25519 || !safeOptions.mlDsa65) {
+      throw new TypeError("PAdES hybrid signing requires both component option sets.");
     }
-    const edOptions: PAdESSignOptions = readHybridComponentOptions(safeOptions.ed25519);
-    const mlOptions: PAdESSignOptions = readHybridComponentOptions(safeOptions.mlDsa65);
+    const edOptions: PAdESBaselineSignOptions =
+      readHybridComponentOptions(safeOptions.ed25519);
+    const mlOptions: PAdESBaselineSignOptions =
+      readHybridComponentOptions(safeOptions.mlDsa65);
     if (
       edOptions.profile !== mlOptions.profile ||
       (edOptions.profile !== "B-B" && edOptions.profile !== "B-T")
@@ -360,55 +324,47 @@ export class PAdESHybridSigningService {
         "PAdES hybrid signing requires two distinct, non-empty PDF signature field names.",
       );
     }
-    for (const [label, certificate] of [
-      ["Ed25519", safeSigner.certificates.ed25519],
-      ["ML-DSA-65", safeSigner.certificates.mlDsa65],
-    ] as const) {
-      if (
-        !(certificate instanceof Uint8Array) ||
-        certificate.length === 0 ||
-        certificate.length > 1024 * 1024
-      ) {
+
+    let signer: PAdESHybridSigner;
+    if (signerOrAccount instanceof MajikKey) {
+      if (signerOrAccount.isLocked) {
+        throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
+      }
+      if (safeOptions.certificates === undefined) {
         throw new TypeError(
-          "A non-empty DER X.509 certificate is required for the " +
-            label +
-            " component.",
+          "Pass both matching certificates when signing with a MajikKey account.",
         );
       }
+      signer = await createPAdESHybridSigner(
+        signerOrAccount,
+        { certificates: safeOptions.certificates as PAdESHybridSignOptions["certificates"] & {} },
+        this.#certificates,
+      );
+    } else {
+      if (safeOptions.certificates !== undefined) {
+        throw new TypeError(
+          "Do not pass certificates again when signing with a PAdESHybridSigner.",
+        );
+      }
+      signer = readHybridSigner(signerOrAccount);
     }
 
-    const keyProvider = new MajikKeyAdapter(safeSigner.account);
-    const references = keyProvider.hybridReferences();
-    if (safeSigner.account.isLocked) {
-      throw new Error(
-        "MajikKey is locked. Unlock it before PAdES hybrid signing.",
-      );
-    }
-    const signatures = new MajikSignatureAdapter(
-      keyProvider,
-      ALGORITHM_IDENTIFIER_REGISTRY,
+    const document = await normalizeToBytes(
+      inputDocument,
+      SECURITY_LIMITS.maxPdfDocumentBytes,
     );
-    const ed25519Signer: PAdESSigner = Object.freeze({
-      certificate: new Uint8Array(safeSigner.certificates.ed25519),
-      provider: signatures.require(KeyId.ED25519),
-      keyReference: references.ed25519,
-      keyProvider,
-    });
-    const mlDsa65Signer: PAdESSigner = Object.freeze({
-      certificate: new Uint8Array(safeSigner.certificates.mlDsa65),
-      provider: signatures.require(KeyId.ML_DSA_65),
-      keyReference: references.mlDsa65,
-      keyProvider,
-    });
+    if (document.length === 0) {
+      throw new TypeError("PDF document must be non-empty.");
+    }
 
     const ed25519Result = await this.#baseline.sign(
       document,
-      ed25519Signer,
+      signer.ed25519,
       edOptions,
     );
     const mlDsa65Result = await this.#baseline.sign(
       ed25519Result.document,
-      mlDsa65Signer,
+      signer.mlDsa65,
       mlOptions,
     );
 

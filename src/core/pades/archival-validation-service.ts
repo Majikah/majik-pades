@@ -1,4 +1,5 @@
 import type { PAdESValidationMaterial } from "../certificate/validation-material-provider.js";
+import { equalBytes } from "../utils/bytes.js";
 import type { TrustValidationResult } from "../certificate/trust-provider.js";
 import type {
   PAdESLongTermTrustOptions,
@@ -449,11 +450,3 @@ function mergeUnique(values: readonly Uint8Array[]): Uint8Array[] {
   return result;
 }
 
-function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index]! ^ right[index]!;
-  }
-  return difference === 0;
-}

@@ -1,15 +1,31 @@
-/** Pure byte helpers. */
+/** Bounded, detached byte and stream primitives. */
 export { copyBytes, concatBytes, equalBytes } from "./bytes.js";
-/** Pure RFC 4648 Base64 helpers. */
 export { bytesToBase64, base64ToBytes } from "./base64.js";
-/** Bounded async stream collection. */
 export { collectBytes } from "./stream.js";
-/** Validated immutable input constructors. */
+
+/** Majik Signature-compatible file input normalization. */
+export { normalizeToBytes } from "./file.js";
+export type { FileLike } from "./file.js";
+
+/** Safe constructors and shared diagnostic formatting. */
 export {
   createSigningKeyReference,
   createPdfSignatureFieldOptions,
+  createPAdESSignOptions,
 } from "./constructors.js";
-/** Canonical PAdES profile lookups; no duplicate descriptors. */
+export { errorToMessage } from "./errors.js";
+
+/** Canonical CMS/PDF payload builders and parsers. */
+export * from "./payload.js";
+export * from "./parsing.js";
+
+/** Pure snapshot inspection and profile-upgrade planning. */
+export { inspectPAdESDocumentSnapshot } from "./inspection.js";
+export type { PAdESDocumentInspection } from "./inspection.js";
+export { planPAdESUpgrade } from "./upgrades.js";
+export type { PAdESUpgradePlan, PAdESUpgradeStep } from "./upgrades.js";
+
+/** Canonical profile lookups; the descriptors remain owned by core/pades. */
 export {
   getPAdESProfile,
   requirePAdESProfile,

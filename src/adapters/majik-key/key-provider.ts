@@ -1,5 +1,7 @@
 import { KEY_ALGORITHMS, KeyId } from "@majikah/majik-key";
 import type { MajikKey } from "@majikah/majik-key";
+import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
+import { ALGORITHM_IDENTIFIER_REGISTRY } from "../../core/crypto/algorithm-registry.js";
 import type {
   KeyProvider,
   SigningKeyReference,
@@ -21,7 +23,10 @@ export class MajikKeyAdapter implements KeyProvider {
    * Require both standalone key slots and active registry implementations
    * before the PAdES Hybrid Standard workflow can begin.
    */
-  assertHybridProfileAvailable(): void {
+  assertHybridProfileAvailable(allowExperimentalAlgorithms = false): void {
+    if (this.#account.isLocked) {
+      throw new Error("MajikKey is locked. Unlock it before PAdES signing.");
+    }
     const missing = SIGNATURE_PROFILE_PADES_ED25519_MLDSA65.filter(
       (keyId) => !this.#account.hasKey(keyId),
     );
@@ -38,21 +43,37 @@ export class MajikKeyAdapter implements KeyProvider {
       if (
         !definition || definition.id !== keyId ||
         definition.purpose !== "signature" || !definition.implemented ||
-        (definition.status !== "stable" && definition.status !== "experimental")
+        (definition.status !== "stable" &&
+          !(definition.status === "experimental" && allowExperimentalAlgorithms))
       ) {
         throw new TypeError(
-          "Required PAdES hybrid signing algorithm is unavailable in this Majik Key release: " + keyId,
+          "Required PAdES hybrid signing algorithm is unavailable or not opted in for this operation: " + keyId,
+        );
+      }
+      const handler = SIGNATURE_HANDLER_REGISTRY.get(keyId);
+      const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(keyId);
+      if (
+        !handler ||
+        handler.keyId !== keyId ||
+        handler.standard !== definition.standard ||
+        handler.status !== definition.status ||
+        !mapping ||
+        mapping.keyId !== keyId ||
+        mapping.digestAlgorithms.length === 0
+      ) {
+        throw new TypeError(
+          "Required PAdES hybrid key has no matching Majik Signature handler and CMS/X.509 mapping: " + keyId,
         );
       }
     }
   }
 
   /** Return both account-bound references after validating the entire profile. */
-  hybridReferences(): Readonly<{
+  hybridReferences(allowExperimentalAlgorithms = false): Readonly<{
     ed25519: SigningKeyReference;
     mlDsa65: SigningKeyReference;
   }> {
-    this.assertHybridProfileAvailable();
+    this.assertHybridProfileAvailable(allowExperimentalAlgorithms);
     return Object.freeze({
       ed25519: this.reference(SIGNATURE_PROFILE_PADES_ED25519_MLDSA65[0]),
       mlDsa65: this.reference(SIGNATURE_PROFILE_PADES_ED25519_MLDSA65[1]),
@@ -60,37 +81,40 @@ export class MajikKeyAdapter implements KeyProvider {
   }
 
   /** Create an opaque reference bound to this account and a public signature KeyId. */
-  reference(keyId: string): SigningKeyReference {
+  /** Resolve one account-owned key only when its registry entry is enabled. */
+  #requireAvailableKey(keyId: string): KeyId {
     const definition = KEY_ALGORITHMS[keyId as KeyId];
     if (
       !definition ||
+      definition.id !== keyId ||
       definition.purpose !== "signature" ||
       !definition.implemented ||
       (definition.status !== "stable" && definition.status !== "experimental")
-    )
+    ) {
       throw new TypeError("Not an enabled signature KeyId: " + keyId);
-    if (!this.#account.hasKey(keyId as KeyId))
+    }
+    if (!this.#account.hasKey(keyId as KeyId)) {
       throw new TypeError("Majik Key account does not contain the requested key: " + keyId);
-    return Object.freeze({ id: this.#account.fingerprint, keyId });
+    }
+    return keyId as KeyId;
   }
+
+  /** Create an opaque reference bound to this account and an enabled signature KeyId. */
+  reference(keyId: string): SigningKeyReference {
+    const availableKeyId = this.#requireAvailableKey(keyId);
+    return Object.freeze({
+      id: this.#account.fingerprint,
+      keyId: availableKeyId,
+    });
+  }
+
   #assertReference(reference: SigningKeyReference): KeyId {
-    if (reference.id !== this.#account.fingerprint)
+    if (reference.id !== this.#account.fingerprint) {
       throw new TypeError(
         "Signing key reference belongs to a different Majik Key account.",
       );
-    const definition = KEY_ALGORITHMS[reference.keyId as KeyId];
-    if (
-      !definition ||
-      definition.purpose !== "signature" ||
-      !definition.implemented ||
-      (definition.status !== "stable" && definition.status !== "experimental")
-    )
-      throw new TypeError(
-        "Key is not an enabled signature key: " + reference.keyId,
-      );
-    if (!this.#account.hasKey(reference.keyId as KeyId))
-      throw new TypeError("Majik Key account does not contain the requested key: " + reference.keyId);
-    return reference.keyId as KeyId;
+    }
+    return this.#requireAvailableKey(reference.keyId);
   }
   /** Return a detached public-key copy. */
   async getPublicKey(reference: SigningKeyReference): Promise<Uint8Array> {
