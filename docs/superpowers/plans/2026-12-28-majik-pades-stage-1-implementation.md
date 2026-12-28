@@ -72,7 +72,8 @@
 **Interfaces**
 
 - PAdESProfileId is the union of the four stable profile IDs: B-B, B-T, B-LT, and B-LTA.
-- Each immutable descriptor records id, name, standard, standardEdition = V1.3.1 (2026-11), level, and canonical requirementSetId.
+- PAdESProfileDescriptor is { id: PAdESProfileId; name: string; standard: "ETSI EN 319 142-1"; standardEdition: "V1.3.1 (2026-11)"; level: PAdESProfileId; extends: PAdESProfileId | null; requirementSetId: string }.
+- Each descriptor and nested standard metadata is immutable; B-T extends B-B, B-LT extends B-T, and B-LTA extends B-LT.
 - PADES_PROFILES is a readonly tuple containing the four descriptors; PADES_PROFILE_REGISTRY is immutable and constructed from this tuple.
 - getPAdESProfile(id: string) returns a descriptor or undefined; requirePAdESProfile(id: string) returns a descriptor or throws; listPAdESProfiles() returns a frozen snapshot.
 - Export the ./profiles package subpath from dist/core/pades/profiles.js and dist/core/pades/profiles.d.ts. Add these targets to package.json in this task.
@@ -93,7 +94,7 @@
 - Create: src/core/crypto/signer-provider.ts and provider-registry.ts
 - Create: src/core/certificate/certificate-provider.ts and trust-provider.ts
 - Create: src/core/timestamp/tsa-provider.ts
-- Create: src/core/pdf/pdf-backend.ts
+- Create: src/core/pdf/pdf-backend.ts and src/core/asn1/codec.ts
 - Create: src/adapters/majik-signature/index.ts, signer-provider.ts, and algorithm-map.ts
 - Create: src/adapters/majik-key/index.ts and key-provider.ts
 - Test: test/integration/majik-signature/handler-adapter.test.ts
@@ -108,6 +109,7 @@
 - TrustProvider exposes validate(input: TrustValidationInput): Promise<TrustValidationResult> against explicit caller trust inputs and policy; it does not discover implicit system roots.
 - TsaProvider exposes timestamp(messageImprint: Uint8Array, options: TimestampOptions): Promise<Uint8Array>; networking stays outside core.
 - PdfBackend exposes inspect(document: Uint8Array): Promise<PdfDocumentSnapshot>, prepareIncrementalSignature(document: Uint8Array, field: PdfSignatureFieldOptions, contentsCapacity: number): Promise<PreparedPdfSignature>, and embedSignature(prepared: PreparedPdfSignature, cmsSignedData: Uint8Array): Promise<Uint8Array>; PDF library types do not leak into core.
+- Asn1Codec exposes encodeDer(value: Asn1Value): Uint8Array, decodeDer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value, and decodeBer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value. Asn1Value and Asn1Limits are library-neutral core types.
 - KeyProvider exposes getPublicKey(reference: SigningKeyReference): Promise<Uint8Array> and withPrivateKey<T>(reference: SigningKeyReference, use: (privateKey: Uint8Array) => Promise<T>): Promise<T>; private bytes exist only inside the operation callback and are not returned or cached.
 - MajikSignatureAdapter consumes only public SignatureHandler and SIGNATURE_HANDLER_REGISTRY exports.
 - MajikKeyAdapter consumes only public MajikKey, KeyId, and KEY_ALGORITHMS exports.
@@ -136,10 +138,10 @@
 - PAdESSignOptions is { profile: PAdESProfileId; field?: PdfSignatureFieldOptions; allowExperimentalAlgorithms?: boolean }.
 - PAdESSignResult is { document: Uint8Array; profile: PAdESProfileId; signatureFieldName: string }.
 - PAdESVerifyOptions contains optional explicit TrustProvider, algorithm policy, and validation time.
-- PAdESVerificationReport contains signatureFieldName, integrityStatus, cryptographicStatus, certificatePathStatus, revocationStatus, timestampStatus, profileId, profileEdition, profileStatus, modificationStatus, overallStatus (valid/invalid/indeterminate), and readonly diagnostics. Each status is an explicit valid/invalid/indeterminate/unsupported value where applicable.
+- PAdESVerificationReport is { signatureFieldName?: string; pdfIntegrity: VerificationStatus; cryptographicSignature: VerificationStatus; certificatePath: VerificationStatus; revocation: VerificationStatus; timestamp: VerificationStatus; profileId?: PAdESProfileId; profileEdition: string; profileConformance: VerificationStatus; documentModifications: VerificationStatus; overall: VerificationStatus; diagnostics: readonly PAdESDiagnostic[] }. VerificationStatus is valid | invalid | indeterminate | unsupported.
 - PAdESProtocolHandler exposes version, sign(document: Uint8Array, signer: PAdESSigner, options: PAdESSignOptions): Promise<PAdESSignResult>, and verify(document: Uint8Array, options?: PAdESVerifyOptions): Promise<readonly PAdESVerificationReport[]>.
 - ProtocolHandlerRegistry accepts a non-empty readonly handler list and exposes get(version: number), require(version: number), and list(): readonly PAdESProtocolHandler[].
-- MajikPAdES exposes sign(document, signer, options) and verify(document, options), delegating through the selected protocol handler. Its current protocol version is MAJIK_PADES_PROTOCOL_VERSION = 1.
+- MajikPAdES exposes static readonly currentProtocolVersion = MAJIK_PADES_PROTOCOL_VERSION, sign(document: Uint8Array, signer: PAdESSigner, options: PAdESSignOptions): Promise<PAdESSignResult>, and verify(document: Uint8Array, options?: PAdESVerifyOptions): Promise<readonly PAdESVerificationReport[]>; methods delegate through the selected protocol handler.
 - MajikPAdESV1 implements the V1 contract and is registered once. Not-yet-implemented operations return explicit errors; they must not produce mock or non-standard signatures.
 
 - [ ] Step 1: Write tests for deterministic lookup/list order, duplicate-version rejection, unknown-version errors, immutable snapshots, facade delegation, and unsupported protocol selection.
@@ -179,6 +181,7 @@
 
 - Create: test/spikes/pdf-backend/
 - Create: test/spikes/asn1-codec/
+- Reuse: src/core/pdf/pdf-backend.ts and src/core/asn1/codec.ts contracts from Task 3
 - Create: docs/architecture/dependency-decisions.md
 - Modify core PDF/ASN.1 contracts only if test evidence proves an interface change is required.
 
