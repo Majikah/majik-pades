@@ -123,11 +123,11 @@ export class PAdESBaselineService {
     const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(keyId);
     if (
       !mapping ||
-      !mapping.permittedProfiles.includes("B-B") ||
+      !mapping.permittedProfiles.includes(options.profile) ||
       mapping.digestAlgorithms.length !== 1 ||
       !DIGEST_ALGORITHM_REGISTRY.get(mapping.digestAlgorithms[0]!)
     ) {
-      throw new TypeError("The selected Majik Key algorithm has no single registered PAdES B-B digest mapping.");
+      throw new TypeError("The selected Majik Key algorithm has no single registered digest mapping for PAdES " + options.profile + ".");
     }
     const digestAlgorithmOid = mapping.digestAlgorithms[0]!;
     const digestDescriptor = DIGEST_ALGORITHM_REGISTRY.require(digestAlgorithmOid);
@@ -359,6 +359,10 @@ export class PAdESBaselineService {
       if (!signer) {
         throw new TypeError("PAdES PDF signature must contain exactly one CMS SignerInfo.");
       }
+      const timestampAttributes = (signer.unsignedAttributes ?? []).filter(
+        (attribute) => attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
+      );
+      hasTimestampAttributes = timestampAttributes.length > 0;
 
       signatureAlgorithm = fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec);
       digestAlgorithm = fromCmsAlgorithmIdentifier(signer.digestAlgorithm, this.#codec);
@@ -426,7 +430,7 @@ export class PAdESBaselineService {
           );
         const mappedAllowed = mapping !== undefined &&
           mappedLifecycleAllowed &&
-          mapping.permittedProfiles.includes("B-B") &&
+          mapping.permittedProfiles.includes(hasTimestampAttributes ? "B-T" : "B-B") &&
           mapping.digestAlgorithms.includes(signer.digestAlgorithm.oid) &&
           signer.digestAlgorithm.parameters === undefined &&
           mappedCertificateKeyMatch;
@@ -469,10 +473,6 @@ export class PAdESBaselineService {
         certificatePath = await this.#validateTrust(signerCertificate.der, signerCertificate.metadata, options, addDiagnostic);
       }
 
-      const timestampAttributes = (signer.unsignedAttributes ?? []).filter(
-        (attribute) => attribute.oid === CMS_OIDS.attributeSignatureTimeStampToken,
-      );
-      hasTimestampAttributes = timestampAttributes.length > 0;
       if (hasTimestampAttributes) {
         timestampStatus = "valid";
         for (const attribute of timestampAttributes) {
