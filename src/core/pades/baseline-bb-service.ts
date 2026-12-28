@@ -1168,7 +1168,7 @@ function readDenseDataArray(
   if (!Array.isArray(input) || input.length > maximum || (required && input.length === 0)) {
     throw new RangeError(label + " must be a dense array within the configured item limit.");
   }
-  let descriptors: PropertyDescriptorMap;
+  let descriptors: Record<string, PropertyDescriptor>;
   let keys: readonly PropertyKey[];
   try {
     descriptors = Object.getOwnPropertyDescriptors(input);
