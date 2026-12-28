@@ -17,6 +17,12 @@ class MajikHandlerProvider implements SignatureProvider {
   readonly #handler: SignatureHandler;
   readonly #keys: KeyProvider;
   readonly #algorithm: ReturnType<AlgorithmIdentifierRegistry["resolveForKey"]>;
+  /**
+   * Bind a Majik Signature handler to one key provider and standards mapping.
+   * @param handler Registered low-level signature handler.
+   * @param keys Provider for the matching Majik Key references and public keys.
+   * @param mapping CMS/X.509 algorithm mapping for the handler's key identifier.
+   */
   constructor(
     handler: SignatureHandler,
     keys: KeyProvider,

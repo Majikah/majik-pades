@@ -3,6 +3,7 @@ import type {
   VerificationStatus,
 } from "../validation/types.js";
 
+/** Revocation conclusion used by the B-LT evaluator; unknown is never treated as good. */
 export type PAdESRevocationStatus =
   | "good"
   | "revoked"

@@ -68,6 +68,12 @@ export class PAdESArchivalValidationService {
   readonly #longTerm: PAdESLongTermValidationService;
   readonly #documentTimestamp: PAdESDocumentTimeStampService;
 
+  /**
+   * Create the archival workflow from the PDF, long-term validation, and timestamp services.
+   * @param pdf Incremental PDF backend used to inspect and append revisions.
+   * @param longTerm Service that acquires and embeds validated B-LT evidence.
+   * @param documentTimestamp Service that creates and verifies RFC 3161 document timestamps.
+   */
   constructor(
     pdf: PdfBackend,
     longTerm: PAdESLongTermValidationService,
@@ -310,6 +316,11 @@ export class PAdESArchivalValidationService {
     });
   }
 
+  /**
+   * Append the first document timestamp to an already verified B-LT document.
+   * @param document PDF bytes whose B-LT validation has already succeeded.
+   * @param options Timestamp, trust, and archival verification settings.
+   */
   async #sealVerifiedBaselineBLT(
     document: Uint8Array,
     options: PAdESArchivalValidationOptions,

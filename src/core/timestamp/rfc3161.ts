@@ -23,6 +23,7 @@ export const RFC3161_OIDS = Object.freeze({
   signingCertificateV2: "1.2.840.113549.1.9.16.2.47",
 } as const);
 
+/** Values used to construct a new RFC 3161 TimeStampReq. */
 export interface TimeStampRequestInput {
   readonly digestAlgorithmOid: string;
   readonly messageImprint: Uint8Array;
@@ -30,6 +31,7 @@ export interface TimeStampRequestInput {
   readonly nonce?: Uint8Array;
 }
 
+/** Encoded RFC 3161 request and the values needed to correlate its response. */
 export interface TimeStampRequest {
   readonly der: Uint8Array;
   readonly digestAlgorithmOid: string;
@@ -38,6 +40,7 @@ export interface TimeStampRequest {
   readonly policyOid?: string;
 }
 
+/** Parsed TSTInfo fields from an RFC 3161 TimeStampToken. */
 export interface TimeStampInfo {
   readonly policyOid: string;
   readonly digestAlgorithmOid: string;

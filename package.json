@@ -1,7 +1,7 @@
 {
   "name": "@majikah/majik-pades",
   "version": "0.1.0",
-  "description": "Standards-based PDF Advanced Electronic Signatures (PAdES) for the Majikah ecosystem.",
+  "description": "Create and verify standards-based PDF digital signatures using ETSI PAdES, CMS/CAdES, X.509 certificates, and supported hybrid algorithms.",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -51,6 +51,18 @@
   "files": [
     "dist"
   ],
+  "homepage": "https://github.com/Majikah/majik-pades#readme",
+  "bugs": {
+    "url": "https://github.com/Majikah/majik-pades/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Majikah/majik-pades.git"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/jedlsf"
+  },
   "engines": {
     "node": ">=22.12.0"
   },
@@ -74,5 +86,32 @@
     "@types/node": "26.6.12",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
-  }
+  },
+  "keywords": [
+    "pades",
+    "pdf",
+    "pdf-signature",
+    "pdf-signing",
+    "pdf-verification",
+    "digital-signature",
+    "electronic-signature",
+    "advanced-electronic-signatures",
+    "etsi",
+    "iso-32000",
+    "cms",
+    "cades",
+    "x509",
+    "pkcs10",
+    "certificate-signing-request",
+    "rfc3161",
+    "timestamp",
+    "long-term-validation",
+    "hybrid-signatures",
+    "composite-signatures",
+    "post-quantum-cryptography",
+    "typescript",
+    "majik-key",
+    "majik-signature",
+    "majikah"
+  ]
 }

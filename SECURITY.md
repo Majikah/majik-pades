@@ -1,23 +1,42 @@
 # Security Policy
 
-## Supported versions
-
-Security fixes are targeted at the latest maintained release of `@majikah/majik-pades`. Until a stable package release is published, the repository's default branch is the development target; do not assume older tags receive fixes.
-
 ## Reporting a vulnerability
 
-Please do not publish exploit details or unpatched vulnerability reports in public issues or pull requests.
+Please do not publish exploit details, proof-of-concept files, or unpatched vulnerability reports in public issues or pull requests.
 
-Use the repository's GitHub **Security** tab and its **Report a vulnerability** workflow when private vulnerability reporting is enabled. Include the affected commit/tag, relevant environment and dependency versions, impact, and a minimal reproduction. Avoid attaching private keys, real signing credentials, or confidential PDF documents.
+Use the repository's GitHub **Security** tab and its **Report a vulnerability** workflow when private vulnerability reporting is enabled. Include the affected commit or package version, relevant runtime and dependency versions, impact, and a minimal reproduction. Do not attach recovery phrases, private keys, signing credentials, confidential PDFs, or customer data.
 
-If private reporting is not enabled for this repository, contact a repository or organization maintainer privately and ask for a secure reporting channel before sending technical details.
+If private reporting is not enabled, contact a repository or organization maintainer privately and request a secure reporting channel before sending technical details.
 
-## Security boundaries and limitations
+## Supported versions
 
-MajikPAdES treats PDF, CMS, ASN.1, X.509, timestamp, provider-option, and utility inputs as untrusted and applies package-owned resource ceilings at the relevant boundaries. Caller-configured PDF/ASN.1 limits may be narrowed but not raised above package maxima.
+Security fixes are targeted at the latest maintained version of `@majikah/majik-pades`. Until a stable release policy and maintained-version list are published, do not assume older tags receive fixes.
 
-The current LibPDF public API does not expose pre-allocation parser-memory, decoded-stream allocation, or decompression-ratio quotas. Input byte caps and post-parse object/page bounds do not establish complete protection against every decompression/allocation bomb. Do not rely on this library as a sandbox for hostile PDF parsing.
+## Security model
 
-Embedded certificates are not trust anchors. Callers must configure trust providers and explicit trust anchors. A cryptographically valid signature is not by itself proof of certificate trust, signer authorization, timestamp validity, or PAdES profile conformance.
+MajikPAdES processes untrusted PDF, CMS, ASN.1, X.509, timestamp, provider-option, and file inputs. It applies package-owned resource ceilings and validates security-sensitive records before using them. Caller-configured limits may narrow package maxima but must not raise them.
 
-See `docs/architecture/phase-8-security-release-status.md` for implementation status, hard ceilings, residual risks, and release-validation gates.
+Private-key custody remains in Majik Key. MajikPAdES requests scoped signing operations through Majik Signature and does not intentionally export or retain raw private-key bytes.
+
+Trust decisions are explicit:
+
+- An embedded certificate is evidence, not a trust anchor.
+- The application must provide trust anchors and a certificate-path validation policy when trusted identity is required.
+- Certificate-path status, revocation status, timestamp status, cryptographic validity, PDF integrity, profile conformance, and document modifications are reported separately.
+- Unknown or indeterminate revocation status is not equivalent to good.
+- A valid cryptographic signature does not, by itself, establish signer identity, authorization, or legal effect.
+
+## Known limitations
+
+The current LibPDF public API used by the adapter does not expose pre-allocation parser-memory, decoded-stream allocation, or decompression-ratio quotas. The PDF input-byte ceiling and post-parse object/page checks reduce exposure, but they do not prove complete protection against every parser allocation or decompression bomb.
+
+The project requires additional parser fuzzing or an approved isolation strategy, real-document and PKI validation, timestamp/revocation evidence, and independent PAdES validator results before making broad conformance or interoperability claims. Do not use the library as a sandbox for hostile PDF parsing.
+
+See [Architecture](docs/ARCHITECTURE.md) for the PDF engine boundary, resource limits, algorithm rules, and standards baseline. The real-PDF test harness is described in [test/e2e/README.md](test/e2e/README.md).
+
+## Safe handling
+
+- Keep recovery phrases and passphrases outside source control.
+- Never commit signing keys, production certificates with private material, or customer documents.
+- Use test-only credentials and temporary directories for automated tests.
+- Review dependency updates and their PDF parsing, ASN.1, cryptographic, and transport impact.

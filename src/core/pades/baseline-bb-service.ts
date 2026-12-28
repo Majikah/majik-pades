@@ -384,6 +384,12 @@ export class PAdESBaselineService {
     });
   }
 
+  /**
+   * Request and validate the configured RFC 3161 signature timestamp attribute.
+   * @param signature CMS signature bytes whose digest is timestamped.
+   * @param digestAlgorithmOid Digest algorithm used for the timestamp message imprint.
+   * @param options TSA transport, timeout, signature-verification, and trust settings.
+   */
   async #requestSignatureTimestamp(
     signature: Uint8Array,
     digestAlgorithmOid: string,
@@ -509,6 +515,13 @@ export class PAdESBaselineService {
     return Object.freeze(reports);
   }
 
+  /**
+   * Verify one PDF signature and assemble its independent validation results.
+   * @param document Complete PDF document bytes.
+   * @param documentRevisionCount Number of PDF revisions identified by the backend.
+   * @param signature Parsed signature dictionary and ByteRange metadata.
+   * @param options Caller-supplied verification and trust policy.
+   */
   async #verifyOne(
     document: Uint8Array,
     documentRevisionCount: number,
@@ -917,6 +930,11 @@ export class PAdESBaselineService {
     });
   }
 
+  /**
+   * Find the unique embedded signer certificate matching the signed certificate hash.
+   * @param signedData Parsed CMS SignedData value.
+   * @param expectedHash Expected signingCertificateV2 certificate hash.
+   */
   async #findSignerCertificate(
     signedData: CmsSignedData,
     expectedHash: Uint8Array,
@@ -944,6 +962,13 @@ export class PAdESBaselineService {
     return matches.length === 1 ? matches[0] : undefined;
   }
 
+  /**
+   * Evaluate signer certificate trust using only the caller's explicit trust provider.
+   * @param certificate DER-encoded signer certificate.
+   * @param metadata Parsed signer certificate metadata.
+   * @param options Explicit anchors, intermediates, validation time, and trust provider.
+   * @param addDiagnostic Callback that appends a stable verification diagnostic.
+   */
   async #validateTrust(
     certificate: Uint8Array,
     metadata: CertificateMetadata,
