@@ -17,7 +17,11 @@ import {
   type PreparedPdfSignature,
 } from "../../core/pdf/types.js";
 import { createPdfSignatureFieldOptions } from "../../core/utils/constructors.js";
-import { countCmsSignerInfos, decodeCmsSignedData } from "../../core/cms/codec.js";
+import {
+  countCmsSignerInfos,
+  decodeCmsSignedData,
+  getDerElementLength,
+} from "../../core/cms/codec.js";
 import { validatePadesCmsStructure } from "../../core/cms/validate.js";
 import { strictAsn1Codec } from "../../core/asn1/strict-codec.js";
 
@@ -82,6 +86,7 @@ interface LibPdfSignatureField {
   getDict(): LibPdfDictionary;
   getRef(): LibPdfReference | null;
   getWidgets(): LibPdfWidget[];
+  addWidget(widgetDictionary: LibPdfDictionary): LibPdfWidget;
   getSignatureDict(): LibPdfDictionary | null;
 }
 
@@ -260,9 +265,8 @@ export class LibPdfBackend implements PdfBackend {
     const signatureField = form.createSignatureField(safeField.name);
     const fieldDictionary = signatureField.getDict();
     const fieldReference = signatureField.getRef();
-    const kids = fieldDictionary.getArray("Kids");
-    if (!fieldReference || !kids) {
-      throw new TypeError("LibPDF did not create a reference and Kids array for the signature field.");
+    if (!fieldReference) {
+      throw new TypeError("LibPDF did not create a reference for the signature field.");
     }
 
     const signatureDictionary = new this.library.PdfDict();
@@ -299,8 +303,10 @@ export class LibPdfBackend implements PdfBackend {
     }
     widgetDictionary.set("Rect", rectangle);
 
-    const widgetReference = pdf.context.registry.register(widgetDictionary);
-    kids.push(widgetReference);
+    const widget = signatureField.addWidget(widgetDictionary);
+    if (!widget.ref) {
+      throw new TypeError("LibPDF did not register the signature widget.");
+    }
 
     const resolve = (reference: LibPdfReference): LibPdfObject | null =>
       pdf.getObject(reference);
@@ -309,7 +315,7 @@ export class LibPdfBackend implements PdfBackend {
       pageAnnotations = new this.library.PdfArray();
       targetPage.dict.set("Annots", pageAnnotations);
     }
-    pageAnnotations.push(widgetReference);
+    pageAnnotations.push(widget.ref);
 
     const appendedDocument = await pdf.save({ incremental: true });
     assertOriginalPrefixUnchanged(document, appendedDocument);
@@ -476,8 +482,8 @@ export class LibPdfBackend implements PdfBackend {
         throw new RangeError("PDF CMS Contents exceeds maxContentsBytes.");
       }
 
+      const cmsLength = getDerElementLength(contentBytes);
       const signerInfoCount = countCmsSignerInfos(contentBytes, strictAsn1Codec);
-      const cmsLength = readDerPrefixLength(contentBytes);
       const cms = decodeCmsSignedData(contentBytes.subarray(0, cmsLength), strictAsn1Codec);
       const cmsValidation = validatePadesCmsStructure(cms);
       if (!cmsValidation.valid || signerInfoCount !== 1) {
@@ -789,42 +795,6 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
     difference |= left[index]! ^ right[index]!;
   }
   return difference === 0;
-}
-
-function readDerPrefixLength(contents: Uint8Array): number {
-  if (contents.length < 2 || contents[0] !== 0x30) {
-    throw new TypeError("PDF signature CMS Contents is not a DER SEQUENCE.");
-  }
-  let offset = 2;
-  const firstLength = contents[1]!;
-  let contentLength = firstLength;
-  if (firstLength >= 0x80) {
-    const count = firstLength & 0x7f;
-    if (count === 0 || count > 6 || 2 + count > contents.length || contents[2] === 0) {
-      throw new TypeError("PDF signature CMS DER length is malformed.");
-    }
-    contentLength = 0;
-    for (let index = 0; index < count; index += 1) {
-      contentLength = contentLength * 256 + contents[2 + index]!;
-      if (!Number.isSafeInteger(contentLength)) {
-        throw new RangeError("CMS DER length exceeds the safe integer range.");
-      }
-    }
-    offset = 2 + count;
-    if (contentLength < 0x80) {
-      throw new TypeError("CMS DER length is not minimally encoded.");
-    }
-  }
-  const total = offset + contentLength;
-  if (total > contents.length) {
-    throw new TypeError("CMS DER value exceeds the signature Contents buffer.");
-  }
-  for (let index = total; index < contents.length; index += 1) {
-    if (contents[index]! !== 0) {
-      throw new TypeError("PDF signature Contents padding must consist of zero octets.");
-    }
-  }
-  return total;
 }
 
 function formatByteRange(range: PdfByteRange): string {
