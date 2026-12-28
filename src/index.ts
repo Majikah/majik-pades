@@ -23,8 +23,7 @@ export type {
   TrustValidationInput,
   TrustValidationResult,
 } from "./core/certificate/trust-provider.js";
-export type { TsaProvider } from "./core/timestamp/tsa-provider.js";
-export type { TimestampOptions } from "./core/timestamp/types.js";
+export * from "./core/timestamp/index.js";
 export * from "./core/pdf/index.js";
 export * from "./core/asn1/index.js";
 export * from "./core/cms/index.js";
