@@ -80,7 +80,7 @@ Deliver:
 - Certificate binding.
 - Single SignerInfo enforcement.
 - Signing and verification with Majik-backed supported algorithms.
-- Independent validator compatibility evidence, including Adobe Acrobat/Reader, LibreOffice, and the standards reference validator.
+- Independent validator compatibility evidence, including Adobe Acrobat/Reader, LibreOffice, and DSS; at least one independent conformance validator/test suite must cover the exact target ETSI edition.
 
 ### Stage 4 — Trusted time (B-T)
 
@@ -162,7 +162,7 @@ The project is not considered PAdES-ready until supported profiles are validated
 
 ## Cross-platform interoperability objective
 
-MajikPAdES must target practical interoperability with major PDF signing and validation applications, not merely internal round trips. Adobe Acrobat/Reader and LibreOffice are the initial end-user platform targets; the European Commission DSS is the standards-oriented reference validator. See [the platform interoperability strategy](docs/architecture/platform-interoperability.md).
+MajikPAdES must target practical interoperability with major PDF signing and validation applications, not merely internal round trips. Adobe Acrobat/Reader and LibreOffice are the initial end-user platform targets; the European Commission DSS 6.5.1 is an additional interoperability reference. Its documentation currently references PAdES Part 1 V1.2.1, so it is not the sole conformance authority for the target V1.3.1 edition. See [the platform interoperability strategy](docs/architecture/platform-interoperability.md).
 
 For every advertised profile and algorithm, test both directions: MajikPAdES-created PDFs validated by the application, and application-created PDFs validated by MajikPAdES. Track exact product/build, OS, PDF version, SubFilter, CMS/X.509 algorithm identifier and parameters, PAdES level, trust configuration, and result. Validate sequential signatures and incremental updates. Application support for `ETSI.CAdES.detached` is not proof that it supports every Majik Key algorithm.
 
