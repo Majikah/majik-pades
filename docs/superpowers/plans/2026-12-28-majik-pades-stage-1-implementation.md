@@ -93,6 +93,7 @@
 
 - Create: src/core/crypto/signer-provider.ts and provider-registry.ts
 - Create: src/core/certificate/types.ts, certificate-provider.ts, and trust-provider.ts
+- Create: src/core/validation/types.ts
 - Create: src/core/timestamp/types.ts and tsa-provider.ts
 - Create: src/core/crypto/key-provider.ts
 - Create: src/core/pdf/types.ts and pdf-backend.ts
@@ -110,9 +111,11 @@
 - CertificateMetadata is { subject: string; issuer: string; serialNumber: Uint8Array; notBefore: Date; notAfter: Date; algorithm: AlgorithmIdentifier; publicKey: Uint8Array; keyUsage: readonly string[] }.
 - CertificateProvider exposes inspect(certificate: Uint8Array): Promise<CertificateMetadata> and matchesPublicKey(certificate: Uint8Array, publicKey: Uint8Array): Promise<boolean>; it does not issue certificates.
 - TrustValidationInput is { certificate: Uint8Array; intermediates: readonly Uint8Array[]; trustAnchors: readonly Uint8Array[]; validationTime: Date; revocationEvidence?: readonly Uint8Array[] }.
-- TrustValidationResult is { status: VerificationStatus; chain: readonly Uint8Array[]; diagnostics: readonly PAdESDiagnostic[] }.
+- TrustValidationResult is { status: "valid" | "invalid" | "indeterminate" | "unsupported"; chain: readonly Uint8Array[]; diagnostics: readonly TrustDiagnostic[] }.
+- VerificationStatus is valid | invalid | indeterminate | unsupported; PAdESDiagnostic is { code: string; severity: "info" | "warning" | "error"; message: string } and TrustDiagnostic uses the same structure.
 - TrustProvider exposes validate(input: TrustValidationInput): Promise<TrustValidationResult> against explicit caller trust inputs and policy; it does not discover implicit system roots.
 - TimestampOptions is { policyOid?: string; nonce?: Uint8Array; timeoutMs: number } and TsaProvider exposes timestamp(messageImprint: Uint8Array, options: TimestampOptions): Promise<Uint8Array>; networking stays outside core.
+- PdfSignatureSnapshot is { fieldName: string; subFilter: string; byteRange: readonly [number, number, number, number]; contents: Uint8Array; signerInfoCount: number; revision: number }.
 - PdfDocumentSnapshot is { pdfVersion: string; byteLength: number; revisionCount: number; encrypted: boolean; signatures: readonly PdfSignatureSnapshot[]; fields: readonly PdfSignatureFieldOptions[] }.
 - PdfSignatureFieldOptions is { name: string; page: number; rect: readonly [number, number, number, number]; reason?: string; location?: string; contactInfo?: string }.
 - PreparedPdfSignature is { document: Uint8Array; byteRange: readonly [number, number, number, number]; contentsOffset: number; contentsCapacity: number; fieldName: string; revision: number }.
@@ -138,7 +141,7 @@
 
 - Create: src/protocol/protocol-handler.ts and src/protocol/protocol-registry.ts
 - Create: src/protocol/v1/index.ts, handler.ts, types.ts, and constants.ts
-- Create: src/core/errors.ts, src/core/constants.ts, and src/protocol/v1/types.ts
+- Create: src/core/errors.ts and src/core/constants.ts
 - Modify: src/majik-pades.ts and src/index.ts
 - Test: test/unit/protocol/protocol-registry.test.ts and test/unit/protocol/majik-pades-facade.test.ts
 
@@ -176,15 +179,16 @@
 
 - AlgorithmIdentifierRegistry resolves standards OIDs and parameters; it is not a supported-KeyId allowlist.
 - resolveSigningCapabilities(options) derives capabilities from Majik Key entries, Majik Signature handlers, standards mappings, certificate/provider support, and the pinned ETSI policy.
-- SigningCapability records keyId, standard, lifecycle status, supported operations, AlgorithmIdentifier, digest requirements, and policy/evidence state.
-- CapabilityResolutionInput is { candidates: readonly { keyReference: SigningKeyReference; certificate: Uint8Array }[]; allowExperimental?: boolean; algorithmPolicy: AlgorithmPolicy }.
+- AlgorithmPolicy is { etsIStandard: "ETSI TS 119 312"; etsIStandardEdition: "V2.2.1 (2026-12)"; padesStandard: "ETSI EN 319 142-1"; padesEdition: "V1.3.1 (2026-11)"; profile: PAdESProfileId; operation: "sign" | "verify"; allowExperimental: boolean }.
+- SigningCapability records keyId, standard, lifecycleStatus, supportedOperations, signature AlgorithmIdentifier, public-key AlgorithmIdentifier, digestRequirements, permittedProfiles, and policyStatus.
+- CapabilityResolutionInput is { candidates: readonly { keyReference: SigningKeyReference; certificate: Uint8Array }[]; algorithmPolicy: AlgorithmPolicy }.
 - resolveSigningCapabilities(input: CapabilityResolutionInput): Promise<readonly SigningCapability[]> is asynchronous because it validates certificate/key binding through injected providers.
 - The resolver accepts allowExperimental, default false.
 
 - [ ] Step 1: Write positive/negative tests for stable implemented entries, experimental opt-in, reserved, unsupported, unimplemented, non-signature KEM/key-agreement, missing handlers, metadata mismatch, missing OIDs, certificate/key mismatch, and ETSI-disallowed algorithms.
 - [ ] Step 2: Run npm test -- --run test/unit/crypto/capability-resolver.test.ts. Expected: FAIL because the resolver does not exist.
 - [ ] Step 3: Implement standards mapping registries for OIDs, parameters, digests, and certificate mappings required by the initial design. Do not copy Majik Key's key catalogue into a parallel local list.
-- [ ] Step 4: Implement the async capability intersection from KEY_ALGORITHMS and SIGNATURE_HANDLER_REGISTRY. For each caller-supplied candidate, reject missing/inconsistent handler metadata, standards mapping, certificate/key match, or ETSI TS 119 312 V2.2.1 policy. Never add a silent fallback.
+- [ ] Step 4: Implement the async capability intersection from KEY_ALGORITHMS and SIGNATURE_HANDLER_REGISTRY. For each caller-supplied candidate, reject missing/inconsistent handler metadata, standards mapping, certificate/key match, or ETSI TS 119 312 V2.2.1 policy. Experimental candidates are included only when algorithmPolicy.allowExperimental is true. Never add a silent fallback.
 - [ ] Step 5: Verify certificate public-key material matches the selected Majik Key material. A matching KeyId alone is insufficient.
 - [ ] Step 6: Run all crypto registry tests and typecheck. Expected: PASS.
 - [ ] Step 7: Commit the registry-derived resolver.
@@ -193,8 +197,8 @@
 
 **Files**
 
-- Create: test/spikes/pdf-backend/
-- Create: test/spikes/asn1-codec/
+- Create: test/spikes/pdf-backend/pdf-backend.spike.test.ts and test/spikes/pdf-backend/fixtures/README.md
+- Create: test/spikes/asn1-codec/asn1-codec.spike.test.ts and test/spikes/asn1-codec/fixtures/README.md
 - Reuse: src/core/pdf/pdf-backend.ts and src/core/asn1/codec.ts contracts from Task 3
 - Create: docs/architecture/dependency-decisions.md
 - Modify core PDF/ASN.1 contracts only if test evidence proves an interface change is required.
