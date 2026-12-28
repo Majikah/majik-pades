@@ -10,7 +10,7 @@ This is an application-level orchestration profile owned by MajikPAdES. It is no
 
 ## Signing model
 
-The public `signHybrid` API accepts one unlocked Majik Key account and two end-entity X.509 certificates. The certificates are separate because each standalone public key has its own SubjectPublicKeyInfo algorithm.
+The public `signHybrid` API accepts one unlocked Majik Key account and two end-entity X.509 certificates. Majik Key's default core key set includes Ed25519 but does not include ML-DSA-65, so a new account must be created with `{ keys: [KeyId.ML_DSA_65] }`, or an existing account must add that key with `account.addKeys([KeyId.ML_DSA_65], mnemonic, passphrase)` (after migrating legacy-KDF accounts when required). The certificates are separate because each standalone public key has its own SubjectPublicKeyInfo algorithm.
 
 Before any certificate or PDF operation, MajikPAdES checks that the account has both keys, both Majik Key registry entries are implemented signature algorithms, and the account is unlocked.
 
