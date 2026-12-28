@@ -1358,110 +1358,77 @@ function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
 function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampOptions {
   const value = readPlainDataProperties(
     input,
-    [
-      "tsaProvider",
-      "signatureProviders",
-      "trustProvider",
-      "trustAnchors",
-      "intermediates",
-      "policyOid",
-      "nonce",
-      "timeoutMs",
-      "maxAttempts",
-    ],
+    ["tsaProvider", "signatureProviders", "trustProvider", "trustAnchors", "intermediates", "policyOid", "nonce", "timeoutMs", "maxAttempts"],
     "PAdES timestamp options",
   );
-  if (
-    !value.tsaProvider ||
-    typeof (value.tsaProvider as PAdESTimestampOptions["tsaProvider"]).timestamp !== "function" ||
-    !value.trustProvider ||
-    typeof (value.trustProvider as PAdESTimestampOptions["trustProvider"]).validate !== "function"
-  ) {
+  if (typeof value.tsaProvider !== "object" || value.tsaProvider === null || typeof value.trustProvider !== "object" || value.trustProvider === null) {
     throw new TypeError("PAdES B-T options require valid TSA and trust providers.");
   }
-  const signatureProviders = readDenseDataArray(
-    value.signatureProviders,
-    "PAdES B-T signatureProviders",
-    SECURITY_LIMITS.maxCollectionItems,
-    true,
-  )!;
-  const trustAnchors = readDenseDataArray(
-    value.trustAnchors,
-    "PAdES B-T trustAnchors",
-    SECURITY_LIMITS.maxCollectionItems,
-    true,
-  )!;
-  const intermediates = readDenseDataArray(
-    value.intermediates,
-    "PAdES B-T intermediates",
-    SECURITY_LIMITS.maxCollectionItems,
-    false,
-  );
-  const copyCertificates = (
-    values: readonly unknown[],
-    label: string,
-  ): readonly Uint8Array[] => Object.freeze(values.map((item: unknown) => {
-    if (
-      !(item instanceof Uint8Array) ||
-      item.length === 0 ||
-      item.length > 1024 * 1024
-    ) {
+  const timestamp = readStableDataProperty(value.tsaProvider, "timestamp", "TsaProvider.timestamp");
+  const validate = readStableDataProperty(value.trustProvider, "validate", "TrustProvider.validate");
+  if (typeof timestamp !== "function" || typeof validate !== "function") {
+    throw new TypeError("PAdES B-T options require callable TSA and trust provider methods.");
+  }
+  const signatureProviders = readDenseDataArray(value.signatureProviders, "PAdES B-T signatureProviders", SECURITY_LIMITS.maxCollectionItems, true)!;
+  const trustAnchors = readDenseDataArray(value.trustAnchors, "PAdES B-T trustAnchors", SECURITY_LIMITS.maxCollectionItems, true)!;
+  const intermediates = readDenseDataArray(value.intermediates, "PAdES B-T intermediates", SECURITY_LIMITS.maxCollectionItems, false);
+  const copyCertificates = (values: readonly unknown[], label: string): readonly Uint8Array[] => Object.freeze(values.map((item: unknown) => {
+    if (!(item instanceof Uint8Array) || item.length === 0 || item.length > 1024 * 1024) {
       throw new RangeError(label + " must contain non-empty certificates within 1 MiB.");
     }
     return new Uint8Array(item);
   }));
   const timeoutMs = value.timeoutMs;
   const maxAttempts = value.maxAttempts ?? 1;
-  if (
-    !Number.isSafeInteger(timeoutMs) ||
-    (timeoutMs as number) < 100 ||
-    (timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs ||
-    !Number.isSafeInteger(maxAttempts) ||
-    (maxAttempts as number) < 1 ||
-    (maxAttempts as number) > 3
-  ) {
+  if (!Number.isSafeInteger(timeoutMs) || (timeoutMs as number) < 100 || (timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs || !Number.isSafeInteger(maxAttempts) || (maxAttempts as number) < 1 || (maxAttempts as number) > 3) {
     throw new RangeError("PAdES B-T timeout and retry settings exceed supported bounds.");
   }
-  if (
-    value.policyOid !== undefined &&
-    (typeof value.policyOid !== "string" || value.policyOid.length > 256)
-  ) {
-    throw new TypeError("TSA policy OID must be a bounded string.");
+  if (value.policyOid !== undefined && (typeof value.policyOid !== "string" || value.policyOid.length > 256 || !/^(?:0|1|2)(?:\\.(?:0|[1-9][0-9]*))+$/.test(value.policyOid))) {
+    throw new TypeError("TSA policy OID must be a bounded dotted-decimal object identifier.");
   }
-  if (
-    value.nonce !== undefined &&
-    (!(value.nonce instanceof Uint8Array) ||
-      value.nonce.length === 0 ||
-      value.nonce.length > 32)
-  ) {
+  if (value.nonce !== undefined && (!(value.nonce instanceof Uint8Array) || value.nonce.length === 0 || value.nonce.length > 32)) {
     throw new RangeError("Caller-supplied TSA nonce must contain between 1 and 32 bytes.");
   }
-  const providers = Object.freeze(signatureProviders.map((provider) => {
-    if (
-      !provider ||
-      typeof provider.id !== "string" ||
-      typeof provider.sign !== "function" ||
-      typeof provider.verify !== "function"
-    ) {
+  const providers = Object.freeze(signatureProviders.map((candidate: unknown) => {
+    if (typeof candidate !== "object" || candidate === null) {
       throw new TypeError("TSA signature provider has an invalid contract.");
     }
-    return provider;
+    const id = readStableDataProperty(candidate, "id", "TSA SignatureProvider.id");
+    const algorithm = readStableDataProperty(candidate, "algorithm", "TSA SignatureProvider.algorithm");
+    const sign = readBoundMethod<SignatureProvider["sign"]>(candidate, "sign", "TSA SignatureProvider.sign");
+    const verify = readBoundMethod<SignatureProvider["verify"]>(candidate, "verify", "TSA SignatureProvider.verify");
+    if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
+      throw new TypeError("TSA signature provider has an invalid contract.");
+    }
+    const identifier = readPlainDataProperties(algorithm, ["oid", "parameters"], "TSA SignatureProvider AlgorithmIdentifier");
+    if (typeof identifier.oid !== "string" || (identifier.parameters !== undefined && !(identifier.parameters instanceof Uint8Array))) {
+      throw new TypeError("TSA SignatureProvider AlgorithmIdentifier is malformed.");
+    }
+    return Object.freeze({
+      id,
+      algorithm: copyAlgorithmIdentifier({ oid: identifier.oid, ...(identifier.parameters === undefined ? {} : { parameters: new Uint8Array(identifier.parameters as Uint8Array) }) }),
+      sign,
+      verify,
+    });
   }));
+  const tsaProvider: PAdESTimestampOptions["tsaProvider"] = Object.freeze({
+    timestamp: (timestamp as PAdESTimestampOptions["tsaProvider"]["timestamp"]).bind(value.tsaProvider),
+  });
+  const trustProvider: NonNullable<PAdESTimestampOptions["trustProvider"]> = Object.freeze({
+    validate: (validate as NonNullable<PAdESTimestampOptions["trustProvider"]>["validate"]).bind(value.trustProvider),
+  });
   return Object.freeze({
-    tsaProvider: value.tsaProvider as PAdESTimestampOptions["tsaProvider"],
+    tsaProvider,
     signatureProviders: providers,
-    trustProvider: value.trustProvider as PAdESTimestampOptions["trustProvider"],
+    trustProvider,
     trustAnchors: copyCertificates(trustAnchors, "Trust anchors"),
-    ...(intermediates === undefined
-      ? {}
-      : { intermediates: copyCertificates(intermediates, "Intermediates") }),
+    ...(intermediates === undefined ? {} : { intermediates: copyCertificates(intermediates, "Intermediates") }),
     ...(value.policyOid === undefined ? {} : { policyOid: value.policyOid as string }),
     ...(value.nonce === undefined ? {} : { nonce: new Uint8Array(value.nonce as Uint8Array) }),
     timeoutMs: timeoutMs as number,
     maxAttempts: maxAttempts as number,
   });
 }
-
 function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
   const value = readPlainDataProperties(
     input,
@@ -1516,27 +1483,22 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
       if (typeof provider !== "object" || provider === null) {
         throw new TypeError(label + " contains an invalid SignatureProvider.");
       }
-      let id: unknown;
-      let algorithm: unknown;
-      let sign: unknown;
-      let verify: unknown;
-      try {
-        id = Reflect.get(provider, "id");
-        algorithm = Reflect.get(provider, "algorithm");
-        sign = Reflect.get(provider, "sign");
-        verify = Reflect.get(provider, "verify");
-      } catch (error: unknown) {
-        throw new TypeError(label + " provider could not be inspected.", { cause: error });
-      }
-      if (typeof id !== "string" || id.trim().length === 0 || typeof sign !== "function" || typeof verify !== "function" || typeof algorithm !== "object" || algorithm === null) {
+      const id = readStableDataProperty(provider, "id", label + ".id");
+      const algorithm = readStableDataProperty(provider, "algorithm", label + ".algorithm");
+      const sign = readBoundMethod<SignatureProvider["sign"]>(provider, "sign", label + ".sign");
+      const verify = readBoundMethod<SignatureProvider["verify"]>(provider, "verify", label + ".verify");
+      if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
         throw new TypeError(label + " contains an invalid SignatureProvider.");
       }
-      const safeAlgorithm = copyIdentifier(algorithm as AlgorithmIdentifier);
+      const identifier = readPlainDataProperties(algorithm, ["oid", "parameters"], label + " AlgorithmIdentifier");
+      if (typeof identifier.oid !== "string" || (identifier.parameters !== undefined && !(identifier.parameters instanceof Uint8Array))) {
+        throw new TypeError(label + " contains a malformed AlgorithmIdentifier.");
+      }
       return Object.freeze({
         id,
-        algorithm: safeAlgorithm,
-        sign: (sign as SignatureProvider["sign"]).bind(provider),
-        verify: (verify as SignatureProvider["verify"]).bind(provider),
+        algorithm: copyAlgorithmIdentifier({ oid: identifier.oid, ...(identifier.parameters === undefined ? {} : { parameters: new Uint8Array(identifier.parameters as Uint8Array) }) }),
+        sign,
+        verify,
       });
     }));
   };
@@ -1548,18 +1510,8 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
     if (typeof candidate !== "object" || candidate === null) {
       throw new TypeError(label + " must implement TrustProvider.validate.");
     }
-    let validate: unknown;
-    try {
-      validate = Reflect.get(candidate, "validate");
-    } catch (error: unknown) {
-      throw new TypeError(label + " could not be inspected.", { cause: error });
-    }
-    if (typeof validate !== "function") {
-      throw new TypeError(label + " must implement TrustProvider.validate.");
-    }
-    return Object.freeze({
-      validate: (validate as NonNullable<PAdESVerifyOptions["trustProvider"]>["validate"]).bind(candidate),
-    });
+    const validate = readBoundMethod<NonNullable<PAdESVerifyOptions["trustProvider"]>["validate"]>(candidate, "validate", label + ".validate");
+    return Object.freeze({ validate });
   };
   const validationTime = value.validationTime;
   if (
