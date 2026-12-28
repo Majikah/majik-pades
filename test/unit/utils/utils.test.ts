@@ -14,6 +14,7 @@ import {
   createSigningKeyReference,
 } from "../../../src/core/utils/constructors.js";
 import {
+  createPAdESSignOptions,
   inspectPAdESDocumentSnapshot,
   normalizeToBytes,
   planPAdESUpgrade,
@@ -108,6 +109,40 @@ describe("pure and input-normalization utilities", () => {
     expect(() =>
       createPdfSignatureFieldOptions(invalidLength as PdfSignatureFieldOptions),
     ).toThrow(/four finite coordinates/);
+  });
+
+  it("validates and snapshots account-first public signing options", () => {
+    const options = createPAdESSignOptions({
+      profile: "B-B",
+      certificate: new Uint8Array([0x30, 0x00]),
+      keyId: "ed25519",
+      field: {
+        name: "Signature-Options",
+        page: 0,
+        rect: [0, 0, 120, 40],
+      },
+    });
+    expect(Object.isFrozen(options)).toBe(true);
+    expect(Object.isFrozen(options.field)).toBe(true);
+    expect(options.profile).toBe("B-B");
+    expect(options.keyId).toBe("ed25519");
+    expect(() => createPAdESSignOptions({
+      profile: "B-LTA",
+      certificate: new Uint8Array([0x30]),
+      field: { name: "S1", page: 0, rect: [0, 0, 10, 10] },
+    })).toThrow(/B-B or B-T/);
+    expect(() => createPAdESSignOptions({
+      profile: "B-B",
+      certificate: new Uint8Array([0x30]),
+      contentsCapacity: 0,
+      field: { name: "S1", page: 0, rect: [0, 0, 10, 10] },
+    })).toThrow(/contentsCapacity/);
+    expect(() => createPAdESSignOptions({
+      profile: "B-B",
+      certificate: new Uint8Array([0x30]),
+      field: { name: "S1", page: 0, rect: [0, 0, 10, 10] },
+      get keyId(): string { throw new Error("getter must not run"); },
+    })).toThrow(/accessor/);
   });
 
   it("summarizes an already-parsed snapshot without side effects", () => {

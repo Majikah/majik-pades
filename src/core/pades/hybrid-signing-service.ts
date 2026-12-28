@@ -237,7 +237,7 @@ export class PAdESHybridSigningService {
    * standalone key slots. Each certificate must match its corresponding key.
    *
    * @param document Unsigned or previously signed PDF bytes.
-   * @param signer Majik Key account and the two corresponding X.509 certificates.
+   * @param account Unlocked Majik Key account containing the required standalone key slots.
    * @param options Component profile, PDF field, and optional timestamp settings.
    * @returns The final PDF and both component signature results.
    */

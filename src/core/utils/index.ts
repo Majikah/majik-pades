@@ -11,6 +11,7 @@ export type { FileLike } from "./file.js";
 export {
   createSigningKeyReference,
   createPdfSignatureFieldOptions,
+  createPAdESSignOptions,
 } from "./constructors.js";
 export { errorToMessage } from "./errors.js";
 

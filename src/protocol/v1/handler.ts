@@ -13,9 +13,8 @@ import {
   PADES_STANDARD_EDITION,
 } from "../../core/constants.js";
 import { SECURITY_LIMITS } from "../../core/security/limits.js";
-import { readPlainDataRecord } from "../../core/security/untrusted-input.js";
+import { createPAdESSignOptions } from "../../core/utils/constructors.js";
 import { normalizeToBytes, type FileLike } from "../../core/utils/file.js";
-import { createPdfSignatureFieldOptions } from "../../core/utils/constructors.js";
 import { NodeX509CertificateProvider } from "../../core/certificate/x509-provider.js";
 import type { CertificateProvider } from "../../core/certificate/certificate-provider.js";
 import type { PdfBackend } from "../../core/pdf/pdf-backend.js";
@@ -83,45 +82,14 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
       throw new Error("MajikKey is locked. Unlock it before PAdES signing.");
     }
 
-    const options = readPlainDataRecord(
-      rawOptions,
-      [
-        "profile",
-        "field",
-        "certificate",
-        "keyId",
-        "contentsCapacity",
-        "allowExperimentalAlgorithms",
-        "quantumResistanceRequired",
-        "timestamp",
-      ],
-      "PAdES signing options",
-    );
+    const options = createPAdESSignOptions(rawOptions);
     const profile = options.profile;
-    if (profile !== "B-B" && profile !== "B-T") {
-      throw new TypeError("PAdES signing profile must be B-B or B-T.");
-    }
-    if (
-      options.allowExperimentalAlgorithms !== undefined &&
-      typeof options.allowExperimentalAlgorithms !== "boolean"
-    ) {
-      throw new TypeError("allowExperimentalAlgorithms must be boolean.");
-    }
-    if (
-      options.quantumResistanceRequired !== undefined &&
-      typeof options.quantumResistanceRequired !== "boolean"
-    ) {
-      throw new TypeError("quantumResistanceRequired must be boolean.");
-    }
     const requestedKeyId = options.keyId;
-    if (requestedKeyId !== undefined && typeof requestedKeyId !== "string") {
-      throw new TypeError("keyId must be a Majik Key algorithm identifier.");
-    }
 
     const [document, certificate] = await Promise.all([
       normalizeToBytes(inputDocument, SECURITY_LIMITS.maxPdfDocumentBytes),
       normalizeToBytes(
-        options.certificate as FileLike,
+        options.certificate,
         SECURITY_LIMITS.maxX509CertificateBytes,
       ),
     ]);
@@ -196,18 +164,16 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     });
     const serviceOptions: PAdESBaselineSignOptions = Object.freeze({
       profile,
-      field: createPdfSignatureFieldOptions(
-        options.field as PAdESBaselineSignOptions["field"],
-      ),
+      field: options.field,
       ...(options.contentsCapacity === undefined
         ? {}
-        : { contentsCapacity: options.contentsCapacity as number }),
+        : { contentsCapacity: options.contentsCapacity }),
       ...(options.allowExperimentalAlgorithms === undefined
         ? {}
         : { allowExperimentalAlgorithms: options.allowExperimentalAlgorithms }),
       ...(options.timestamp === undefined
         ? {}
-        : { timestamp: options.timestamp as PAdESBaselineSignOptions["timestamp"] }),
+        : { timestamp: options.timestamp }),
     });
     return (await this.#service()).sign(document, signer, serviceOptions);
   }
@@ -230,6 +196,16 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     account: MajikKey,
     options: PAdESHybridSignOptions,
   ): Promise<PAdESHybridSignResult> {
+    if (!(account instanceof MajikKey)) {
+      throw new TypeError("PAdES hybrid signing requires a MajikKey account instance.");
+    }
+    if (account.isLocked) {
+      throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
+    }
+    // The required hybrid slots are stable in the current Majik Key registry.
+    // Validate both key/handler/CMS mappings before loading the PDF backend.
+    new MajikKeyAdapter(account).hybridReferences();
+
     return (await this.#hybridService()).sign(document, account, options);
   }
 

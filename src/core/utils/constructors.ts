@@ -1,5 +1,6 @@
 import type { SigningKeyReference } from "../crypto/key-provider.js";
 import type { PdfSignatureFieldOptions } from "../pdf/types.js";
+import type { PAdESBaselineSignOptions, PAdESSignOptions } from "../../protocol/v1/types.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
 import { readPlainDataRecord, readDenseDataArray } from "../security/untrusted-input.js";
 
@@ -110,5 +111,103 @@ export function createPdfSignatureFieldOptions(
     ...(optional.reason === undefined ? {} : { reason: optional.reason }),
     ...(optional.location === undefined ? {} : { location: optional.location }),
     ...(optional.contactInfo === undefined ? {} : { contactInfo: optional.contactInfo }),
+  });
+}
+
+
+/**
+ * Validate and snapshot the public options accepted by MajikPAdES.sign().
+ *
+ * @remarks
+ * This constructor validates only the caller-owned request shape and scalar
+ * fields. FileLike bytes are detached and bounded by normalizeToBytes();
+ * timestamp providers and trust material are snapshotted by their owning
+ * service before asynchronous operations.
+ */
+export function createPAdESSignOptions(
+  input: unknown,
+): PAdESSignOptions {
+  const values = readPlainDataRecord(
+    input,
+    [
+      "profile",
+      "field",
+      "certificate",
+      "keyId",
+      "contentsCapacity",
+      "allowExperimentalAlgorithms",
+      "quantumResistanceRequired",
+      "timestamp",
+    ],
+    "PAdES signing options",
+  );
+
+  if (values.profile !== "B-B" && values.profile !== "B-T") {
+    throw new TypeError("PAdES signing profile must be B-B or B-T.");
+  }
+  if (
+    values.certificate === undefined ||
+    values.certificate === null
+  ) {
+    throw new TypeError("A FileLike signer certificate is required.");
+  }
+
+  const field = createPdfSignatureFieldOptions(
+    values.field as PdfSignatureFieldOptions,
+  );
+  const keyId = values.keyId;
+  if (
+    keyId !== undefined &&
+    (typeof keyId !== "string" ||
+      keyId.length === 0 ||
+      keyId.length > 128 ||
+      /[\u0000-\u001f\u007f]/.test(keyId))
+  ) {
+    throw new TypeError("keyId must be a bounded Majik Key algorithm identifier.");
+  }
+
+  const contentsCapacity = values.contentsCapacity;
+  if (
+    contentsCapacity !== undefined &&
+    (typeof contentsCapacity !== "number" ||
+      !Number.isSafeInteger(contentsCapacity) ||
+      contentsCapacity < 1 ||
+      contentsCapacity > SECURITY_LIMITS.maxPdfContentsBytes)
+  ) {
+    throw new RangeError(
+      "contentsCapacity must be a positive integer within the PDF Contents byte ceiling.",
+    );
+  }
+
+  const allowExperimentalAlgorithms = values.allowExperimentalAlgorithms;
+  if (
+    allowExperimentalAlgorithms !== undefined &&
+    typeof allowExperimentalAlgorithms !== "boolean"
+  ) {
+    throw new TypeError("allowExperimentalAlgorithms must be boolean.");
+  }
+
+  const quantumResistanceRequired = values.quantumResistanceRequired;
+  if (
+    quantumResistanceRequired !== undefined &&
+    typeof quantumResistanceRequired !== "boolean"
+  ) {
+    throw new TypeError("quantumResistanceRequired must be boolean.");
+  }
+
+  const timestamp = values.timestamp as PAdESBaselineSignOptions["timestamp"];
+  return Object.freeze({
+    profile: values.profile,
+    field,
+    certificate: values.certificate as PAdESSignOptions["certificate"],
+    ...(keyId === undefined ? {} : { keyId: keyId as PAdESSignOptions["keyId"] }),
+    ...(contentsCapacity === undefined ? {} : { contentsCapacity }),
+    ...(allowExperimentalAlgorithms === undefined
+      ? {}
+      : { allowExperimentalAlgorithms }),
+    ...(quantumResistanceRequired === undefined
+      ? {}
+      : { quantumResistanceRequired }),
+    ...(timestamp === undefined ? {} : { timestamp }),
   });
 }
