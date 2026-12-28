@@ -18,7 +18,6 @@ import {
 } from "../../core/pdf/types.js";
 import { createPdfSignatureFieldOptions } from "../../core/utils/constructors.js";
 import {
-  countCmsSignerInfos,
   decodeCmsSignedData,
   getDerElementLength,
 } from "../../core/cms/codec.js";
@@ -483,8 +482,9 @@ export class LibPdfBackend implements PdfBackend {
       }
 
       const cmsLength = getDerElementLength(contentBytes);
-      const signerInfoCount = countCmsSignerInfos(contentBytes, strictAsn1Codec);
+      assertZeroPadding(contentBytes, cmsLength);
       const cms = decodeCmsSignedData(contentBytes.subarray(0, cmsLength), strictAsn1Codec);
+      const signerInfoCount = cms.signerInfos.length;
       const cmsValidation = validatePadesCmsStructure(cms);
       if (!cmsValidation.valid || signerInfoCount !== 1) {
         throw new TypeError(
@@ -753,6 +753,14 @@ function readDocMdpPermission(
     }
   }
   return permission;
+}
+
+function assertZeroPadding(contents: Uint8Array, derLength: number): void {
+  for (let index = derLength; index < contents.length; index += 1) {
+    if (contents[index] !== 0) {
+      throw new TypeError("PDF signature Contents padding must consist only of zero octets.");
+    }
+  }
 }
 
 function decodePdfContentsToken(document: Uint8Array, gap: PdfContentsGap): Uint8Array {
