@@ -9,6 +9,7 @@
 ### Package and public surface
 
 - TypeScript ESM package scaffold targeting Node.js 22.12.0+, strict NodeNext compilation, declaration output and Vitest.
+- Mandatory strong-typing enforcement: explicit noImplicitAny, source-and-test typecheck configuration, and a compiler-API guard against explicit/inferred any.
 - Root package, ./profiles, and ./utils export maps.
 - Public MajikPAdES facade and protocol version constant.
 - Immutable protocol handler registry with duplicate/invalid version rejection and frozen handler snapshots.
@@ -46,6 +47,7 @@ Regression tests cover:
 - Majik Signature low-level byte pass-through and algorithm binding.
 - Majik Key temporary private-key copy and zeroization on success and failure.
 - Byte/Base64/stream/input-constructor behavior and public root exports.
+- Strong-typing guard coverage for source and test declarations; execution remains pending with the aggregate npm run check.
 
 ## Not yet verified
 
