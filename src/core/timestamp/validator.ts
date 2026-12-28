@@ -370,6 +370,9 @@ export async function validateTimeStampToken(
         signedData.encapContentInfo.content === undefined) {
       throw new TypeError("RFC 3161 TimeStampToken must encapsulate id-ct-TSTInfo content.");
     }
+    if (signedData.version !== 3) {
+      throw new TypeError("RFC 3161 TimeStampToken CMS SignedData.version must be 3 for id-ct-TSTInfo content.");
+    }
     if (signedData.signerInfos.length !== 1) {
       throw new TypeError("RFC 3161 TimeStampToken must contain exactly one TSA SignerInfo.");
     }
