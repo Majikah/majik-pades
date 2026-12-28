@@ -28,8 +28,8 @@
 
 - Canonical immutable ETSI B-B, B-T, B-LT and B-LTA descriptors.
 - A single canonical profile registry exposed from the ./profiles subpath.
-- CMS/X.509 AlgorithmIdentifier and digest registries for the initial Ed25519 and ML-DSA-44/-65/-87 mappings.
-- Exact OID/parameter matching; an OID with unexpected parameters is not accepted as the registered algorithm form.
+- CMS/X.509 AlgorithmIdentifier and digest registries for Ed25519 and ML-DSA-44/-65/-87, including exact absent-parameter matching.
+- ML-DSA OIDs are mapped for parsing/encoding but are not enabled as standalone PAdES signing algorithms; ETSI requires ML-DSA to be used in a hybrid signature. A quantum-resistant policy also denies standalone EdDSA.
 - Fail-closed capability resolution across Majik Key metadata, Majik Signature handlers, standards mappings, certificate key algorithm, digitalSignature key usage, certificate/public-key match and the pinned ETSI edition. Experimental algorithms are excluded unless explicitly enabled.
 - Pure byte, Base64, bounded stream collection and immutable input-constructor utilities.
 
@@ -42,7 +42,7 @@ Regression tests cover:
 - Protocol registry behavior, facade delegation and explicit unsupported V1 operations.
 - Provider-registry duplicate handling and immutable snapshots.
 - Algorithm OID lookup, unsupported parameters and digest references.
-- Stable/experimental capability policy, missing handler/mapping, non-signature keys, certificate key mismatch, key usage and edition mismatch.
+- Stable/experimental capability policy, rejection of standalone ML-DSA, quantum-resistance context handling, missing handler/mapping, non-signature keys, certificate key mismatch and key usage.
 - Majik Signature low-level byte pass-through and algorithm binding.
 - Majik Key temporary private-key copy and zeroization on success and failure.
 - Byte/Base64/stream/input-constructor behavior and public root exports.

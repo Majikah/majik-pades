@@ -2,7 +2,7 @@ import {describe,expect,it,vi} from "vitest";
 import {KEY_ALGORITHMS,KeyId} from "@majikah/majik-key";
 import type {SignatureHandler,SignatureHandlerRegistry} from "@majikah/majik-signature";
 import {createSigningCapabilityResolver,type AlgorithmPolicy} from "../../../src/core/crypto/capability-resolver.js";
-import {AlgorithmIdentifierRegistry,type AlgorithmMapping} from "../../../src/core/crypto/algorithm-registry.js";
+import {ALGORITHM_IDENTIFIER_REGISTRY,AlgorithmIdentifierRegistry,type AlgorithmMapping} from "../../../src/core/crypto/algorithm-registry.js";
 import {PADES_CRYPTOGRAPHIC_POLICY_EDITION,PADES_STANDARD_EDITION} from "../../../src/core/constants.js";
 import type {KeyProvider} from "../../../src/core/crypto/key-provider.js";
 import type {CertificateProvider} from "../../../src/core/certificate/certificate-provider.js";
@@ -46,18 +46,28 @@ describe("registry-derived signing capabilities",()=>{
   expect(result[0]?.supportedOperations).toEqual(["sign"]);
   expect(Object.isFrozen(result)).toBe(true);
  });
+
+ it("does not enable standalone ML-DSA until the ETSI hybrid path is implemented",async()=>{
+  const mapping=ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(KeyId.ML_DSA_65)!;
+  expect(mapping.permittedProfiles).toEqual([]);
+  const {resolver}=fixture(KeyId.ML_DSA_65,undefined,mapping);
+  expect(await resolver({candidates:[candidate(KeyId.ML_DSA_65)],algorithmPolicy:policy})).toHaveLength(0);
+ });
+
  it("requires explicit opt-in for an experimental Majik Key identifier",async()=>{
   const custom=mapping(KeyId.FALCON_512,"1.3.6.1.4.1.55555.1");
   const {resolver}=fixture(KeyId.FALCON_512,undefined,custom);
   expect(await resolver({candidates:[candidate(KeyId.FALCON_512)],algorithmPolicy:policy})).toHaveLength(0);
   expect(await resolver({candidates:[candidate(KeyId.FALCON_512)],algorithmPolicy:{...policy,allowExperimental:true}})).toHaveLength(1);
  });
+
  it("excludes non-signature keys and identifiers without a registered handler",async()=>{
   const nonSignature=fixture(KeyId.ML_KEM_768);
   expect(await nonSignature.resolver({candidates:[candidate(KeyId.ML_KEM_768)],algorithmPolicy:policy})).toHaveLength(0);
   const missing=fixture(KeyId.ED25519,undefined,mapping("other:key"));
   expect(await missing.resolver({candidates:[candidate(KeyId.ED25519)],algorithmPolicy:policy})).toHaveLength(0);
  });
+
  it("excludes certificate key mismatches and missing digitalSignature usage",async()=>{
   const mismatch=fixture(KeyId.ED25519,undefined,undefined,false);
   expect(await mismatch.resolver({candidates:[candidate(KeyId.ED25519)],algorithmPolicy:policy})).toHaveLength(0);
@@ -68,6 +78,12 @@ describe("registry-derived signing capabilities",()=>{
   });
   expect(await invalid.resolver({candidates:[candidate(KeyId.ED25519)],algorithmPolicy:policy})).toHaveLength(0);
  });
+
+ it("denies classical EdDSA as a standalone candidate when quantum resistance is required",async()=>{
+  const {resolver}=fixture(KeyId.ED25519);
+  expect(await resolver({candidates:[candidate(KeyId.ED25519)],algorithmPolicy:{...policy,quantumResistanceRequired:true}})).toHaveLength(0);
+ });
+
  it("fails closed for a different ETSI edition",async()=>{
   const {resolver}=fixture(KeyId.ED25519);
   const changed={...policy,etsiStandardEdition:"V1.0.0"} as unknown as AlgorithmPolicy;
