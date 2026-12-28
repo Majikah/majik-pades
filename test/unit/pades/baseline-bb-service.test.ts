@@ -194,7 +194,7 @@ const keyProvider: KeyProvider = Object.freeze({
 const signatureProvider: SignatureProvider = Object.freeze({
   id: "majik-signature:" + keyReference.keyId,
   algorithm: Object.freeze({ oid: "1.3.101.112" }),
-  async sign(message: Uint8Array): Promise<Uint8Array> {
+  async sign(message: Uint8Array, _reference: SigningKeyReference): Promise<Uint8Array> {
     return new Uint8Array(nodeSign(null, Buffer.from(message), keyPair.privateKey));
   },
   async verify(
@@ -424,8 +424,8 @@ describe("PAdES Baseline B-B service", () => {
     let capturedSignature: Uint8Array | undefined;
     const capturingSignerProvider: SignatureProvider = Object.freeze({
       ...signatureProvider,
-      async sign(message: Uint8Array): Promise<Uint8Array> {
-        capturedSignature = await signatureProvider.sign(message);
+      async sign(message: Uint8Array, reference: SigningKeyReference): Promise<Uint8Array> {
+        capturedSignature = await signatureProvider.sign(message, reference);
         return new Uint8Array(capturedSignature);
       },
     });
