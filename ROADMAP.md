@@ -176,7 +176,7 @@ See [Phase 6 implementation status](docs/architecture/phase-6-implementation-sta
 
 ## Stage 7 — Majik Key-backed hybrid PAdES
 
-**Source status:** The MajikPAdES-only branch implements a hybrid workflow over the existing standalone `KeyId.ED25519` and `KeyId.ML_DSA_65` values. It accepts one unlocked Majik Key account containing both keys, two matching X.509 certificates, and two separate PAdES signature fields.
+**Source status:** In addition to the existing two-revision Hybrid Standard workflow over standalone `KeyId.ED25519` and `KeyId.ML_DSA_65`, this integration branch adds the RFC 10073 `.45` single-composite signing path against published Key 1.5.0 and Signature 2.4.0. It accepts one unlocked Majik Key account containing both keys, two matching X.509 certificates, and two separate PAdES signature fields.
 
 - The profile constant is `SIGNATURE_PROFILE_PADES_ED25519_MLDSA65 = [KeyId.ED25519, KeyId.ML_DSA_65]`.
 - The service checks both key slots and their Majik Key registry status before certificate or PDF operations. Missing-key and locked-account states fail closed.
@@ -184,8 +184,8 @@ See [Phase 6 implementation status](docs/architecture/phase-6-implementation-sta
 - Each certificate must bind the corresponding standalone public key. A single SPKI does not represent both standalone algorithms.
 - Both components must use the same supported PAdES B-B or B-T baseline level and different field names. The final result is valid only when both signatures verify.
 - ML-DSA-65 is permitted only inside this internal paired workflow; ordinary standalone ML-DSA-65 signing remains blocked. CMS uses SHA-512 and absent AlgorithmIdentifier parameters as specified by RFC 9882.
-- RFC 10073 composite OIDs .39, .45 and .48 remain recognition-only in this implementation; they are not used by this profile.
-- No source changes or unpublished dependencies are required in Majik Key or Majik Signature. The earlier companion PRs #11 and #31 were closed unmerged.
+- The `.45` ML-DSA-65 + ECDSA P-256 RFC 10073 composite is a separate single-`SignerInfo` PAdES signing algorithm; `.39` and `.48` remain recognition-only. It does not change the existing two-revision Hybrid Standard profile.
+- This integration consumes the published `@majikah/majik-key@1.5.0` and `@majikah/majik-signature@2.4.0` packages; PAdES retains CMS/X.509 and profile-eligibility policy.
 - Run `npm run check`, real-account/certificate/PDF integration tests, RFC 9882 vectors, and independent PAdES validation before release closure.
 
 The two-key profile is MajikPAdES orchestration over existing standalone algorithms. It is not an RFC 10073 composite algorithm and does not define a new ETSI baseline level.

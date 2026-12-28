@@ -35,9 +35,9 @@ describe("standards AlgorithmIdentifier registry", () => {
   });
 
   it("permits the ETSI-recommended P-256 composite while keeping Ed25519 composite OIDs recognition-only", () => {
-    const p256KeyId = "pq:composite-ml-dsa-65-ecdsa-p256";
-    const ed25519KeyId = "pq:composite-ml-dsa-65-ed25519";
-    const ed25519_44KeyId = "pq:composite-ml-dsa-44-ed25519";
+    const p256KeyId = KeyId.COMPOSITE_ML_DSA_65_ECDSA_P256;
+    const ed25519KeyId = KeyId.COMPOSITE_ML_DSA_65_ED25519;
+    const ed25519_44KeyId = KeyId.COMPOSITE_ML_DSA_44_ED25519;
     const p256 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(p256KeyId);
     const ed25519 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(ed25519KeyId);
     const ed25519_44 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(ed25519_44KeyId);

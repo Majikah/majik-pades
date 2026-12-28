@@ -1,27 +1,28 @@
-import { KEY_ALGORITHMS, KeyId } from "@majikah/majik-key";
+import { KEY_ALGORITHMS } from "@majikah/majik-key";
 import type { MajikKey } from "@majikah/majik-key";
-import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
+import { SIGNATURE_HANDLER_REGISTRY, MajikKeySignatureAdapter } from "@majikah/majik-signature";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../../core/crypto/algorithm-registry.js";
-import type {
-  KeyProvider,
-  SigningKeyReference,
-} from "../../core/crypto/key-provider.js";
 import { SIGNATURE_PROFILE_PADES_ED25519_MLDSA65 } from "../../core/pades/hybrid-profile.js";
+
 /**
- * Adapt one lockable MajikKey account to the PAdES key boundary.
- * Majik Key's public getPrivateKey() returns a live account-owned buffer;
- * this adapter copies it for the callback and wipes only that temporary copy.
+ * PAdES-specific extension of Majik Signature's Majik Key account adapter.
+ * Majik Signature owns account-scoped references, public-key copying, lock
+ * checks, and operation-scoped private-key copying/zeroization. This class
+ * retains only the PAdES Hybrid Standard preflight and paired references.
  */
-export class MajikKeyAdapter implements KeyProvider {
+export class MajikKeyAdapter extends MajikKeySignatureAdapter {
   readonly #account: MajikKey;
+
   /** @param account Majik Key account owning the signing keys. */
   constructor(account: MajikKey) {
+    super(account);
     this.#account = account;
     Object.freeze(this);
   }
+
   /**
-   * Require both standalone key slots and active registry implementations
-   * before the PAdES Hybrid Standard workflow can begin.
+   * Require both standalone key slots plus matching handler and CMS/X.509
+   * mappings before the two-revision Hybrid Standard workflow can begin.
    */
   assertHybridProfileAvailable(allowExperimentalAlgorithms = false): void {
     if (this.#account.isLocked) {
@@ -68,10 +69,10 @@ export class MajikKeyAdapter implements KeyProvider {
     }
   }
 
-  /** Return both account-bound references after validating the entire profile. */
+  /** Return both account-bound standalone references after validating the profile. */
   hybridReferences(allowExperimentalAlgorithms = false): Readonly<{
-    ed25519: SigningKeyReference;
-    mlDsa65: SigningKeyReference;
+    ed25519: ReturnType<MajikKeySignatureAdapter["reference"]>;
+    mlDsa65: ReturnType<MajikKeySignatureAdapter["reference"]>;
   }> {
     this.assertHybridProfileAvailable(allowExperimentalAlgorithms);
     return Object.freeze({
@@ -79,70 +80,7 @@ export class MajikKeyAdapter implements KeyProvider {
       mlDsa65: this.reference(SIGNATURE_PROFILE_PADES_ED25519_MLDSA65[1]),
     });
   }
-
-  /** Create an opaque reference bound to this account and a public signature KeyId. */
-  /** Resolve one account-owned key only when its registry entry is enabled. */
-  #requireAvailableKey(keyId: string): KeyId {
-    const definition = KEY_ALGORITHMS[keyId as KeyId];
-    if (
-      !definition ||
-      definition.id !== keyId ||
-      definition.purpose !== "signature" ||
-      !definition.implemented ||
-      (definition.status !== "stable" && definition.status !== "experimental")
-    ) {
-      throw new TypeError("Not an enabled signature KeyId: " + keyId);
-    }
-    if (!this.#account.hasKey(keyId as KeyId)) {
-      throw new TypeError("Majik Key account does not contain the requested key: " + keyId);
-    }
-    return keyId as KeyId;
-  }
-
-  /** Create an opaque reference bound to this account and an enabled signature KeyId. */
-  reference(keyId: string): SigningKeyReference {
-    const availableKeyId = this.#requireAvailableKey(keyId);
-    return Object.freeze({
-      id: this.#account.fingerprint,
-      keyId: availableKeyId,
-    });
-  }
-
-  #assertReference(reference: SigningKeyReference): KeyId {
-    if (reference.id !== this.#account.fingerprint) {
-      throw new TypeError(
-        "Signing key reference belongs to a different Majik Key account.",
-      );
-    }
-    return this.#requireAvailableKey(reference.keyId);
-  }
-  /** Return a detached public-key copy. */
-  async getPublicKey(reference: SigningKeyReference): Promise<Uint8Array> {
-    const keyId = this.#assertReference(reference);
-    return Uint8Array.from(this.#account.getPublicKey(keyId));
-  }
-  /**
-   * Run an operation against a temporary private-key copy and zeroize that copy.
-   * The account-owned source buffer remains under Majik Key's custody.
-   */
-  async withPrivateKey<T>(
-    reference: SigningKeyReference,
-    use: (privateKey: Uint8Array) => Promise<T>,
-  ): Promise<T> {
-    const keyId = this.#assertReference(reference);
-    if (this.#account.isLocked)
-      throw new Error("MajikKey is locked. Unlock it before signing.");
-    const accountBuffer = this.#account.getPrivateKey(keyId);
-    const temporary = Uint8Array.from(accountBuffer);
-    try {
-      return await use(temporary);
-    } finally {
-      temporary.fill(0);
-    }
-  }
 }
 
-
-// Keep the key-custody adapter's public method surface stable at runtime.
 Object.freeze(MajikKeyAdapter.prototype);
 Object.freeze(MajikKeyAdapter);

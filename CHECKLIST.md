@@ -8,6 +8,7 @@ This checklist tracks implementation and conformance. A checked item must have a
 
 - [x] Approve the architecture specification and low-level Majik integration approach (PR #1).
 - [x] Confirm public low-level Majik Signature usage; exclude its native signed-payload/envelope API from PAdES (PR #1).
+- [x] Consume published `@majikah/majik-key@1.5.0` and `@majikah/majik-signature@2.4.0`; remove duplicated PAdES key custody implementation by extending the public Signature adapter.
 - [x] Confirm Majik Key owns key custody; MajikPAdES hybrid signing composes existing standalone key slots without changing either upstream package (PR #1; Phase 7 design).
 - [x] Confirm Majik protocol versioning is separate from package SemVer, ETSI editions, and PDF versions (PR #1).
 - [x] Approve the exact target source/test folder structure and repository conventions (PR #1, #2).
@@ -233,16 +234,17 @@ No CI workflow is added in Phase 6. Authored unit tests are not represented as e
 - [x] Use SHA-512 and absent AlgorithmIdentifier parameters for ML-DSA-65 CMS per RFC 9882.
 - [x] Add regression coverage for missing Ed25519 or ML-DSA-65 rejection before certificate, PDF, or private-key operations.
 - [x] Add a positive integration-test path using a real Majik Key account and real Ed25519/ML-DSA-65 handlers with a deterministic multi-revision PDF test backend.
-- [x] Keep RFC 10073 composite identifiers separate from the standalone two-key workflow; preserve .45 PAdES profile eligibility and keep .39/.48 algorithm-level composites recognition-only for PAdES.
-- [x] Keep all new orchestration and PAdES policy in MajikPAdES; no dependency or source change is required in Majik Key or Majik Signature.
+- [x] Add the single-SignerInfo `.45` RFC 10073 PAdES path using the dedicated Majik Key composite slot, Majik Signature composite handler, and exact certificate/SPKI match; retain `.39` and `.48` as recognition-only for PAdES signing.
+- [x] Keep PAdES CMS/X.509 orchestration and ETSI eligibility in MajikPAdES while consuming the released Majik Key and Majik Signature public APIs.
 - [ ] Run `npm run check` on Node.js 22.12+ and resolve every type-safety, typecheck, test, and build failure.
-- [ ] Exercise complete signing and verification with a real unlocked Majik Key account containing both keys, two matching certificates, and incremental PDF fixtures.
+- [x] Add controlled integration coverage for one `.45` composite PAdES CMS SignerInfo using a real Majik Key composite account and handler; keep real CA/X.509, real-PDF and independent-validator checks open.
+- [ ] Exercise complete two-signature Hybrid Standard signing and verification with a real unlocked Majik Key account, two matching certificates, and incremental PDF fixtures.
 - [ ] Confirm each PDF signature's single SignerInfo and preservation of the preceding signed revision.
 - [ ] Test failure paths: missing key, locked account, invalid certificate binding, wrong field/OID, tampered component, missing component, and unsupported handler.
 - [ ] Test B-B and B-T, including independent timestamp policy and TSA evidence for each component.
 - [ ] Validate ML-DSA-65 CMS semantics against RFC 9882 vectors and independent implementations.
 - [ ] Validate generated and third-party PDFs with an independent PAdES validator; record exact version, ETSI edition, PDF version, algorithms, direction, and evidence.
-- [x] Record that the earlier Majik Key PR #11 and Majik Signature PR #31 were closed unmerged; no changes were pushed to either repository.
+- [x] Consume the published Majik Key 1.5.0 and Majik Signature 2.4.0 APIs for composite KeyIds, handlers, and account-scoped key custody (this PAdES integration PR).
 
 **Closeout rule:** Stage 7 is not release-complete until `npm run check`, real-key/certificate/PDF integration tests, RFC 9882 vectors, and independent PAdES validator evidence have passed. The hybrid workflow is a two-signature orchestration profile, not an RFC composite algorithm or a new ETSI baseline level.
 

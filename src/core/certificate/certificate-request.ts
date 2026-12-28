@@ -1,8 +1,7 @@
 import { KEY_ALGORITHMS, MajikKey } from "@majikah/majik-key";
 import type { KeyId } from "@majikah/majik-key";
-import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
+import { createMajikPAdESAdapters } from "../../adapters/majik-signature/pades-adapter.js";
 import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
-import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
 import { isEligiblePAdESKeyAlgorithm } from "../crypto/capability-resolver.js";
 import type { AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
@@ -267,7 +266,7 @@ export async function createPAdESCertificateSigningRequest(
     throw new TypeError("No CMS/X.509 SubjectPublicKeyInfo mapping exists for " + keyId);
   }
 
-  const keyProvider = new MajikKeyAdapter(account);
+  const { keyProvider, signatureAdapter: signatures } = createMajikPAdESAdapters(account);
   const keyReference = keyProvider.reference(keyId);
   const publicKey = await keyProvider.getPublicKey(keyReference);
   if (publicKey.length === 0) {
@@ -286,7 +285,6 @@ export async function createPAdESCertificateSigningRequest(
     );
   }
 
-  const signatures = new MajikSignatureAdapter(keyProvider, ALGORITHM_IDENTIFIER_REGISTRY);
   const provider = signatures.require(keyId);
   const signatureAlgorithm = copyAlgorithmIdentifier(provider.algorithm);
   if (!algorithmIdentifierMatches(signatureAlgorithm, mapping.signatureAlgorithm)) {

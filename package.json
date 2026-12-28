@@ -67,8 +67,8 @@
   },
   "dependencies": {
     "@libpdf/core": "^0.5.4",
-    "@majikah/majik-key": "1.4.0",
-    "@majikah/majik-signature": "2.3.0"
+    "@majikah/majik-key": "^1.5.0",
+    "@majikah/majik-signature": "^2.4.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

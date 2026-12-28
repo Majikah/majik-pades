@@ -55,6 +55,34 @@ See:
 - [Platform interoperability strategy](docs/architecture/platform-interoperability.md)
 - [Profiles and utilities design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
 
+## RFC 10073 composite PAdES signing
+
+Majik Key 1.5.0 and Majik Signature 2.4.0 provide dedicated RFC 10073 composite key identifiers and cryptographic handlers. MajikPAdES consumes those public APIs and keeps CMS/X.509 representation and ETSI profile-eligibility policy in this repository.
+
+The ETSI-permitted ML-DSA-65 + ECDSA P-256 composite is available through the normal single-signer API:
+
+```ts
+import { KeyId } from "@majikah/majik-key";
+import { MajikPAdES } from "@majikah/majik-pades";
+
+const result = await MajikPAdES.sign(pdfFile, unlockedKey, {
+  profile: "B-B",
+  keyId: KeyId.COMPOSITE_ML_DSA_65_ECDSA_P256,
+  certificate: compositeSignerCertificate,
+  field: {
+    name: "Composite-Signature-1",
+    page: 0,
+    rect: [0, 0, 200, 52],
+  },
+});
+```
+
+This selects one algorithm-level composite keypair and creates one CMS `SignerInfo` using OID `1.3.6.1.5.5.7.6.45`. The CMS digest algorithm is SHA-512. The signer certificate's SubjectPublicKeyInfo must identify the same composite algorithm and its public key must exactly match the composite public key in the Majik Key account.
+
+The ML-DSA-44 + Ed25519 (`.39`) and ML-DSA-65 + Ed25519 (`.48`) composites remain registered for recognition and verification, but are not authorized for PAdES signing by the current ETSI policy mapping. Do not confuse this one-SignerInfo algorithm-level composite with the existing Ed25519 + standalone ML-DSA-65 Hybrid Standard workflow, which intentionally emits two PAdES signatures in separate incremental PDF revisions.
+
+For low-level integrations, `createMajikPAdESAdapters(account)` returns a Majik Signature `MajikKeySignatureAdapter` and a PAdES-mapped `MajikSignatureAdapter` together. This avoids manually wiring account custody to the CMS/X.509 algorithm registry.
+
 ## Design principles
 
 1. **Standards first.** Produce ordinary PDF signatures using the standardized PDF signature dictionary, CMS/CAdES SignedData, and PAdES baseline profiles. Do not invent a proprietary PDF signature encoding.
