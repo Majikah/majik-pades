@@ -21,6 +21,7 @@ const CERTIFICATE_LIMITS: Asn1Limits = Object.freeze({
 const OID_BASIC_CONSTRAINTS = "2.5.29.19";
 const OID_KEY_USAGE = "2.5.29.15";
 const OID_SUBJECT_KEY_IDENTIFIER = "2.5.29.14";
+const OID_EXTENDED_KEY_USAGE = "2.5.29.37";
 
 interface ParsedCertificate {
   readonly metadata: CertificateMetadata;
@@ -184,6 +185,9 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       keyUsage: Object.freeze(extensions.keyUsage),
       ...(extensions.isCa === undefined ? {} : { isCa: extensions.isCa }),
       issuerNameDer: this.#codec.encodeDer(tbsFields[offset + 2]!),
+      subjectNameDer: this.#codec.encodeDer(tbsFields[offset + 4]!),
+      ...(extensions.extendedKeyUsage === undefined ? {} : { extendedKeyUsage: Object.freeze(extensions.extendedKeyUsage) }),
+      ...(extensions.extendedKeyUsageCritical === undefined ? {} : { extendedKeyUsageCritical: extensions.extendedKeyUsageCritical }),
       ...(extensions.subjectKeyIdentifier === undefined
         ? {}
         : { subjectKeyIdentifier: new Uint8Array(extensions.subjectKeyIdentifier) }),
@@ -196,6 +200,8 @@ export class NodeX509CertificateProvider implements CertificateProvider {
     readonly keyUsage: string[];
     readonly subjectKeyIdentifier?: Uint8Array;
     readonly isCa?: boolean;
+    readonly extendedKeyUsage?: string[];
+    readonly extendedKeyUsageCritical?: boolean;
   } {
     const extensionWrapper = tbsFields.find(
       (value) => value.tagClass === 2 && value.tagNumber === 3,
@@ -220,6 +226,8 @@ export class NodeX509CertificateProvider implements CertificateProvider {
     const keyUsage: string[] = [];
     let subjectKeyIdentifier: Uint8Array | undefined;
     let isCa: boolean | undefined;
+    let extendedKeyUsage: string[] | undefined;
+    let extendedKeyUsageCritical: boolean | undefined;
 
     for (const extensionValue of extensionValues) {
       const fields = expectConstructed(
@@ -325,6 +333,26 @@ export class NodeX509CertificateProvider implements CertificateProvider {
           throw new TypeError("X.509 SubjectKeyIdentifier cannot be empty.");
         }
         subjectKeyIdentifier = new Uint8Array(ski);
+      } else if (oid === OID_EXTENDED_KEY_USAGE) {
+        const ekuValue = this.#codec.decodeDer(extnValue, this.#limits);
+        const purposes = expectConstructed(
+          ekuValue,
+          0,
+          UNIVERSAL.sequence,
+          "X.509 ExtendedKeyUsage SEQUENCE",
+        );
+        if (purposes.length === 0) {
+          throw new TypeError("X.509 ExtendedKeyUsage must contain at least one purpose OID.");
+        }
+        extendedKeyUsage = purposes.map((purpose) => decodeObjectIdentifier(
+          expectPrimitive(
+            purpose,
+            0,
+            UNIVERSAL.objectIdentifier,
+            "X.509 ExtendedKeyUsage purpose OID",
+          ),
+        ));
+        extendedKeyUsageCritical = critical;
       } else if (critical) {
         throw new TypeError("Unsupported critical X.509 certificate extension: " + oid);
       }
@@ -334,6 +362,8 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       keyUsage,
       ...(subjectKeyIdentifier === undefined ? {} : { subjectKeyIdentifier }),
       ...(isCa === undefined ? {} : { isCa }),
+      ...(extendedKeyUsage === undefined ? {} : { extendedKeyUsage }),
+      ...(extendedKeyUsageCritical === undefined ? {} : { extendedKeyUsageCritical }),
     };
   }
 }
