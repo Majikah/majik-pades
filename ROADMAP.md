@@ -10,7 +10,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Source merged in PR #7; runtime, real-PDF, and independent-validator evidence pending |
 | 4 | PAdES B-T | RFC 3161 signature timestamp support | Source merged in PR #8; clean runtime, live-TSA, real-PDF, and independent-validator evidence pending |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Source implemented in PR #9; clean runtime, real-PKI/PDF, and independent-validator evidence pending |
-| 6 | PAdES B-LTA | Archive document timestamps and renewal | Not started |
+| 6 | PAdES B-LTA | Archive document timestamps and renewal | Source implementation submitted for review; runtime, real-PKI/PDF, and independent-validator gates pending |
 | 7 | Composite hybrid PAdES | RFC 10073/10082 Composite ML-DSA through Majik Key/Signature | Blocked by cross-repo key and handler support |
 | 8 | Interoperability and release | Bidirectional Adobe/LibreOffice/reference-validator matrix, per-algorithm and per-profile evidence, security hardening, package docs | Not started |
 
@@ -158,10 +158,21 @@ See [Phase 5 implementation status](docs/architecture/phase-5-implementation-sta
 
 ## Stage 6 — PAdES B-LTA
 
-- Add document timestamp signatures.
-- Implement archival timestamp sequencing and renewal.
-- Validate document revisions and preserved validation evidence.
-- Test certificate expiration and algorithm-obsolescence scenarios across the supported platform matrix.
+**Source status:** Implemented in the Phase 6 pull request. Release/conformance acceptance remains open.
+
+- [x] Add distinct PDF `/DocTimeStamp` creation and inspection with `ETSI.RFC3161`.
+- [x] Bind each RFC 3161 messageImprint to the complete ByteRange of its own timestamp-containing revision.
+- [x] Add B-T archival upgrade, already-B-LT sealing, ordered document-timestamp verification, and archival renewal.
+- [x] Preserve prior timestamp-authority path certificates and OCSP/CRL evidence in DSS before applying the next timestamp.
+- [x] Add shared B-LTA profile evaluation for B-LT prerequisites, SubFilter, revision/time ordering, and embedded evidence.
+- [x] Apply PDF 1.7 ESIC ExtensionLevel 1/2 where applicable, and avoid PAdES extension declarations in PDF 2.0.
+- [ ] Complete clean package checks and runtime tests on Node.js 22.12.0+.
+- [ ] Exercise real PDF 1.7/PDF 2.0 documents, multiple signers/timestamps, repeated renewal, and previous-revision byte preservation.
+- [ ] Validate live TSA, trust path, OCSP/CRL, expiration, revocation, stale/unknown evidence, and mixed-version revisions.
+- [ ] Record bidirectional results for exact Adobe Acrobat/Reader, LibreOffice, and ETSI-focused independent-validator builds.
+
+See [Phase 6 implementation status](docs/architecture/phase-6-implementation-status.md), the [Stage 6 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-6-implementation.md), and the [interoperability matrix](docs/architecture/interoperability-matrix.md).
+
 
 ## Stage 7 — Composite hybrid support
 

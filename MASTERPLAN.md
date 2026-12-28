@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source merged in PR #6; Phase 3 B-B source merged in PR #7; Phase 4 B-T source submitted in PR #8; runtime/security/interoperability verification pending  
+**Project stage:** Phases 0–5 source implementations merged; Phase 6 B-LTA source implementation submitted for review; clean runtime, real PKI/PDF, parser-security, and independent-validator evidence remain pending  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -183,11 +183,24 @@ See [Phase 5 implementation status](docs/architecture/phase-5-implementation-sta
 
 ### Stage 6 — Archival validation (B-LTA)
 
-Deliver:
-- Document timestamps.
-- Archive timestamp renewal.
-- Evidence-preservation checks.
-- B-LTA conformance and revision tests.
+**Source status:** The Phase 6 pull request implements the B-LTA document-timestamp and archival-renewal workflow. Runtime, production PKI, actual PDF fixture, and independent-validator acceptance gates remain open.
+
+Implemented in source:
+- Separate PDF `/DocTimeStamp` snapshot and incremental writer operations; bare RFC 3161 token embedding.
+- ByteRange-based document timestamp imprint verification and explicit TSA signature/certificate/trust validation.
+- B-T → B-LT → B-LTA archival, already-B-LT sealing, ordered timestamp verification, and archival renewal.
+- DSS preservation and de-duplication, with prior timestamp-authority path and revocation evidence embedded before the next timestamp.
+- Shared B-LTA evaluator for B-LT source signature prerequisites, required SubFilter, timestamp revision/generation-time order, and archival evidence completeness.
+- PDF 1.7 ESIC extension handling and native PDF 2.0 handling without PAdES extension declarations.
+
+Release gates still open:
+- Clean type-safety, typecheck, unit test, build, package-smoke, and aggregate-check execution.
+- Real PDF 1.7/PDF 2.0 multi-revision fixtures, repeated renewal, and preservation of prior signed bytes.
+- Live TSA, certificate path, OCSP/CRL, expiry, revocation, stale and unknown-evidence scenarios.
+- Independent B-LTA validator and exact-version Adobe/LibreOffice interoperability evidence.
+- Full PDF xref/`/Prev` chain verification and parser resource isolation inherited from earlier stages.
+
+See [Phase 6 implementation status](docs/architecture/phase-6-implementation-status.md) and [Stage 6 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-6-implementation.md).
 
 ### Stage 7 — Composite hybrid signatures
 

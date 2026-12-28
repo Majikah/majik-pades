@@ -1,7 +1,7 @@
-import type { PdfSignatureSnapshot } from "../pdf/types.js";
+import type { PdfDocumentTimeStampSnapshot, PdfSignatureSnapshot } from "../pdf/types.js";
 
 /** Purpose for which a validation-data bundle is requested. */
-export type PAdESValidationTargetRole = "signer" | "timestamp-authority";
+export type PAdESValidationTargetRole = "signer" | "timestamp-authority" | "document-timestamp-authority";
 
 /**
  * A request to obtain validation material for one certificate at one validation time.
@@ -10,7 +10,7 @@ export type PAdESValidationTargetRole = "signer" | "timestamp-authority";
  * No PDF bytes are passed to the provider.
  */
 export interface PAdESValidationMaterialRequest {
-  readonly signature: PdfSignatureSnapshot;
+  readonly signature: PdfSignatureSnapshot | PdfDocumentTimeStampSnapshot;
   readonly role: PAdESValidationTargetRole;
   readonly targetCertificate: Uint8Array;
   readonly validationTime: Date;

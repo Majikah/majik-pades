@@ -29,4 +29,15 @@ export interface PdfBackend {
     document: Uint8Array,
     signatureFieldName: string,
   ): Promise<import("./types.js").PdfDssValidationData>;
+  /** Prepare an invisible /DocTimeStamp signature dictionary in a new revision. */
+  prepareDocumentTimeStamp?(
+    document: Uint8Array,
+    fieldName: string,
+    contentsCapacity: number,
+  ): Promise<import("./types.js").PreparedPdfDocumentTimeStamp>;
+  /** Embed a bare DER RFC 3161 TimeStampToken into a prepared /DocTimeStamp Contents slot. */
+  embedDocumentTimeStamp?(
+    prepared: import("./types.js").PreparedPdfDocumentTimeStamp,
+    timeStampToken: Uint8Array,
+  ): Promise<Uint8Array>;
 }

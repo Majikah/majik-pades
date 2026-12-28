@@ -193,11 +193,33 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 
 ## Stage 6 — PAdES B-LTA
 
-- [ ] Implement document-time-stamp signatures.
-- [ ] Validate archival timestamp coverage and revision boundaries.
-- [ ] Implement archival timestamp renewal workflow.
-- [ ] Verify long-term validation evidence and timestamp sequence.
-- [ ] Verify B-LTA with an independent validator.
+**Status:** Source implementation is submitted for review. Clean runtime execution, real PDF/PKI evidence, and independent B-LTA validation remain open; Stage 6 is not release-closed.
+
+### Implemented in source
+
+- [x] Add a separate PDF `/DocTimeStamp` model and incremental backend preparation/embedding operations.
+- [x] Write invisible document-timestamp fields with `/Type /DocTimeStamp`, `/SubFilter /ETSI.RFC3161`, and a bare RFC 3161 TimeStampToken in `/Contents`.
+- [x] Cover the complete timestamp-containing PDF revision with ByteRange and verify the RFC 3161 messageImprint against the exact ByteRange bytes; preserve the B-T SignerInfo.signature behavior.
+- [x] Validate the document-timestamp token, TSA signing certificate, signature, explicit trust path, and supplied revocation evidence.
+- [x] Add B-T → B-LT → B-LTA archival, already-B-LT sealing, timestamp-sequence verification, and B-LTA renewal workflows.
+- [x] Preserve and de-duplicate DSS content; require prior document-timestamp TSA path certificates and OCSP/CRL evidence to be persisted before a later timestamp seals the updated revision.
+- [x] Add a shared B-LTA profile evaluator for B-LT prerequisites, `ETSI.CAdES.detached`, revision/generation-time ordering, and archival evidence completeness.
+- [x] Apply PDF-version-aware PAdES extension declarations: ESIC ExtensionLevel 1 for PDF 1.7 document timestamps/DSS, ExtensionLevel 2 when `ETSI.CAdES.detached` is used, and no PAdES extension declaration for PDF 2.0.
+- [x] Add unit tests for document-timestamp ByteRange imprint targeting, revocation-evidence forwarding, fail-closed backend behavior, and B-LTA profile decisions.
+- [x] Export the new services, public types, and B-LTA evaluator; update the plan, implementation status, README, roadmap, and interoperability matrix.
+
+### Still required before Stage 6 can be release-closed
+
+- [ ] Run `npm ci`, `npm run type-safety`, `npm run typecheck`, `npm test`, `npm run build`, `npm run package:smoke`, and `npm run check` in a clean Node.js 22.12.0+ checkout.
+- [ ] Exercise the actual LibPDF writer with real PDF 1.7/PDF 2.0 B-T → B-LT → B-LTA files, multiple signatures/timestamps, and repeated renewal.
+- [ ] Verify exact timestamp revision coverage, VRI/DSS associations, and byte-for-byte preservation of all previously signed revisions.
+- [ ] Test DocMDP/FieldMDP, encrypted/non-incremental, malformed, oversized, unsupported-version, and mixed-version incremental PDF cases.
+- [ ] Exercise live TSA, certificate-path, OCSP, and CRL providers with valid, revoked, expired, stale, unknown, malformed, and unavailable evidence.
+- [ ] Validate Majik-generated and third-party B-LTA PDFs with exact-version Adobe Acrobat/Reader, LibreOffice, and an ETSI-focused independent validator; record both creation and validation directions.
+- [ ] Complete inherited parser resource-isolation and full PDF xref/`/Prev` validation gates from earlier stages.
+
+No CI workflow is added in Phase 6. Authored unit tests are not represented as executed test results. See [Phase 6 implementation status](docs/architecture/phase-6-implementation-status.md), the [Stage 6 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-6-implementation.md), and the [interoperability matrix](docs/architecture/interoperability-matrix.md).
+
 
 ## Stage 7 — Composite hybrid signatures
 

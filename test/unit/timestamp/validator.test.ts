@@ -250,6 +250,36 @@ describe("RFC 3161 TimeStampToken validation", () => {
     expect(result.tsaCertificate).toEqual(TSA_CERTIFICATE);
   });
 
+  it("validates a PDF document timestamp against its ByteRange imprint rather than SignerInfo.signature", async () => {
+    const documentRevision = Uint8Array.of(0x25, 0x50, 0x44, 0x46, 0x2d, 0x32, 0x2e, 0x30);
+    const signatureValue = Uint8Array.of(0x10, 0x20, 0x30, 0x40);
+    const request = createRequest(documentRevision);
+    const token = await createToken(documentRevision, request.nonce);
+    const revocationEvidence = Object.freeze([Uint8Array.of(0x30, 0x00)]);
+    let forwardedEvidence: readonly Uint8Array[] | undefined;
+    const recordingTrustProvider: TrustProvider = Object.freeze({
+      async validate(input: TrustValidationInput) {
+        forwardedEvidence = input.revocationEvidence;
+        return trustProvider.validate(input);
+      },
+    });
+    const result = await validateTimeStampToken(token, signatureValue, {
+      signatureProviders: [tsaSignatureProvider],
+      certificateProvider,
+      trustProvider: recordingTrustProvider,
+      trustAnchors: [TSA_CERTIFICATE],
+      expectedRequest: request,
+      messageImprintTarget: documentRevision,
+      revocationEvidence,
+    });
+
+    expect(result.status).toBe("valid");
+    expect(result.tsaCertificate).toEqual(TSA_CERTIFICATE);
+    expect(result.certificateChain).toEqual([TSA_CERTIFICATE]);
+    expect(result.embeddedCertificates).toEqual([TSA_CERTIFICATE]);
+    expect(forwardedEvidence).toEqual(revocationEvidence);
+  });
+
   it("rejects a token whose imprint does not cover the supplied signature octets", async () => {
     const signatureValue = Uint8Array.of(0x10, 0x20, 0x30, 0x40);
     const request = createRequest(signatureValue);
