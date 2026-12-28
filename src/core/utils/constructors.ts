@@ -92,12 +92,11 @@ function readPdfSignatureRect(
     const coordinate: unknown = descriptor && "value" in descriptor
       ? descriptor.value
       : undefined;
-    if (
-      typeof coordinate !== "number" ||
-      !Number.isFinite(coordinate) ||
-      Math.abs(coordinate) > SECURITY_LIMITS.maxPdfCoordinateMagnitude
-    ) {
-      throw new TypeError("Signature field rect must contain four finite coordinates within the supported bounds.");
+    if (typeof coordinate !== "number" || !Number.isFinite(coordinate)) {
+      throw new TypeError("Signature field rect must contain four finite coordinates.");
+    }
+    if (Math.abs(coordinate) > SECURITY_LIMITS.maxPdfCoordinateMagnitude) {
+      throw new TypeError("Signature field rect must use bounded coordinates.");
     }
     values.push(coordinate);
   }
