@@ -476,32 +476,64 @@ function snapshotCertificateBytes(input: unknown, label: string, required: boole
   }));
 }
 
+function readTimestampStableProperty(input: object, key: string, label: string): unknown {
+  let current: object | null = input;
+  let depth = 0;
+  try {
+    while (current !== null && depth < 16) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, key);
+      if (descriptor) {
+        if (!("value" in descriptor)) {
+          throw new TypeError(label + " must not be an accessor property.");
+        }
+        return descriptor.value;
+      }
+      current = Object.getPrototypeOf(current) as object | null;
+      depth += 1;
+    }
+  } catch (error: unknown) {
+    if (error instanceof TypeError && error.message.includes("accessor")) throw error;
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  throw new TypeError(label + " is missing.");
+}
+
+function readTimestampBoundMethod<T extends (...args: never[]) => unknown>(
+  input: object,
+  key: string,
+  label: string,
+): T {
+  const value = readTimestampStableProperty(input, key, label);
+  if (typeof value !== "function") {
+    throw new TypeError(label + " must be a function.");
+  }
+  return (value as T).bind(input) as T;
+}
 function snapshotTimestampProviders(input: unknown): readonly SignatureProvider[] {
   const values = readTimestampArray(input, "Document timestamp signatureProviders", true)!;
   return Object.freeze(values.map((candidate: unknown) => {
     if (typeof candidate !== "object" || candidate === null) {
       throw new TypeError("Document timestamp SignatureProvider is invalid.");
     }
-    let id: unknown;
-    let algorithm: unknown;
-    let sign: unknown;
-    let verify: unknown;
-    try {
-      id = Reflect.get(candidate, "id");
-      algorithm = Reflect.get(candidate, "algorithm");
-      sign = Reflect.get(candidate, "sign");
-      verify = Reflect.get(candidate, "verify");
-    } catch (error: unknown) {
-      throw new TypeError("Document timestamp SignatureProvider could not be inspected.", { cause: error });
-    }
-    if (typeof id !== "string" || typeof sign !== "function" || typeof verify !== "function" || typeof algorithm !== "object" || algorithm === null) {
+    const id = readTimestampStableProperty(candidate, "id", "Document timestamp SignatureProvider.id");
+    const algorithm = readTimestampStableProperty(candidate, "algorithm", "Document timestamp SignatureProvider.algorithm");
+    const sign = readTimestampBoundMethod<SignatureProvider["sign"]>(candidate, "sign", "Document timestamp SignatureProvider.sign");
+    const verify = readTimestampBoundMethod<SignatureProvider["verify"]>(candidate, "verify", "Document timestamp SignatureProvider.verify");
+    if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
       throw new TypeError("Document timestamp SignatureProvider has an invalid contract.");
+    }
+    const identifier = readTimestampDataRecord(algorithm, ["oid", "parameters"], "Document timestamp SignatureProvider AlgorithmIdentifier");
+    if (typeof identifier.oid !== "string" || (identifier.parameters !== undefined && !(identifier.parameters instanceof Uint8Array))) {
+      throw new TypeError("Document timestamp SignatureProvider AlgorithmIdentifier is malformed.");
     }
     return Object.freeze({
       id,
-      algorithm: copyAlgorithmIdentifier(algorithm as import("../crypto/algorithm-identifiers.js").AlgorithmIdentifier),
-      sign: (sign as SignatureProvider["sign"]).bind(candidate),
-      verify: (verify as SignatureProvider["verify"]).bind(candidate),
+      algorithm: copyAlgorithmIdentifier({
+        oid: identifier.oid,
+        ...(identifier.parameters === undefined ? {} : { parameters: new Uint8Array(identifier.parameters as Uint8Array) }),
+      }),
+      sign,
+      verify,
     });
   }));
 }
@@ -510,16 +542,8 @@ function snapshotTimestampTrustProvider(input: unknown): TrustProvider {
   if (typeof input !== "object" || input === null) {
     throw new TypeError("Document timestamp TrustProvider is required.");
   }
-  let validate: unknown;
-  try {
-    validate = Reflect.get(input, "validate");
-  } catch (error: unknown) {
-    throw new TypeError("Document timestamp TrustProvider could not be inspected.", { cause: error });
-  }
-  if (typeof validate !== "function") {
-    throw new TypeError("Document timestamp TrustProvider must expose validate().");
-  }
-  return Object.freeze({ validate: (validate as TrustProvider["validate"]).bind(input) });
+  const validate = readTimestampBoundMethod<TrustProvider["validate"]>(input, "validate", "Document timestamp TrustProvider.validate");
+  return Object.freeze({ validate });
 }
 
 function snapshotVerifyOptions(input: PAdESDocumentTimeStampVerifyOptions): PAdESDocumentTimeStampVerifyOptions {
@@ -550,12 +574,11 @@ function snapshotCreateOptions(input: PAdESDocumentTimeStampOptions): PAdESDocum
   if (typeof provider !== "object" || provider === null) {
     throw new TypeError("An explicit RFC 3161 TsaProvider is required.");
   }
-  let timestamp: unknown;
-  try { timestamp = Reflect.get(provider, "timestamp"); }
-  catch (error: unknown) { throw new TypeError("TsaProvider could not be inspected.", { cause: error }); }
-  if (typeof timestamp !== "function") {
-    throw new TypeError("TsaProvider must expose timestamp().");
-  }
+  const timestamp = readTimestampBoundMethod<TsaProvider["timestamp"]>(
+    provider,
+    "timestamp",
+    "Document timestamp TsaProvider.timestamp",
+  );
   const timeoutMs = value.timeoutMs;
   const maxAttempts = value.maxAttempts ?? 1;
   if (!Number.isSafeInteger(timeoutMs) || (timeoutMs as number) < 100 || (timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs || !Number.isSafeInteger(maxAttempts) || (maxAttempts as number) < 1 || (maxAttempts as number) > 3) {
@@ -577,9 +600,7 @@ function snapshotCreateOptions(input: PAdESDocumentTimeStampOptions): PAdESDocum
   if (capacity !== undefined && (!Number.isSafeInteger(capacity) || (capacity as number) < 1024 || (capacity as number) > Math.min(MAX_TIMESTAMP_CAPACITY, SECURITY_LIMITS.maxPdfContentsBytes))) {
     throw new RangeError("Document timestamp Contents capacity exceeds supported limits.");
   }
-  const tsaProvider: TsaProvider = Object.freeze({
-    timestamp: (timestamp as TsaProvider["timestamp"]).bind(provider),
-  });
+  const tsaProvider: TsaProvider = Object.freeze({ timestamp });
   return Object.freeze({
     ...verify,
     tsaProvider,
