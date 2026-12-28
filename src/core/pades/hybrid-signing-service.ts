@@ -3,13 +3,10 @@ import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import type { SignatureHandler } from "@majikah/majik-signature";
 import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
 import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
+import type { Asn1Codec } from "../asn1/codec.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
-import {
-  ALGORITHM_IDENTIFIER_REGISTRY,
-  AlgorithmIdentifierRegistry,
-  MAJIK_ALGORITHM_MAPPINGS,
-} from "../crypto/algorithm-registry.js";
+import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
 import type { SigningKeyReference } from "../crypto/key-provider.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
 import type { VerificationStatus } from "../validation/types.js";
@@ -18,8 +15,7 @@ import {
   PADES_HYBRID_SIGNATURE_PROFILE_ID,
   SIGNATURE_PROFILE_PADES_ED25519_MLDSA65,
 } from "./hybrid-profile.js";
-import { PAdESBaselineService } from "./baseline-bb-service.js";
-import type { PAdESBaselineServiceOptions } from "./baseline-bb-service.js";
+import { createHybridPAdESBaselineService } from "./baseline-bb-service.js";
 import type {
   PAdESHybridSigner,
   PAdESHybridSignOptions,
@@ -29,20 +25,6 @@ import type {
   PAdESSigner,
   PAdESVerificationReport,
 } from "../../protocol/v1/types.js";
-
-const HYBRID_COMPONENT_PROFILES = Object.freeze(["B-B", "B-T"] as const);
-
-/**
- * ML-DSA-65 is permitted only as one component of this paired workflow.
- * The ordinary baseline service continues to reject standalone ML-DSA-65 signing.
- */
-const HYBRID_ALGORITHM_IDENTIFIER_REGISTRY = new AlgorithmIdentifierRegistry(
-  MAJIK_ALGORITHM_MAPPINGS.map((mapping) =>
-    mapping.keyId === KeyId.ML_DSA_65
-      ? { ...mapping, permittedProfiles: HYBRID_COMPONENT_PROFILES }
-      : mapping,
-  ),
-);
 
 /** Build a read-only verifier from an already-published Majik Signature handler. */
 function createVerificationProvider(keyId: string): SignatureProvider {
@@ -107,10 +89,13 @@ function requireHybridReport(
 }
 
 /** Codec and clock injection supported by the hybrid signing service. */
-export type PAdESHybridSigningServiceOptions = Pick<
-  PAdESBaselineServiceOptions,
-  "codec" | "now"
->;
+/** Optional codec and clock injection for deterministic hybrid-signing tests. */
+export interface PAdESHybridSigningServiceOptions {
+  /** Bounded ASN.1 codec used by each serial PAdES signature. */
+  readonly codec?: Asn1Codec;
+  /** Clock used for certificate validity and timestamp-policy evaluation. */
+  readonly now?: () => Date;
+}
 
 /**
  * Orchestrates Ed25519 + ML-DSA-65 PAdES signing through one Majik Key account.
@@ -132,10 +117,7 @@ export class PAdESHybridSigningService {
     certificates: CertificateProvider,
     options: PAdESHybridSigningServiceOptions = {},
   ) {
-    this.#baseline = new PAdESBaselineService(pdf, certificates, {
-      ...options,
-      algorithmIdentifiers: HYBRID_ALGORITHM_IDENTIFIER_REGISTRY,
-    });
+    this.#baseline = createHybridPAdESBaselineService(pdf, certificates, options);
     Object.freeze(this);
   }
 
