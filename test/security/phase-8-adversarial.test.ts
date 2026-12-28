@@ -14,7 +14,7 @@ import { createPdfSignatureFieldOptions } from "../../src/core/utils/constructor
 import { base64ToBytes, bytesToBase64 } from "../../src/core/utils/base64.js";
 import { collectBytes } from "../../src/core/utils/stream.js";
 import { SECURITY_LIMITS } from "../../src/core/security/limits.js";
-import { HttpTsaProvider } from "../../src/core/timestamp/http-tsa-provider.js";
+import { HttpTsaProvider, type HttpTsaProviderOptions } from "../../src/core/timestamp/http-tsa-provider.js";
 import { ProtocolHandlerRegistry } from "../../src/protocol/protocol-registry.js";
 import { MajikPAdESV1 } from "../../src/protocol/v1/handler.js";
 import { PAdESBaselineService } from "../../src/core/pades/baseline-bb-service.js";
@@ -231,6 +231,66 @@ describe("Phase 8 adversarial resource boundaries", () => {
     expect(getterInvoked).toBe(false);
     expect(certificates.inspect).not.toHaveBeenCalled();
     expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
+  });
+
+  it("rejects HTTP TSA constructor accessors without invoking them", () => {
+    let invoked = false;
+    const options = Object.defineProperty({}, "endpoint", {
+      enumerable: true,
+      get(): string {
+        invoked = true;
+        return "https://tsa.example.test/timestamp";
+      },
+    }) as HttpTsaProviderOptions;
+
+    expect(() => new HttpTsaProvider(options)).toThrow(/accessor/);
+    expect(invoked).toBe(false);
+  });
+
+  it("rejects HTTP TSA transport option accessors without invoking them", async () => {
+    const provider = new HttpTsaProvider({
+      endpoint: "https://tsa.example.test/timestamp",
+      fetcher: async () => {
+        throw new Error("fetch must not be called");
+      },
+    });
+    let invoked = false;
+    const options = Object.defineProperty(
+      { signal: new AbortController().signal },
+      "timeoutMs",
+      {
+        enumerable: true,
+        get(): number {
+          invoked = true;
+          return 100;
+        },
+      },
+    );
+
+    await expect(
+      provider.timestamp(Uint8Array.of(0x30, 0x00), options),
+    ).rejects.toThrow(/accessor/);
+    expect(invoked).toBe(false);
+  });
+
+  it("rejects PDF backend method accessors when snapshotting dependencies", () => {
+    let invoked = false;
+    const pdf = Object.defineProperty({}, "inspect", {
+      enumerable: true,
+      get(): PdfBackend["inspect"] {
+        invoked = true;
+        return async () => {
+          throw new Error("unexpected PDF inspection");
+        };
+      },
+    }) as unknown as PdfBackend;
+    const certificates = {
+      inspect: vi.fn<CertificateProvider["inspect"]>(),
+      matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
+    } as unknown as CertificateProvider;
+
+    expect(() => new PAdESBaselineService(pdf, certificates)).toThrow(/accessor/);
+    expect(invoked).toBe(false);
   });
 
   it("enforces HTTP TSA deadlines when fetch never resolves", async () => {
