@@ -1,7 +1,7 @@
 # MajikPAdES Phase 0 Close-out
 
 **Phase:** 0 — Architecture and repository foundation  
-**Status:** Ready for final acceptance  
+**Status:** Architecture and design deliverables complete; final close-out is this PR  
 **Implementation status:** Not started  
 **Scope:** Documentation and design baseline only
 
