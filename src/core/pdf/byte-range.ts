@@ -130,51 +130,104 @@ export function embedPdfContents(
 export function snapshotPreparedPdfSignature(
   prepared: PreparedPdfSignature,
 ): PreparedPdfSignature {
+  if (typeof prepared !== "object" || prepared === null) {
+    throw new TypeError("Prepared PDF signature must be a data object.");
+  }
+  let descriptors: PropertyDescriptorMap;
+  let keys: readonly PropertyKey[];
+  try {
+    descriptors = Object.getOwnPropertyDescriptors(prepared);
+    keys = Reflect.ownKeys(prepared);
+  } catch (error: unknown) {
+    throw new TypeError("Prepared PDF signature could not be inspected safely.", { cause: error });
+  }
+  const allowed = [
+    "document",
+    "byteRange",
+    "contentsOffset",
+    "contentsCapacity",
+    "fieldName",
+    "revision",
+  ];
+  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of keys) {
+    if (typeof key !== "string" || !allowed.includes(key)) {
+      throw new TypeError("Prepared PDF signature contains an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError("Prepared PDF signature must not contain accessors.");
+    }
+    values[key] = descriptor.value;
+  }
+
+  const sourceDocument = values.document;
+  const offset = values.contentsOffset;
+  const capacity = values.contentsCapacity;
+  const fieldName = values.fieldName;
+  const revision = values.revision;
+  const sourceRange = values.byteRange;
   if (
-    typeof prepared !== "object" ||
-    prepared === null ||
-    !(prepared.document instanceof Uint8Array) ||
-    prepared.document.length === 0 ||
-    prepared.document.length > SECURITY_LIMITS.maxPdfDocumentBytes
+    !(sourceDocument instanceof Uint8Array) ||
+    sourceDocument.length === 0 ||
+    sourceDocument.length > SECURITY_LIMITS.maxPdfDocumentBytes
   ) {
     throw new TypeError("Prepared PDF signature must contain a bounded, non-empty document.");
   }
   if (
-    !Number.isSafeInteger(prepared.contentsOffset) ||
-    prepared.contentsOffset < 1 ||
-    !Number.isSafeInteger(prepared.contentsCapacity) ||
-    prepared.contentsCapacity < 1 ||
-    prepared.contentsCapacity > SECURITY_LIMITS.maxPdfContentsBytes ||
-    !Number.isSafeInteger(prepared.contentsCapacity * 2) ||
-    typeof prepared.fieldName !== "string" ||
-    prepared.fieldName.trim().length === 0 ||
-    prepared.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
-    !Number.isSafeInteger(prepared.revision) ||
-    prepared.revision < 1 ||
-    !Array.isArray(prepared.byteRange) ||
-    prepared.byteRange.length !== 4
+    !Number.isSafeInteger(offset) ||
+    (offset as number) < 1 ||
+    !Number.isSafeInteger(capacity) ||
+    (capacity as number) < 1 ||
+    (capacity as number) > SECURITY_LIMITS.maxPdfContentsBytes ||
+    !Number.isSafeInteger((capacity as number) * 2) ||
+    typeof fieldName !== "string" ||
+    fieldName.trim().length === 0 ||
+    fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+    !Number.isSafeInteger(revision) ||
+    (revision as number) < 1 ||
+    !Array.isArray(sourceRange) ||
+    sourceRange.length !== 4
   ) {
     throw new TypeError("Prepared PDF signature metadata is invalid or exceeds configured limits.");
   }
-  const document = new Uint8Array(prepared.document);
+  const rangeDescriptors = Object.getOwnPropertyDescriptors(sourceRange);
+  const rangeKeys = Reflect.ownKeys(sourceRange);
+  if (rangeKeys.length !== 5 || !rangeKeys.includes("length")) {
+    throw new TypeError("Prepared PDF ByteRange contains unsupported properties.");
+  }
+  const rangeValues: number[] = [];
+  for (let index = 0; index < 4; index += 1) {
+    const descriptor = rangeDescriptors[String(index)];
+    const value: unknown = descriptor && "value" in descriptor
+      ? descriptor.value
+      : undefined;
+    if (!Number.isSafeInteger(value) || (value as number) < 0) {
+      throw new TypeError("Prepared PDF ByteRange must contain four safe integer offsets.");
+    }
+    rangeValues.push(value as number);
+  }
+  const document = new Uint8Array(sourceDocument);
   const byteRange = Object.freeze([
-    prepared.byteRange[0],
-    prepared.byteRange[1],
-    prepared.byteRange[2],
-    prepared.byteRange[3],
+    rangeValues[0]!,
+    rangeValues[1]!,
+    rangeValues[2]!,
+    rangeValues[3]!,
   ]) as PdfByteRange;
+  const contentsOffset = offset as number;
+  const contentsCapacity = capacity as number;
   const gap: PdfContentsGap = {
-    start: prepared.contentsOffset,
-    end: prepared.contentsOffset + prepared.contentsCapacity * 2 + 2,
+    start: contentsOffset,
+    end: contentsOffset + contentsCapacity * 2 + 2,
   };
   validatePdfByteRange(byteRange, document.length, gap);
   return Object.freeze({
     document,
     byteRange,
-    contentsOffset: prepared.contentsOffset,
-    contentsCapacity: prepared.contentsCapacity,
-    fieldName: prepared.fieldName,
-    revision: prepared.revision,
+    contentsOffset,
+    contentsCapacity,
+    fieldName,
+    revision: revision as number,
   });
 }
 
