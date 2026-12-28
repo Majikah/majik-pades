@@ -603,7 +603,7 @@ describe("PAdES Baseline B-B service", () => {
       timeoutMs: 5000,
       maxAttempts: 2,
     });
-    const options: PAdESSignOptions = Object.freeze({
+    const options: PAdESBaselineSignOptions = Object.freeze({
       ...signOptions,
       profile: "B-T",
       timestamp: timestampOptions,
@@ -733,7 +733,7 @@ describe("PAdES Baseline B-B service", () => {
       new MemoryCertificateProvider(),
       { now: () => new Date("2026-12-28T00:00:00.000Z") },
     );
-    const options: PAdESSignOptions = Object.freeze({
+    const options: PAdESBaselineSignOptions = Object.freeze({
       ...signOptions,
       profile: "B-T",
       timestamp: Object.freeze({
