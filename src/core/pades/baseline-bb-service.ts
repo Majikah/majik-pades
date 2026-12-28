@@ -1671,39 +1671,62 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
     "PAdES signer",
   );
   const certificate = value.certificate;
-  const provider = value.provider as SignatureProvider | undefined;
-  const keyProvider = value.keyProvider as PAdESSigner["keyProvider"] | undefined;
-  const keyReferenceValue = readPlainDataProperties(
-    value.keyReference,
-    ["id", "keyId"],
-    "Signing key reference",
-  );
-  if (
-    !(certificate instanceof Uint8Array) ||
-    certificate.length === 0 ||
-    certificate.length > 1024 * 1024 ||
-    !provider ||
-    typeof provider.sign !== "function" ||
-    typeof provider.verify !== "function" ||
-    !keyProvider ||
-    typeof keyProvider.getPublicKey !== "function" ||
-    typeof keyProvider.withPrivateKey !== "function" ||
-    typeof keyReferenceValue.id !== "string" ||
-    typeof keyReferenceValue.keyId !== "string"
-  ) {
-    throw new TypeError("PAdES signer contains invalid or oversized inputs.");
+  const providerValue = value.provider;
+  const keyProviderValue = value.keyProvider;
+  if (typeof providerValue !== "object" || providerValue === null) {
+    throw new TypeError("PAdES signer requires a SignatureProvider object.");
   }
+  if (typeof keyProviderValue !== "object" || keyProviderValue === null) {
+    throw new TypeError("PAdES signer requires a KeyProvider object.");
+  }
+  const providerId = readStableDataProperty(providerValue, "id", "SignatureProvider.id");
+  const algorithmValue = readStableDataProperty(providerValue, "algorithm", "SignatureProvider.algorithm");
+  if (typeof algorithmValue !== "object" || algorithmValue === null) {
+    throw new TypeError("SignatureProvider.algorithm must be an AlgorithmIdentifier object.");
+  }
+  const algorithmRecord = readPlainDataProperties(algorithmValue, ["oid", "parameters"], "SignatureProvider AlgorithmIdentifier");
+  if (typeof algorithmRecord.oid !== "string" || (algorithmRecord.parameters !== undefined && !(algorithmRecord.parameters instanceof Uint8Array))) {
+    throw new TypeError("SignatureProvider AlgorithmIdentifier is malformed.");
+  }
+  const providerAlgorithm = copyAlgorithmIdentifier({
+    oid: algorithmRecord.oid,
+    ...(algorithmRecord.parameters === undefined ? {} : { parameters: new Uint8Array(algorithmRecord.parameters as Uint8Array) }),
+  });
+  if (typeof providerId !== "string" || providerId.trim().length === 0 || providerId.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(providerId)) {
+    throw new TypeError("SignatureProvider.id must be a bounded non-empty string.");
+  }
+  const sign = readBoundMethod<SignatureProvider["sign"]>(providerValue, "sign", "SignatureProvider.sign");
+  const verify = readBoundMethod<SignatureProvider["verify"]>(providerValue, "verify", "SignatureProvider.verify");
+  const getPublicKey = readBoundMethod<PAdESSigner["keyProvider"]["getPublicKey"]>(keyProviderValue, "getPublicKey", "KeyProvider.getPublicKey");
+  const withPrivateKey = readBoundMethod<PAdESSigner["keyProvider"]["withPrivateKey"]>(keyProviderValue, "withPrivateKey", "KeyProvider.withPrivateKey");
+  const keyReferenceValue = readPlainDataProperties(value.keyReference, ["id", "keyId"], "Signing key reference");
+  if (
+    !(certificate instanceof Uint8Array) || certificate.length === 0 || certificate.length > 1024 * 1024 ||
+    typeof keyReferenceValue.id !== "string" || keyReferenceValue.id.length === 0 || keyReferenceValue.id.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(keyReferenceValue.id) ||
+    typeof keyReferenceValue.keyId !== "string" || keyReferenceValue.keyId.length === 0 || keyReferenceValue.keyId.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(keyReferenceValue.keyId)
+  ) {
+    throw new TypeError("PAdES signer contains invalid or oversized certificate or key-reference inputs.");
+  }
+  const safeProvider: SignatureProvider = Object.freeze({
+    id: providerId,
+    algorithm: providerAlgorithm,
+    sign,
+    verify,
+  });
+  const safeKeyProvider: PAdESSigner["keyProvider"] = Object.freeze({
+    getPublicKey,
+    withPrivateKey,
+  });
   return Object.freeze({
     certificate: new Uint8Array(certificate),
-    provider,
-    keyProvider,
+    provider: safeProvider,
+    keyProvider: safeKeyProvider,
     keyReference: Object.freeze({
       id: keyReferenceValue.id,
       keyId: keyReferenceValue.keyId,
     }),
   });
 }
-
 function assertPdfDocument(document: unknown): asserts document is Uint8Array {
   if (!(document instanceof Uint8Array) || document.length === 0) {
     throw new TypeError("PDF document must be a non-empty Uint8Array.");
