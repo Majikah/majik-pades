@@ -31,7 +31,8 @@ The combined result is valid only when both named component signatures verify. T
 - ML-DSA-65 uses its standalone OID `2.16.840.1.101.3.4.3.18`, absent AlgorithmIdentifier parameters, and SHA-512 for CMS signed attributes.
 - RFC 9882 requires SHA-512 support for ML-DSA CMS. SHA-256 is not in the permitted digest set for ML-DSA-65.
 - ML-DSA-65 remains ineligible for ordinary standalone PAdES signing. Its B-B/B-T permission is scoped to the internal hybrid service policy.
-- Previously recognized RFC 10073 composite OIDs (.39, .45, .48) remain recognition-only; none is used by this two-key workflow or permitted as a PAdES signer in this implementation.
+- RFC 10073 composite OIDs remain separate from this two-key workflow. OID .45 (ML-DSA-65 + ECDSA P-256) retains PAdES B-B/B-T/B-LT/B-LTA profile eligibility under ETSI TS 119 312 V2.2.1 Table 3.3, but end-to-end signing awaits a released dedicated Majik Key composite key and Majik Signature handler. OIDs .39 and .48 remain recognition-only as algorithm-level PAdES signer identifiers.
+- ETSI TS 119 312 V2.2.1 clause 6.4.1, Note 1, explicitly permits a PAdES protocol-level hybrid using two separate PDF signature fields in successive revisions, with the later signature's ByteRange covering the earlier signature. The Ed25519 + ML-DSA-65 API implements this protocol-level route.
 
 ## Implementation coverage
 
