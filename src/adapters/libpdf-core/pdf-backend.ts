@@ -212,7 +212,8 @@ export class LibPdfBackend implements PdfBackend {
     this.assertDocumentSize(document);
     const safeField = createPdfSignatureFieldOptions(field);
     if (!Number.isSafeInteger(contentsCapacity) || contentsCapacity <= 0 ||
-        contentsCapacity > this.limits.maxContentsBytes) {
+        contentsCapacity > this.limits.maxContentsBytes ||
+        !Number.isSafeInteger(contentsCapacity * 2)) {
       throw new RangeError("PDF signature Contents capacity is outside the configured bounds.");
     }
 
@@ -359,6 +360,13 @@ export class LibPdfBackend implements PdfBackend {
     prepared: PreparedPdfSignature,
     cmsSignedData: Uint8Array,
   ): Promise<Uint8Array> {
+    this.assertDocumentSize(prepared.document);
+    if (!Number.isSafeInteger(prepared.contentsCapacity) ||
+        prepared.contentsCapacity <= 0 ||
+        prepared.contentsCapacity > this.limits.maxContentsBytes ||
+        !Number.isSafeInteger(prepared.contentsCapacity * 2)) {
+      throw new RangeError("Prepared PDF Contents capacity is outside the configured bounds.");
+    }
     if (cmsSignedData.length === 0 || cmsSignedData.length > this.limits.maxContentsBytes) {
       throw new RangeError("CMS signature is empty or exceeds maxContentsBytes.");
     }
@@ -865,8 +873,10 @@ function findUniqueHexContentsPayload(
   contentsCapacity: number,
   startOffset: number,
 ): number {
-  if (!Number.isSafeInteger(contentsCapacity) || contentsCapacity <= 0) {
-    throw new RangeError("PDF Contents capacity must be a positive safe integer.");
+  const requiredHexDigits = contentsCapacity * 2;
+  if (!Number.isSafeInteger(contentsCapacity) || contentsCapacity <= 0 ||
+      !Number.isSafeInteger(requiredHexDigits)) {
+    throw new RangeError("PDF Contents capacity must be a positive safe integer within the supported offset range.");
   }
   let openingOffset = -1;
   let matchedDigits = 0;
@@ -883,12 +893,12 @@ function findUniqueHexContentsPayload(
     }
 
     const expected = (matchedDigits & 1) === 0 ? 0x41 : 0x35;
-    if (matchedDigits < contentsCapacity * 2 && value === expected) {
+    if (matchedDigits < requiredHexDigits && value === expected) {
       matchedDigits += 1;
       continue;
     }
 
-    if (matchedDigits === contentsCapacity * 2 && value === 0x3e) {
+    if (matchedDigits === requiredHexDigits && value === 0x3e) {
       if (foundPayloadOffset !== -1) {
         throw new TypeError("PDF Contents placeholder marker is not unique in the appended revision.");
       }
