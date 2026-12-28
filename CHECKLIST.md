@@ -130,7 +130,7 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 
 ## Stage 4 — PAdES B-T
 
-**Source status:** RFC 3161 signing and verification source, transport adapter, and regression tests are implemented on the Phase 4 branch. Phase 4 is not considered closed until clean runtime checks, live TSA/credential validation, and independent-validator evidence are recorded.
+**Source status:** RFC 3161 signing and verification source, transport adapter, and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Phase 4 is not considered closed until clean runtime checks, live TSA/credential validation, and independent-validator evidence are recorded.
 
 ### Implemented in source
 
