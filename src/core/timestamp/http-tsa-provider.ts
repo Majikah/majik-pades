@@ -148,13 +148,13 @@ export class HttpTsaProvider implements TsaProvider {
     ) {
       throw new RangeError("RFC 3161 TSA transport requires a valid AbortSignal and timeout within the package hard limit.");
     }
+    const externalSignal = options.signal as AbortSignal;
+    const timeoutMs = options.timeoutMs as number;
     if (externalSignal.aborted) {
       throw externalSignal.reason ?? new DOMException("RFC 3161 TSA request was aborted.", "AbortError");
     }
 
     const controller = new AbortController();
-    const externalSignal = options.signal as AbortSignal;
-    const timeoutMs = options.timeoutMs as number;
     const relayAbort = (): void => {
       controller.abort(
         externalSignal.reason ??
