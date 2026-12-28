@@ -10,6 +10,7 @@ import {
 } from "../cms/asn1-helpers.js";
 import type { CertificateProvider } from "./certificate-provider.js";
 import type { CertificateMetadata } from "./types.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 
 const MAX_CERTIFICATE_BYTES = 1024 * 1024;
 const CERTIFICATE_LIMITS: Asn1Limits = Object.freeze({
@@ -44,7 +45,7 @@ export class NodeX509CertificateProvider implements CertificateProvider {
     limits: Asn1Limits = CERTIFICATE_LIMITS,
   ) {
     this.#codec = codec;
-    this.#limits = Object.freeze({ ...limits });
+    this.#limits = normalizeCertificateLimits(limits);
     Object.freeze(this);
   }
 
@@ -83,8 +84,13 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       );
     }
 
-    const x509 = new X509Certificate(Buffer.from(certificate));
     const certificateValue = this.#codec.decodeDer(certificate, this.#limits);
+    let x509: X509Certificate;
+    try {
+      x509 = new X509Certificate(Buffer.from(certificate));
+    } catch (error: unknown) {
+      throw new TypeError("X.509 certificate could not be parsed by the platform verifier.", { cause: error });
+    }
     const certificateFields = expectConstructed(
       certificateValue,
       0,
@@ -248,6 +254,10 @@ export class NodeX509CertificateProvider implements CertificateProvider {
       UNIVERSAL.sequence,
       "X.509 Extensions SEQUENCE",
     );
+    if (extensionValues.length > 256) {
+      throw new RangeError("X.509 certificate extension count exceeds the supported limit.");
+    }
+    const seenExtensionOids = new Set<string>();
     const keyUsage: string[] = [];
     let subjectKeyIdentifier: Uint8Array | undefined;
     let isCa: boolean | undefined;
@@ -274,6 +284,10 @@ export class NodeX509CertificateProvider implements CertificateProvider {
           "X.509 extension OID",
         ),
       );
+      if (seenExtensionOids.has(oid)) {
+        throw new TypeError("X.509 certificate contains a duplicate extension OID.");
+      }
+      seenExtensionOids.add(oid);
       const critical =
         fields.length === 3 ? decodeDerBoolean(fields[1]!) : false;
       const extnValue = expectPrimitive(
@@ -454,3 +468,34 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
   }
   return difference === 0;
 }
+
+
+function normalizeCertificateLimits(limits: Asn1Limits): Asn1Limits {
+  if (!limits || typeof limits !== "object") {
+    throw new TypeError("X.509 parsing limits are required.");
+  }
+  const hardMaximums: Readonly<Record<keyof Asn1Limits, number>> = Object.freeze({
+    maxBytes: MAX_CERTIFICATE_BYTES,
+    maxDepth: SECURITY_LIMITS.maxAsn1Depth,
+    maxNodes: SECURITY_LIMITS.maxAsn1Nodes,
+    maxValueLength: MAX_CERTIFICATE_BYTES,
+  });
+  const result = Object.freeze({ ...limits });
+  for (const key of Object.keys(hardMaximums) as (keyof Asn1Limits)[]) {
+    const value = result[key];
+    if (
+      !Number.isSafeInteger(value) ||
+      value <= 0 ||
+      value > hardMaximums[key]
+    ) {
+      throw new RangeError(
+        "X.509 parsing limit " + key + " must be positive and not exceed " + hardMaximums[key] + ".",
+      );
+    }
+  }
+  return result;
+}
+
+// Prevent runtime replacement of X.509 parsing and key-matching methods.
+Object.freeze(NodeX509CertificateProvider.prototype);
+Object.freeze(NodeX509CertificateProvider);
