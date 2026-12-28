@@ -196,19 +196,23 @@ export class PAdESLongTermValidationService {
         options.intermediates ?? [],
         acquiredCertificates,
       ),
-      validationTime: options.validationTime,
       signatureProviders: options.signatureProviders,
-      additionalPermittedAlgorithms: options.additionalPermittedAlgorithms,
-      allowExperimentalAlgorithms: options.allowExperimentalAlgorithms,
       timestampSignatureProviders: options.timestampSignatureProviders,
       timestampTrustProvider: options.timestampTrustProvider,
       timestampTrustAnchors: options.timestampTrustAnchors,
-      ed25519FieldName: options.ed25519FieldName,
-      mlDsa65FieldName: options.mlDsa65FieldName,
       timestampIntermediates: mergeBytes(
         options.timestampIntermediates ?? [],
         acquiredCertificates,
       ),
+      ...(options.validationTime === undefined ? {} : { validationTime: options.validationTime }),
+      ...(options.additionalPermittedAlgorithms === undefined
+        ? {}
+        : { additionalPermittedAlgorithms: options.additionalPermittedAlgorithms }),
+      ...(options.allowExperimentalAlgorithms === undefined
+        ? {}
+        : { allowExperimentalAlgorithms: options.allowExperimentalAlgorithms }),
+      ...(options.ed25519FieldName === undefined ? {} : { ed25519FieldName: options.ed25519FieldName }),
+      ...(options.mlDsa65FieldName === undefined ? {} : { mlDsa65FieldName: options.mlDsa65FieldName }),
     };
     const baseReports = await this.#baseline.verify(document, baselineOptions);
     const reportByField = indexReports(baseReports);
