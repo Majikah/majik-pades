@@ -201,6 +201,60 @@ describe("Phase 8 adversarial resource boundaries", () => {
     expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
   });
 
+  it("rejects certificate metadata accessors before key access or PDF mutation", async () => {
+    const pdf = {
+      inspect: vi.fn<PdfBackend["inspect"]>(),
+      prepareIncrementalSignature: vi.fn<PdfBackend["prepareIncrementalSignature"]>(),
+      embedSignature: vi.fn<PdfBackend["embedSignature"]>(),
+    } as unknown as PdfBackend;
+    let getterInvoked = false;
+    const maliciousMetadata = Object.defineProperty({}, "subject", {
+      enumerable: true,
+      get(): string {
+        getterInvoked = true;
+        return "CN=Injected";
+      },
+    });
+    const certificates = {
+      inspect: vi.fn<CertificateProvider["inspect"]>(async () =>
+        maliciousMetadata as unknown as Awaited<ReturnType<CertificateProvider["inspect"]>>
+      ),
+      matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
+    } as unknown as CertificateProvider;
+    const getPublicKey = vi.fn<PAdESSigner["keyProvider"]["getPublicKey"]>();
+    const service = new PAdESBaselineService(pdf, certificates);
+    const signer = {
+      certificate: Uint8Array.of(0x30, 0x00),
+      provider: {
+        id: "test-provider",
+        algorithm: { oid: "1.3.101.112" },
+        sign: vi.fn<PAdESSigner["provider"]["sign"]>(),
+        verify: vi.fn<PAdESSigner["provider"]["verify"]>(),
+      },
+      keyReference: { id: "test-account", keyId: "ed25519" },
+      keyProvider: {
+        getPublicKey,
+        withPrivateKey: vi.fn<PAdESSigner["keyProvider"]["withPrivateKey"]>(),
+      },
+    } as unknown as PAdESSigner;
+
+    await expect(
+      service.sign(
+        Uint8Array.of(0x25, 0x50, 0x44, 0x46),
+        signer,
+        {
+          profile: "B-B",
+          field: { name: "Signature1", page: 0, rect: [0, 0, 100, 40] },
+        },
+      ),
+    ).rejects.toThrow(/accessor/);
+
+    expect(getterInvoked).toBe(false);
+    expect(getPublicKey).not.toHaveBeenCalled();
+    expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
+    expect(pdf.embedSignature).not.toHaveBeenCalled();
+  });
+
   it("rejects a hybrid option getter before PDF or certificate providers are called", async () => {
     const pdf = {
       inspect: vi.fn<PdfBackend["inspect"]>(),
