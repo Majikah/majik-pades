@@ -8,7 +8,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters, profile registry, capability resolver and pure utility exports | Source merged in PR #5; runtime checks and dependency evidence pending |
 | 2 | PDF/CMS foundation | Bounded ASN.1/CMS core, strict ByteRange helpers and LibPDF-backed incremental PDF adapter | Source in PR #6; runtime, parser-hardening, independent-vector and PDF fixture gates pending |
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Source merged in PR #7; runtime, real-PDF, and independent-validator evidence pending |
-| 4 | PAdES B-T | RFC 3161 signature timestamp support | Source implemented in the Phase 4 branch; runtime, live-TSA, and independent-validator evidence pending |
+| 4 | PAdES B-T | RFC 3161 signature timestamp support | Source submitted in PR #8; runtime, live-TSA, and independent-validator evidence pending |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Not started |
 | 6 | PAdES B-LTA | Archive document timestamps and renewal | Not started |
 | 7 | Composite hybrid PAdES | RFC 10073/10082 Composite ML-DSA through Majik Key/Signature | Blocked by cross-repo key and handler support |
@@ -119,7 +119,7 @@ See [Phase 3 implementation status](docs/architecture/phase-3-implementation-sta
 
 ## Stage 4 — PAdES B-T
 
-**Status:** RFC 3161 B-T signing and verification source, HTTP transport, and regression tests are implemented in the Phase 4 branch. Stage 4 remains open pending clean runtime execution, live TSA/credential validation, real PDF fixtures, and independent-validator evidence.
+**Status:** RFC 3161 B-T signing and verification source, HTTP transport, and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Stage 4 remains open pending clean runtime execution, live TSA/credential validation, real PDF fixtures, and independent-validator evidence.
 
 Implemented in source:
 - DER TimeStampReq creation with bounded digest/MessageImprint, fresh nonce, optional policy, and certReq.
