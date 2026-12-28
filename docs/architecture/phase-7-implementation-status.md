@@ -36,8 +36,8 @@ ETSI TS 119 312 V2.2.1 Table 3.3 recommends the ML-DSA-65 + ECDSA P-256/P-384 co
 
 ## Cross-repository dependencies
 
-- [Majik Key PR #11](https://github.com/Majikah/majik-key/pull/11) adds dedicated ML-DSA-65 + ECDSA P-256 and ML-DSA-65 + Ed25519 key IDs, composite-only component derivation, keypair validation, and key lifecycle coverage. It must be reviewed, merged, and published.
-- [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31) adds the RFC 10073 composite sign/verify handlers, strict DER ECDSA signature handling, and both composite profiles. It depends on the new Majik Key release and must be merged/published after that dependency is available.
+- [Majik Key PR #11](https://github.com/Majikah/majik-key/pull/11) adds dedicated ML-DSA-44 + Ed25519, ML-DSA-65 + Ed25519, and ML-DSA-65 + ECDSA P-256 key IDs, composite-only component derivation, keypair validation, and key lifecycle coverage. It must be reviewed, merged, and published.
+- [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31) adds RFC 10073 sign/verify handlers for ML-DSA-44 + Ed25519, ML-DSA-65 + Ed25519, and ML-DSA-65 + ECDSA P-256, including strict DER ECDSA handling. It depends on the new Majik Key release and must be merged/published after that dependency is available.
 - Update MajikPAdES package.json and lockfile to the released versions only after those releases exist. Do not pin unpublished commit artifacts or claim that the end-to-end test has run against them.
 
 ## Acceptance gates still open
