@@ -1,6 +1,6 @@
 # Phase 2 Implementation Status — PDF and CMS Foundation
 
-**Status:** Core source implementation submitted in PR #6. Runtime verification, parser-hardening and interoperability acceptance remain pending.  
+**Status:** Core source implementation merged in PR #6. Runtime verification, parser-hardening and interoperability acceptance remain pending.  
 **Branch:** feat/phase-2-pdf-cms-foundation  
 **Baseline:** Phase 1 merged in PR #5.
 

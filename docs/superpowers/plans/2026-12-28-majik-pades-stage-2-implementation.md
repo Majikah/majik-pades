@@ -1,6 +1,6 @@
 # MajikPAdES Stage 2 — PDF and CMS Foundation Implementation Plan
 
-**Status:** Source implementation submitted in PR #6; runtime, parser-hardening and interoperability acceptance gates remain open.  
+**Status:** Source implementation merged in PR #6; runtime, parser-hardening and interoperability acceptance gates remain open.  
 **Design authority:** [Approved architecture](../specs/2026-12-28-majik-pades-design.md), [profiles/utilities addendum](../specs/2026-12-28-majik-pades-profiles-and-utils-design.md), and [PDF engine boundary](../../architecture/pdf-engine-boundary.md).  
 **Repository baseline:** Phase 1 source merged in PR #5.
 
@@ -153,4 +153,4 @@ Stage 2 is complete only when:
 4. CMS/ASN.1 outputs match independent vectors and CMS algorithm-parameter policy is enforced.
 5. The Stage 2 checklist and status report include reproducible evidence.
 
-Until those requirements pass, PR #6 is an implementation submission, not a Stage 2 completion or conformance claim.
+Until those requirements pass, the merged PR #6 source is not a Stage 2 completion or conformance claim.

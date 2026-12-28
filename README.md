@@ -8,13 +8,13 @@ The library reuses the public low-level signing and verification primitives from
 
 ## Project status
 
-**Phase 0 complete. Phase 1 source merged in PR #5. Phase 2 PDF/CMS foundation is submitted in PR #6; runtime verification and PDF security/interoperability gates remain pending.**
+**Phase 0 complete. Phase 1 source merged in PR #5. Phase 2 PDF/CMS foundation merged in PR #6, with runtime, parser-hardening, independent-vector, and interoperability gates still open. Phase 3 PAdES B-B signing and verification source is submitted in PR #7; runtime and external-validator evidence remain pending.**
 
 The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and a LibPDF parser/writer adapter that is installed as a direct dependency and loaded lazily when used.
 
 LibPDF is used only for PDF parsing, PDF object operations, AcroForm fields/widgets and incremental serialization. MajikPAdES retains ownership of PDF signature semantics, ByteRange and Contents placeholder policy, ASN.1, CMS, algorithm policy and Majik cryptography. The seven support packages used internally by LibPDF are not copied into MajikPAdES direct dependencies. The parser resource-control and real signed/multi-revision fixture gates remain open; strict parsing and an input-byte cap do not provide complete decompression/allocation isolation.
 
-The clean install, typecheck, tests, build and package smoke checks have not yet been executed. Full cryptographic signing/verification, X.509 trust validation, TSA integration, PAdES conformance and third-party compatibility remain future work.
+Phase 3 adds a B-B signing and verification service, strict DER X.509 inspection, certificate/key binding, CMS signed-attribute signing, a detached one-SignerInfo SignedData container, incremental PDF embedding, and structured verification results. Ed25519 CMS signed attributes use SHA-512 as required by RFC 8419; signingCertificateV2 uses its separate default SHA-256 certificate hash. Certificate trust remains separate and requires explicit verification providers and trust inputs. Clean-install/typecheck/test/build/package-smoke execution, real LibPDF-backed signing with actual Majik credentials, Phase 2 parser-hardening, independent vectors, and third-party interoperability evidence have not yet been completed; no PAdES conformance or platform-compatibility claim is made.
 
 See:
 
@@ -24,10 +24,12 @@ See:
 - [Phase 0 close-out](docs/architecture/phase-0-closeout.md)
 - [Phase 1 implementation status](docs/architecture/phase-1-implementation-status.md)
 - [Phase 2 implementation status](docs/architecture/phase-2-implementation-status.md)
+- [Phase 3 implementation status](docs/architecture/phase-3-implementation-status.md)
 - [Dependency decisions and spike gates](docs/architecture/dependency-decisions.md)
 - [PDF engine boundary and dependency policy](docs/architecture/pdf-engine-boundary.md)
 - [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
 - [Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md)
+- [Stage 3 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-3-implementation.md)
 - [Architecture design specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
 - [Standards references](docs/standards/references.md)
 - [Interoperability matrix](docs/architecture/interoperability-matrix.md)

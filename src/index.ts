@@ -13,6 +13,7 @@ export type {
   SigningKeyReference,
 } from "./core/crypto/key-provider.js";
 export type { CertificateProvider } from "./core/certificate/certificate-provider.js";
+export { NodeX509CertificateProvider } from "./core/certificate/x509-provider.js";
 export type {
   CertificateMetadata,
   TrustDiagnostic,
@@ -27,6 +28,8 @@ export type { TimestampOptions } from "./core/timestamp/types.js";
 export * from "./core/pdf/index.js";
 export * from "./core/asn1/index.js";
 export * from "./core/cms/index.js";
+export { PAdESBaselineService } from "./core/pades/baseline-bb-service.js";
+export * from "./core/pades/baseline-bb.js";
 export type {
   PAdESDiagnostic,
   PAdESProfileValidationResult,
@@ -52,5 +55,5 @@ export * from "./core/crypto/algorithm-registry.js";
 export * from "./core/crypto/digest-registry.js";
 export * from "./core/crypto/capability-resolver.js";
 
-/** Optional PDF parser/writer adapter. The LibPDF peer is loaded only when requested. */
+/** Required direct PDF runtime dependency, lazily loaded when the adapter is created. */
 export * from "./adapters/libpdf-core/index.js";

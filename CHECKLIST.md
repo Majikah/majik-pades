@@ -58,7 +58,7 @@ The following checks were authored but have not been executed in the source-auth
 
 ## Stage 2 — PDF and CMS core
 
-**Status: Core implementation submitted in PR #6. Runtime, parser-hardening, independent-vector, and interoperability gates remain open; Stage 2 is not Complete.**
+**Status: Core implementation merged in PR #6. Runtime, parser-hardening, independent-vector, and interoperability gates remain open; Stage 2 is not Complete.**
 
 ### Implemented in source (PR #6)
 
@@ -77,7 +77,7 @@ The following checks were authored but have not been executed in the source-auth
 
 - [ ] Run npm ci, npm run check, and npm run package:smoke on Node.js 22.12.0+; record the actual output.
 - [ ] Add and execute version-pinned PDF fixtures covering unsigned, previously signed and multi-revision PDFs; verify each prior revision hash after append.
-- [ ] Exercise the LibPDF adapter against the exact 0.5.4 peer version, including actual ByteRange token offsets, fixed Contents sizing, xref/trailer correctness and package/runtime exports.
+- [ ] Exercise the LibPDF adapter against the exact @libpdf/core@0.5.4 direct dependency, including actual ByteRange token offsets, fixed Contents sizing, xref/trailer correctness and package/runtime exports.
 - [ ] Establish and record an accepted parser resource-risk mitigation: measure memory/time, test compressed-stream expansion and excessive object graphs, and use upstream limits, stronger isolation or a maintained fork where required. Current object-number/page checks occur after parsing; strict mode and the input-size cap do not bound all decompressed-stream or parser allocations.
 - [ ] Test encrypted, malformed xref/trailer, oversized-object, form/widget, DocMDP and FieldMDP fixtures; document unsupported behavior.
 - [ ] Add independent CMS/ASN.1 vectors and verify exact DER output against a second implementation.
@@ -90,16 +90,43 @@ The following checks were authored but have not been executed in the source-auth
 The adapter is a foundation, not an end-to-end signing or verification workflow. It does not create the CMS signature value, parse/validate X.509 certificates, perform trust/revocation checks, verify the cryptographic signature over the ByteRange digest, or claim PAdES B-B conformance. Encrypted PDF signing is rejected. New fields are conservatively refused on documents carrying DocMDP certification because this adapter does not yet support filling a pre-existing empty signature field. The built-in ASN.1 codec focuses on the CMS/PAdES structures used here and is not a claim of complete semantic validation for every ASN.1 universal type.
 ## Stage 3 — PAdES B-B
 
-- [ ] Implement ETSI.CAdES.detached.
-- [ ] Implement applicable B-B signed/unsigned attributes.
-- [ ] Bind CMS SignerInfo to the supplied X.509 certificate.
-- [ ] Verify certificate public key and signer-provider algorithm match.
-- [ ] Sign the ByteRange digest through CMS signed attributes.
-- [ ] Embed DER SignedData in PDF Contents.
-- [ ] Verify created PDF with MajikPAdES.
-- [ ] Verify created PDF with at least one independent PAdES validator.
-- [ ] Record validator version, PDF version, algorithm, and test result.
-- [ ] Test third-party B-B PDF verification for every claimed algorithm provider.
+**Status: B-B source implementation submitted in PR #7. Clean-install/runtime checks, real PDF fixtures, and independent-validator evidence remain open; Stage 3 is not Complete.**
+
+### Implemented in source (PR #7)
+
+- [x] Add a bounded DER X.509 provider that extracts signer public key, AlgorithmIdentifier, issuer Name, serial number, validity, BasicConstraints CA status, KeyUsage, and SubjectKeyIdentifier; reject unsupported critical extensions.
+- [x] Bind CMS SignerIdentifier and signingCertificateV2 to the exact signer certificate included in SignedData.
+- [x] Enforce signer certificate validity, signing KeyUsage, Majik Key lifecycle state, exact CMS/X.509 mapping, and certificate-to-key matching before PDF mutation.
+- [x] Sign the universal DER SET encoding of contentType, messageDigest, and signingCertificateV2 through the supplied low-level SignatureProvider.
+- [x] Use SHA-512 for Ed25519 CMS SignerInfo.digestAlgorithm and messageDigest as required by RFC 8419; keep signingCertificateV2's default certificate hash at SHA-256.
+- [x] Verify the produced signature against the supplied certificate public key before embedding it.
+- [x] Create detached CMS SignedData with exactly one SignerInfo and embed it through the incremental PdfBackend Contents placeholder.
+- [x] Verify ByteRange digest, CMS structure, signer-certificate binding, exact signature AlgorithmIdentifier, and the signature value through an explicitly supplied verification provider.
+- [x] Return separate PDF integrity, cryptographic signature, certificate-path, revocation, timestamp, profile-conformance, and later-revision statuses.
+- [x] Add service tests for B-B signing/verification, signed-byte tampering, certificate/key mismatch, and refusal to claim B-T/B-LT/B-LTA.
+- [x] Add a real DER Ed25519 certificate fixture and X.509 parser tests.
+
+### Still required before Stage 3 can be closed
+
+- [ ] Run `npm ci`, `npm run type-safety`, `npm run typecheck`, `npm test`, `npm run build`, `npm run package:smoke`, and `npm run check` on Node.js 22.12.0+; record actual output.
+- [ ] Run the complete signing pipeline against real PDF fixtures through @libpdf/core; validate incremental xref/trailer chains, ByteRange offsets, Contents capacity, and preservation of prior revision hashes.
+- [ ] Execute signing with a real Majik Key account, Majik Signature handler, and a certificate whose public key is derived from that same key.
+- [ ] Verify Majik-generated B-B PDFs with version-pinned Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator implementing ETSI EN 319 142-1 V1.3.1.
+- [ ] Verify third-party B-B PDFs in MajikPAdES using explicitly registered verification providers; test each algorithm that will be advertised.
+- [ ] Record exact product/build, OS, PDF version, SubFilter, signature and digest OIDs/parameters, certificate profile, trust configuration, direction, and result in the interoperability matrix.
+- [ ] Complete inherited Stage 2 parser-resource, real-PDF fixture, prior-revision preservation, and independent ASN.1/CMS vector gates.
+- [ ] Capture security review results for malformed certificates, unsupported algorithms/parameters, duplicate CMS attributes, non-canonical DER, invalid signatures, and post-signature modifications.
+
+### Stage 3 implementation limitations
+
+- Protocol V1 implements PAdES B-B only. B-T timestamp acquisition/validation, B-LT revocation and DSS evidence, and B-LTA archival timestamps remain separate future stages.
+- Verification requires caller-supplied signature providers. RSA/ECDSA and other third-party algorithms are not implicitly enabled; external AlgorithmIdentifiers require an explicit caller policy.
+- Certificate-path validation requires an injected TrustProvider, explicit trust anchors, and validation time. Embedded certificates are never trust anchors.
+- Revocation is not evaluated in B-B. No trusted signing time or B-T claim is made.
+- The default LibPDF backend still inherits the documented parser-internal decompression/allocation risk from Stage 2 until measured mitigation is accepted.
+- This PR does not claim external Adobe, LibreOffice, DSS, or target-edition validator interoperability.
+
+**Status evidence:** [Phase 3 implementation status](docs/architecture/phase-3-implementation-status.md) and [Stage 3 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-3-implementation.md).
 
 ## Stage 4 — PAdES B-T
 

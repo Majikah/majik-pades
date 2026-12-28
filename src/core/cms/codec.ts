@@ -94,7 +94,9 @@ export function signerInfoToAsn1(signer: CmsSignerInfo, codec: Asn1Codec): Asn1V
 /** Encode CMS ContentInfo wrapping SignedData, including detached or encapsulated content. */
 export function encodeCmsSignedData(data: CmsSignedData, codec: Asn1Codec): Uint8Array {
   if (data.signerInfos.length === 0) throw new TypeError("CMS SignedData must contain at least one SignerInfo.");
-  const digestAlgorithms = data.digestAlgorithms.map(algorithmIdentifierToAsn1);
+  const digestAlgorithms = data.digestAlgorithms
+    .map(algorithmIdentifierToAsn1)
+    .sort((left, right) => compareDer(codec, left, right));
   const contentFields: Asn1Value[] = [
     primitive(UNIVERSAL.objectIdentifier, encodeObjectIdentifier(data.encapContentInfo.contentType)),
   ];
@@ -122,7 +124,9 @@ export function encodeCmsSignedData(data: CmsSignedData, codec: Asn1Codec): Uint
   }
   signedDataFields.push(constructed(
     UNIVERSAL.set,
-    data.signerInfos.map((signer) => signerInfoToAsn1(signer, codec)),
+    data.signerInfos
+      .map((signer) => signerInfoToAsn1(signer, codec))
+      .sort((left, right) => compareDer(codec, left, right)),
   ));
   const signedData = constructed(UNIVERSAL.sequence, signedDataFields);
   const contentInfo = constructed(UNIVERSAL.sequence, [
@@ -152,8 +156,9 @@ export function decodeCmsSignedData(
   const fields = expectConstructed(explicitSignedData[0]!, 0, UNIVERSAL.sequence, "CMS SignedData SEQUENCE");
   if (fields.length < 4) throw new TypeError("CMS SignedData is missing required fields.");
   const version = decodeInteger(fields[0]!);
-  const digestAlgorithms = expectConstructed(fields[1]!, 0, UNIVERSAL.set, "CMS digestAlgorithms SET")
-    .map(decodeAlgorithmIdentifier);
+  const digestAlgorithmValues = expectConstructed(fields[1]!, 0, UNIVERSAL.set, "CMS digestAlgorithms SET");
+  assertCanonicalSetOrder(digestAlgorithmValues, codec, "CMS digestAlgorithms SET OF");
+  const digestAlgorithms = digestAlgorithmValues.map(decodeAlgorithmIdentifier);
   const encapContentInfo = decodeEncapsulatedContentInfo(fields[2]!);
   let index = 3;
   let certificates: readonly Asn1Value[] | undefined;
@@ -177,8 +182,9 @@ export function decodeCmsSignedData(
     index += 1;
   }
   if (index !== fields.length - 1) throw new TypeError("CMS SignedData has unexpected trailing fields.");
-  const signerInfos = expectConstructed(fields[index]!, 0, UNIVERSAL.set, "CMS signerInfos SET")
-    .map((signer) => decodeSignerInfo(signer, codec));
+  const signerInfoValues = expectConstructed(fields[index]!, 0, UNIVERSAL.set, "CMS signerInfos SET");
+  assertCanonicalSetOrder(signerInfoValues, codec, "CMS signerInfos SET OF");
+  const signerInfos = signerInfoValues.map((signer) => decodeSignerInfo(signer, codec));
   return Object.freeze({
     version,
     digestAlgorithms: Object.freeze(digestAlgorithms),
