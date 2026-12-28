@@ -256,7 +256,7 @@ describe("PAdES Baseline B-B service", () => {
     )).rejects.toThrow(/does not match/);
   });
 
-  it("rejects B-T and later profiles until their own phases are implemented", async () => {
+  it("requires explicit RFC 3161 settings for B-T signing", async () => {
     const service = new PAdESBaselineService(new MemoryPdfBackend(), new MemoryCertificateProvider(), {
       now: () => new Date("2026-12-28T00:00:00.000Z"),
     });
@@ -264,6 +264,6 @@ describe("PAdES Baseline B-B service", () => {
       new TextEncoder().encode("%PDF-1.7\n"),
       signer,
       { ...signOptions, profile: "B-T" },
-    )).rejects.toThrow(/not implemented/);
+    )).rejects.toThrow(/requires an explicit RFC 3161 TSA/);
   });
 });
