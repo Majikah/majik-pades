@@ -87,7 +87,7 @@ export const MAJIK_ALGORITHM_MAPPINGS: readonly AlgorithmMapping[] =
       keyId: KeyId.ML_DSA_65,
       signatureAlgorithm: { oid: "2.16.840.1.101.3.4.3.18" },
       subjectPublicKeyInfoAlgorithm: { oid: "2.16.840.1.101.3.4.3.18" },
-      digestAlgorithms: [SHA256],
+      digestAlgorithms: [SHA512],
       permittedProfiles: [],
     }),
     copyMapping({
