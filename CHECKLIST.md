@@ -233,7 +233,7 @@ No CI workflow is added in Phase 6. Authored unit tests are not represented as e
 - [x] Use SHA-512 and absent AlgorithmIdentifier parameters for ML-DSA-65 CMS per RFC 9882.
 - [x] Add regression coverage for missing Ed25519 or ML-DSA-65 rejection before certificate, PDF, or private-key operations.
 - [x] Add a positive integration-test path using a real Majik Key account and real Ed25519/ML-DSA-65 handlers with a deterministic multi-revision PDF test backend.
-- [x] Keep RFC 10073 composite OIDs (.39, .45, .48) separate from the standalone two-key workflow and recognition-only for PAdES signing.
+- [x] Keep RFC 10073 composite identifiers separate from the standalone two-key workflow; preserve .45 PAdES profile eligibility and keep .39/.48 algorithm-level composites recognition-only for PAdES.
 - [x] Keep all new orchestration and PAdES policy in MajikPAdES; no dependency or source change is required in Majik Key or Majik Signature.
 - [ ] Run `npm run check` on Node.js 22.12+ and resolve every type-safety, typecheck, test, and build failure.
 - [ ] Exercise complete signing and verification with a real unlocked Majik Key account containing both keys, two matching certificates, and incremental PDF fixtures.
