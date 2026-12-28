@@ -4,7 +4,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 
 | Stage | Milestone | Outcome | Status |
 |---|---|---|---|
-| 0 | Architecture approval | Approved core design, PAdES profile model, Majik capability policy, pure utility boundaries, standards map, source tree, repository docs | In review |
+| 0 | Architecture approval | Approved core/profile designs, Majik capability policy, pure utility boundaries, pinned standards map, source tree, interoperability strategy, repository docs, Stage 1 implementation plan | Complete |
 | 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters | Not started |
 | 2 | PDF/CMS foundation | Safe PDF parser, incremental writer, ByteRange and DER CMS core | Not started |
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Not started |
@@ -16,12 +16,26 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 
 ## Stage 0 — Architecture approval
 
-- Approve the design specification.
-- Agree that MajikPAdES uses Majik Signature's public low-level primitives, not the high-level native signed-payload API.
-- Confirm the PAdES single-SignerInfo rule and composite algorithm strategy.
-- Approve the exact target folder structure and repository conventions.
+**Status: Complete after the Phase 0 close-out PR is merged.**
+
+- [x] Approve the architecture specification (PR #1).
+- [x] Approve the immutable PAdES profile, capability-policy, and pure utility design (PR #2).
+- [x] Confirm the public low-level Majik Signature / Majik Key integration boundary and prohibit native MJKSIG payload use (PR #1).
+- [x] Confirm one SignerInfo per PDF signature and the dedicated-key composite strategy (PR #1).
+- [x] Define the immutable ETSI B-B, B-T, B-LT, and B-LTA profile model (PR #2).
+- [x] Define the Majik Key ∩ Majik Signature ∩ CMS/X.509 ∩ certificate/key ∩ ETSI algorithm capability gate (PR #2).
+- [x] Define the pure src/core/utils facade and exact ./profiles and ./utils export targets (PR #2).
+- [x] Approve bidirectional Adobe Acrobat/Reader and LibreOffice interoperability targets and exact-evidence policy (PR #3).
+- [x] Add DSS as a separately qualified reference and require exact-edition conformance evidence (PR #3).
+- [x] Approve the target source/test structure, repository guidance, standards inventory, README, checklist, and PR template (PR #1–#3).
+- [x] Pin the published initial PAdES, CAdES, AdES-procedure, and cryptographic-suite references (Phase 0 close-out).
+- [x] Write the Stage 1 implementation plan (Phase 0 close-out).
+
+The Phase 0 evidence and explicit deferred work are recorded in [phase-0-closeout.md](docs/architecture/phase-0-closeout.md).
 
 ## Stage 1 — Protocol and adapter foundation
+
+Implementation handoff: [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md).
 
 - Establish package metadata and build/test scripts.
 - Add MajikPAdES facade and protocol-handler registry.
