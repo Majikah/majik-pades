@@ -8,7 +8,7 @@ The library reuses the public low-level signing and verification primitives from
 
 ## Project status
 
-**Phase 0 complete. Phase 1 source merged in PR #5. Phase 2 PDF/CMS foundation merged in PR #6. Phase 3 PAdES B-B source merged in PR #7. Phase 4 PAdES B-T RFC 3161 signing and verification source is implemented in the current branch; clean runtime, live TSA, real-PDF, and independent-validator evidence remain pending.**
+**Phase 0 complete. Phase 1 source merged in PR #5. Phase 2 PDF/CMS foundation merged in PR #6. Phase 3 PAdES B-B source merged in PR #7. Phase 4 PAdES B-T RFC 3161 signing and verification source is submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8); clean runtime, live TSA, real-PDF, and independent-validator evidence remain pending.**
 
 The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and a LibPDF parser/writer adapter that is installed as a direct dependency and loaded lazily when used.
 
