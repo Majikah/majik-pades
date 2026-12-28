@@ -11,7 +11,7 @@ describe("MajikPAdES facade",()=>{
  it("delegates operations through the selected protocol handler",async()=>{
   const custom:PAdESProtocolHandler={
    version:7,
-   sign:vi.fn(async (document:Uint8Array)=>({document,profile:"B-B" as const,signatureFieldName:"S1",signatureAlgorithm:{oid:"1.3.101.112"},digestAlgorithm:{oid:"2.16.840.1.101.3.4.2.1"},revision:1})),
+   sign:vi.fn(async (document:Uint8Array)=>({document,profile:"B-B" as const,signatureFieldName:"S1",signatureAlgorithm:{oid:"1.3.101.112"},digestAlgorithm:{oid:"2.16.840.1.101.3.4.2.3"},revision:1})),
    verify:vi.fn(async()=>[])
   };
   const facade=new MajikPAdES(7,new ProtocolHandlerRegistry([custom]));
