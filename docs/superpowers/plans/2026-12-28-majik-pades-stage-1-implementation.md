@@ -108,11 +108,11 @@
 - AlgorithmIdentifier is { oid: string; parameters?: Uint8Array }.
 - SigningKeyReference is an opaque immutable reference { id: string; keyId: string }; it contains no private-key material.
 - SignatureProvider exposes algorithm: AlgorithmIdentifier; sign(message: Uint8Array, keyReference: SigningKeyReference): Promise<Uint8Array>; verify(message: Uint8Array, signature: Uint8Array, publicKey: Uint8Array): Promise<boolean>.
-- CertificateMetadata is { subject: string; issuer: string; serialNumber: Uint8Array; notBefore: Date; notAfter: Date; algorithm: AlgorithmIdentifier; publicKey: Uint8Array; keyUsage: readonly string[] }.
+- CertificateMetadata is { subject: string; issuer: string; serialNumber: Uint8Array; notBefore: Date; notAfter: Date; publicKeyAlgorithm: AlgorithmIdentifier; publicKey: Uint8Array; keyUsage: readonly string[] }.
 - CertificateProvider exposes inspect(certificate: Uint8Array): Promise<CertificateMetadata> and matchesPublicKey(certificate: Uint8Array, publicKey: Uint8Array): Promise<boolean>; it does not issue certificates.
 - TrustValidationInput is { certificate: Uint8Array; intermediates: readonly Uint8Array[]; trustAnchors: readonly Uint8Array[]; validationTime: Date; revocationEvidence?: readonly Uint8Array[] }.
 - TrustValidationResult is { status: "valid" | "invalid" | "indeterminate" | "unsupported"; chain: readonly Uint8Array[]; diagnostics: readonly TrustDiagnostic[] }.
-- VerificationStatus is valid | invalid | indeterminate | unsupported; PAdESDiagnostic is { code: string; severity: "info" | "warning" | "error"; message: string } and TrustDiagnostic uses the same structure.
+- VerificationStatus is valid | invalid | indeterminate | unsupported. PAdESDiagnostic is { code: string; severity: "info" | "warning" | "error"; message: string }; TrustDiagnostic is an alias of PAdESDiagnostic.
 - TrustProvider exposes validate(input: TrustValidationInput): Promise<TrustValidationResult> against explicit caller trust inputs and policy; it does not discover implicit system roots.
 - TimestampOptions is { policyOid?: string; nonce?: Uint8Array; timeoutMs: number } and TsaProvider exposes timestamp(messageImprint: Uint8Array, options: TimestampOptions): Promise<Uint8Array>; networking stays outside core.
 - PdfSignatureSnapshot is { fieldName: string; subFilter: string; byteRange: readonly [number, number, number, number]; contents: Uint8Array; signerInfoCount: number; revision: number }.
@@ -151,8 +151,6 @@
 - PAdESSignOptions is { profile: PAdESProfileId; field?: PdfSignatureFieldOptions; allowExperimentalAlgorithms?: boolean }.
 - PAdESSignResult is { document: Uint8Array; profile: PAdESProfileId; signatureFieldName: string }.
 - PAdESVerifyOptions is { trustProvider?: TrustProvider; trustAnchors: readonly Uint8Array[]; validationTime: Date; allowExperimentalAlgorithms?: boolean }.
-- VerificationStatus is valid | invalid | indeterminate | unsupported.
-- PAdESDiagnostic is { code: string; severity: "info" | "warning" | "error"; message: string }.
 - PAdESVerificationReport is { signatureFieldName?: string; pdfIntegrity: VerificationStatus; cryptographicSignature: VerificationStatus; certificatePath: VerificationStatus; revocation: VerificationStatus; timestamp: VerificationStatus; profileId?: PAdESProfileId; profileEdition: string; profileConformance: VerificationStatus; documentModifications: VerificationStatus; overall: VerificationStatus; diagnostics: readonly PAdESDiagnostic[] }.
 - PAdESProtocolHandler exposes version, sign(document: Uint8Array, signer: PAdESSigner, options: PAdESSignOptions): Promise<PAdESSignResult>, and verify(document: Uint8Array, options?: PAdESVerifyOptions): Promise<readonly PAdESVerificationReport[]>.
 - ProtocolHandlerRegistry accepts a non-empty readonly handler list and exposes get(version: number), require(version: number), and list(): readonly PAdESProtocolHandler[].
