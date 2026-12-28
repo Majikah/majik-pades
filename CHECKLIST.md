@@ -246,20 +246,41 @@ No CI workflow is added in Phase 6. Authored unit tests are not represented as e
 
 **Closeout rule:** Stage 7 is not release-complete until `npm run check`, real-key/certificate/PDF integration tests, RFC 9882 vectors, and independent PAdES validator evidence have passed. The hybrid workflow is a two-signature orchestration profile, not an RFC composite algorithm or a new ETSI baseline level.
 
-## Stage 8 — Security and release
+## Stage 8 — Security hardening and release readiness
 
-- [ ] Add fuzzing or property-based tests for ASN.1 and PDF parsing.
-- [ ] Enforce file, object, nesting, recursion, and allocation limits.
-- [ ] Test placeholder overflow and retry before signing.
-- [ ] Test signed-revision tampering and later incremental updates.
-- [ ] Test malformed certificates and untrusted certificate chains.
-- [ ] Test invalid, expired, revoked, stale, and unavailable timestamp/revocation evidence.
-- [ ] Ensure embedded certificates never become implicit trust anchors.
-- [ ] Ensure overall status can be invalid or indeterminate, not only valid/invalid.
-- [ ] Run typecheck, unit tests, build, lint, and package smoke tests.
-- [ ] Complete independent validator matrix.
-- [ ] Complete security review and release documentation.
+### Security hardening source authored in the consolidated Phase 8 change
 
+- [x] Define package-owned hard ceilings for PDF, ASN.1, CMS, utility, stream, DSS, certificate, PDF field, and TSA inputs.
+- [x] Ensure caller-configured PDF and ASN.1 limits can be reduced but cannot exceed package maxima.
+- [x] Bound Base64 decode, byte concatenation, async stream bytes, and stream chunk counts before final allocation.
+- [x] Validate PDF field names, optional text, page indices, rectangle shape, coordinate magnitude, and accessor-free plain data records.
+- [x] Validate prepared PDF revision metadata returned by the injected PDF backend before using its document bytes, offsets, or ByteRange.
+- [x] Bound PDF DSS item counts and aggregate bytes; reject invalid or oversized DER evidence.
+- [x] Bound CMS signer, attribute, certificate, revocation, and ASN.1 input collections.
+- [x] Bound X.509 DER input and extension count; reject duplicate extension OIDs.
+- [x] Enforce HTTP TSA endpoint policy, redirect rejection, content type/status checks, response byte/chunk limits, and timeout across fetch plus streamed body reads.
+- [x] Enforce document timestamp input bounds and a service-owned timeout race for injected TSA providers.
+- [x] Snapshot signer, certificate, key-reference, timestamp, trust, verification, and hybrid component inputs before asynchronous work; copy mutable byte arrays.
+- [x] Freeze library-owned security-sensitive service, adapter, registry, protocol, and parser prototypes/constructors where monkey-patching is not an extension point.
+- [x] Retain operation-scoped Majik Key private-key access and temporary-buffer zeroization.
+- [x] Add deterministic adversarial tests for bounds, malformed data, accessors, sparse/empty stream chunks, prepared-PDF metadata, parser-limit escalation, TSA timeouts, and frozen prototypes.
+- [x] Document the PDF parser allocation/decompression limitation and avoid unsupported security/interoperability claims.
+
+### Verification and release evidence still required
+
+- [ ] Run `npm run type-safety`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run check` on Node.js 22.12.0+; resolve every failure.
+- [ ] Run `npm run package:smoke` from a clean install and verify all public subpath exports and declarations.
+- [ ] Review every public entry point and async provider boundary for validation before allocation, parsing, key access, provider invocation, and PDF mutation.
+- [ ] Add and execute fuzz/property-based tests for ASN.1 DER/BER parsing, PDF object graphs and ByteRange handling, X.509 extensions, CMS structures, and RFC 3161 responses.
+- [ ] Exercise real PDF 1.7/2.0 fixtures, including malformed, large, multi-revision, incremental, encrypted, compressed-stream, and adversarial object-graph cases.
+- [ ] Obtain enforceable pre-allocation/decompression quotas from the PDF engine or approve an isolation strategy before claiming decompression-bomb resistance.
+- [ ] Exercise real Majik Key accounts and certificates, hybrid Ed25519/ML-DSA-65 signing, incremental PDF revisions, and previous-revision byte preservation.
+- [ ] Validate B-T/B-LT/B-LTA with live TSA, production trust anchors, TSA certificate purpose, OCSP/CRL freshness, revocation, and unavailable/stale evidence cases.
+- [ ] Validate ML-DSA-65 CMS behavior against RFC 9882 vectors and an independent CMS implementation.
+- [ ] Complete bidirectional, version-pinned testing against Adobe Acrobat/Reader, LibreOffice, and an independent validator implementing the target ETSI edition.
+- [ ] Complete dependency/security review, license, package metadata, versioning, changelog, release notes, and vulnerability-reporting instructions.
+
+**Phase 8 status:** Security-hardening source and targeted adversarial tests are authored, not executed. The package is not release-ready until all applicable gates above have dated evidence.
 ## Release gate
 
 A release must not claim a PAdES level unless every applicable normative requirement is covered by automated tests and independent validator evidence. A Majik-generated round trip alone is not sufficient.
