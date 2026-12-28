@@ -455,13 +455,14 @@ function readTimestampArray(input: unknown, label: string, required: boolean): r
   if (!Array.isArray(input) || input.length > SECURITY_LIMITS.maxCollectionItems || (required && input.length === 0)) {
     throw new RangeError(label + " must be a non-empty or optional bounded array.");
   }
-  const descriptors = Object.getOwnPropertyDescriptors(input);
-  const keys = Reflect.ownKeys(input);
-  if (keys.length !== input.length + 1 || !keys.includes("length")) {
+  const array: readonly unknown[] = input;
+  const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(array);
+  const keys = Reflect.ownKeys(array);
+  if (keys.length !== array.length + 1 || !keys.includes("length")) {
     throw new TypeError(label + " must not contain sparse or custom array properties.");
   }
   const values: unknown[] = [];
-  for (let index = 0; index < input.length; index += 1) {
+  for (let index = 0; index < array.length; index += 1) {
     const descriptor = descriptors[String(index)];
     if (!descriptor || !("value" in descriptor)) {
       throw new TypeError(label + " must not contain accessor elements or holes.");
@@ -645,7 +646,7 @@ function snapshotTimestampCertificateProvider(input: CertificateProvider): Certi
     const result = await inspectRaw(safe);
     if (typeof result !== "object" || result === null) throw new TypeError("CertificateProvider.inspect returned invalid metadata.");
     const metadata = readTimestampDataRecord(result, ["subject", "issuer", "serialNumber", "notBefore", "notAfter", "publicKeyAlgorithm", "publicKey", "keyUsage", "isCa", "issuerNameDer", "subjectKeyIdentifier", "subjectNameDer", "extendedKeyUsage", "extendedKeyUsageCritical"], "CertificateMetadata");
-    if (typeof metadata.subject !== "string" || metadata.subject.length === 0 || metadata.subject.length > 4096 || typeof metadata.issuer !== "string" || metadata.issuer.length === 0 || metadata.issuer.length > 4096 || /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/.test(metadata.subject + metadata.issuer) || !(metadata.notBefore instanceof Date) || !Number.isFinite(metadata.notBefore.getTime()) || !(metadata.notAfter instanceof Date) || !Number.isFinite(metadata.notAfter.getTime()) || metadata.notAfter.getTime() <= metadata.notBefore.getTime()) throw new TypeError("CertificateProvider returned invalid certificate identity or validity metadata.");
+    if (typeof metadata.subject !== "string" || metadata.subject.length === 0 || metadata.subject.length > 4096 || typeof metadata.issuer !== "string" || metadata.issuer.length === 0 || metadata.issuer.length > 4096 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(metadata.subject + metadata.issuer) || !(metadata.notBefore instanceof Date) || !Number.isFinite(metadata.notBefore.getTime()) || !(metadata.notAfter instanceof Date) || !Number.isFinite(metadata.notAfter.getTime()) || metadata.notAfter.getTime() <= metadata.notBefore.getTime()) throw new TypeError("CertificateProvider returned invalid certificate identity or validity metadata.");
     const serialNumber = readTimestampBytes(metadata.serialNumber, "Certificate serial number", 128);
     const publicKey = readTimestampBytes(metadata.publicKey, "Certificate public key", SECURITY_LIMITS.maxAsn1Bytes);
     const algorithm = readTimestampDataRecord(metadata.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo algorithm");
@@ -877,12 +878,21 @@ function validateVerifyOptions(
       "Document timestamp validation requires bounded TSA signature providers, TrustProvider, and trust anchors.",
     );
   }
-  for (const provider of options.signatureProviders) {
-    if (!provider || typeof provider.verify !== "function" || typeof provider.sign !== "function") {
+  const providers: readonly unknown[] = options.signatureProviders as readonly unknown[];
+  const trustCertificates: readonly unknown[] = [
+    ...(options.trustAnchors as readonly unknown[]),
+    ...((options.intermediates ?? []) as readonly unknown[]),
+  ];
+  for (const candidate of providers) {
+    if (typeof candidate !== "object" || candidate === null) {
+      throw new TypeError("Document timestamp SignatureProvider has an invalid contract.");
+    }
+    const provider = candidate as SignatureProvider;
+    if (typeof provider.verify !== "function" || typeof provider.sign !== "function") {
       throw new TypeError("Document timestamp SignatureProvider has an invalid contract.");
     }
   }
-  for (const certificate of [...options.trustAnchors, ...(options.intermediates ?? [])]) {
+  for (const certificate of trustCertificates) {
     if (!(certificate instanceof Uint8Array) || certificate.length === 0 || certificate.length > 1024 * 1024) {
       throw new RangeError("Document timestamp trust certificates must be non-empty DER bytes within 1 MiB.");
     }
