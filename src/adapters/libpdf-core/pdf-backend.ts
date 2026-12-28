@@ -433,9 +433,6 @@ export class LibPdfBackend implements PdfBackend {
       const widgets = field.getWidgets();
       const widget = widgets[0];
       if (widget) {
-        if (!widget.pageRef) {
-          throw new TypeError('PDF signature field "' + field.name + '" has a widget without a page reference.');
-        }
         const directPageIndex = widget.pageRef
           ? pageIndices.get(widget.pageRef.toString())
           : undefined;
@@ -443,17 +440,16 @@ export class LibPdfBackend implements PdfBackend {
           ? annotationPageIndices.get(widget.ref.toString())
           : undefined;
         const pageIndex = directPageIndex ?? annotationPageIndex;
-        if (pageIndex === undefined) {
-          throw new TypeError(
-            'PDF signature field "' + field.name +
-              '" cannot be associated with a page through widget /P or page /Annots.',
-          );
+        const [left, bottom, right, top] = widget.rect;
+        const hasVisibleBounds =
+          widget.rect.every(Number.isFinite) && right > left && top > bottom;
+        if (pageIndex !== undefined && hasVisibleBounds) {
+          fields.push(createPdfSignatureFieldOptions({
+            name: field.name,
+            page: pageIndex,
+            rect: widget.rect,
+          }));
         }
-        fields.push(createPdfSignatureFieldOptions({
-          name: field.name,
-          page: pageIndex,
-          rect: widget.rect,
-        }));
       }
 
       const signatureDictionary = field.getSignatureDict();
@@ -624,7 +620,7 @@ function readByteRange(signatureDictionary: LibPdfDictionary): PdfByteRange {
   const values: number[] = [];
   for (let index = 0; index < 4; index += 1) {
     const item = array.at(index);
-    if (!item || item.type !== "number") {
+    if (!item || !isLibPdfNumber(item)) {
       throw new TypeError("PDF signature ByteRange values must be numbers.");
     }
     const value = item.value;
@@ -701,7 +697,7 @@ function parseFieldLock(
   if (fieldsArray) {
     for (let index = 0; index < fieldsArray.length; index += 1) {
       const value = fieldsArray.at(index, resolve);
-      if (!value || value.type !== "string") {
+      if (!value || !isLibPdfString(value)) {
         throw new TypeError("PDF FieldMDP Fields array contains a non-string value.");
       }
       const text = value.asString();
