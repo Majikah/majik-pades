@@ -70,7 +70,7 @@ function requireContext(): E2EContext {
 
 function signOptions(
   certificate: Uint8Array,
-  fieldName = SIGNATURE_FIELD.name,
+  fieldName: string = SIGNATURE_FIELD.name,
 ): PAdESSignOptions {
   return Object.freeze({
     profile: "B-B",

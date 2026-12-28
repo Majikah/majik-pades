@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { X509Certificate } from "node:crypto";
 import type {
@@ -91,12 +91,32 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
   const rootPemPath = join(directory, "root-ca.cert.pem");
   const rootDerPath = join(directory, "root-ca.cert.der");
   const extensionPath = join(directory, "certificate-extensions.cnf");
+  const configuredOpenSslConfigPath = process.env.PADES_OPENSSL_CONF?.trim();
+  const opensslConfigPath = configuredOpenSslConfigPath
+    ? resolve(configuredOpenSslConfigPath)
+    : join(directory, "openssl-e2e.cnf");
+  const runOpenSslWithConfig = (arguments_: readonly string[]): Promise<string> =>
+    runOpenSsl(arguments_, opensslConfigPath);
 
   try {
-    await runOpenSsl(["version"]);
+    if (!configuredOpenSslConfigPath) {
+      await writePrivateFile(
+        opensslConfigPath,
+        [
+          "# Isolated configuration for the MajikPAdES E2E CA.",
+          "[req]",
+          "distinguished_name = req_distinguished_name",
+          "prompt = no",
+          "",
+          "[req_distinguished_name]",
+          "",
+        ].join("\n"),
+      );
+    }
+    await runOpenSslWithConfig(["version"]);
     let supportsMlDsa65 = false;
     try {
-      const publicKeyAlgorithms = await runOpenSsl([
+      const publicKeyAlgorithms = await runOpenSslWithConfig([
         "list",
         "-public-key-algorithms",
       ]);
@@ -105,14 +125,14 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
       supportsMlDsa65 = false;
     }
     await writePrivateFile(extensionPath, CA_EXTENSIONS);
-    await runOpenSsl([
+    await runOpenSslWithConfig([
       "genpkey",
       "-algorithm",
       "ED25519",
       "-out",
       rootKeyPath,
     ]);
-    await runOpenSsl([
+    await runOpenSslWithConfig([
       "req",
       "-new",
       "-x509",
@@ -133,7 +153,7 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
       "-addext",
       "authorityKeyIdentifier=keyid:always",
     ]);
-    await runOpenSsl([
+    await runOpenSslWithConfig([
       "x509",
       "-in",
       rootPemPath,
@@ -194,7 +214,7 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
       }
 
       // The CA refuses to issue unless OpenSSL validates the CSR's own signature.
-      await runOpenSsl([
+      await runOpenSslWithConfig([
         "req",
         "-inform",
         "DER",
@@ -203,7 +223,7 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
         "-verify",
         "-noout",
       ]);
-      await runOpenSsl([
+      await runOpenSslWithConfig([
         "x509",
         "-req",
         "-inform",
@@ -225,7 +245,7 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
         "-out",
         certificatePemPath,
       ]);
-      await runOpenSsl([
+      await runOpenSslWithConfig([
         "x509",
         "-in",
         certificatePemPath,
@@ -234,7 +254,7 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
         "-out",
         certificateDerPath,
       ]);
-      await runOpenSsl([
+      await runOpenSslWithConfig([
         "verify",
         "-CAfile",
         rootPemPath,
@@ -263,14 +283,14 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
       const privateKeyPath = join(directory, "pyhanko-external-" + id + ".key.pem");
       const requestPemPath = join(directory, "pyhanko-external-" + id + ".csr.pem");
       const requestDerPath = join(directory, "pyhanko-external-" + id + ".csr.der");
-      await runOpenSsl([
+      await runOpenSslWithConfig([
         "genpkey",
         "-algorithm",
         "ED25519",
         "-out",
         privateKeyPath,
       ]);
-      await runOpenSsl([
+      await runOpenSslWithConfig([
         "req",
         "-new",
         "-key",
@@ -280,7 +300,7 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
         "-subj",
         "/C=PH/O=Majikah Solutions E2E/OU=Independent Validator/CN=pyHanko External E2E Signer " + id,
       ]);
-      await runOpenSsl([
+      await runOpenSslWithConfig([
         "req",
         "-in",
         requestPemPath,
@@ -338,7 +358,7 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
           arguments_.push(targetPath);
 
           try {
-            await runOpenSsl(arguments_);
+            await runOpenSslWithConfig(arguments_);
             return Object.freeze({
               status: "valid",
               chain: Object.freeze([
@@ -391,12 +411,16 @@ export async function createLocalTestCertificateAuthority(): Promise<LocalTestCe
   }
 }
 
-function runOpenSsl(arguments_: readonly string[]): Promise<string> {
+function runOpenSsl(arguments_: readonly string[], configPath: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     execFile(
       OPENSSL_BIN,
       [...arguments_],
       {
+        env: {
+          ...process.env,
+          OPENSSL_CONF: configPath,
+        },
         encoding: "utf8",
         windowsHide: true,
         maxBuffer: MAX_OPENSSL_OUTPUT_BYTES,

@@ -22,6 +22,12 @@ suite and does not add a CI workflow.
 
   On POSIX systems, use `.venv/bin/python` in the corresponding commands.
 
+The local CA uses an isolated temporary OpenSSL configuration by default, so an invalid
+machine-wide `OPENSSL_CONF` value does not break the E2E run. When a custom OpenSSL
+provider configuration is required, set `PADES_OPENSSL_CONF` to its path before running
+the tests (for example, `$env:PADES_OPENSSL_CONF = "C:\OpenSSL\ssl\openssl.cnf"`
+in PowerShell). The selected configuration is applied only to the E2E CA subprocesses.
+
 ## Commands
 
 Run the internal real-PDF lifecycle and adversarial cases:
