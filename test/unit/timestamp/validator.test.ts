@@ -183,7 +183,7 @@ async function createToken(
     signature,
   });
   const data: CmsSignedData = Object.freeze({
-    version: 1,
+    version: 3,
     digestAlgorithms: Object.freeze([Object.freeze({ oid: SHA512_OID })]),
     encapContentInfo: Object.freeze({
       contentType: RFC3161_OIDS.contentTypeTstInfo,
