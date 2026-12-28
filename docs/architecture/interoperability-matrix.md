@@ -13,7 +13,7 @@ This is the authoritative record of source implementation and independently test
 | PAdES B-LTA | ETSI EN 319 142-1 V1.3.1 | 6 | Source implementation merged in PR #10: /DocTimeStamp, ByteRange imprint validation, DSS evidence preservation, archival verification and renewal; runtime pending | None |
 | Ed25519 + ML-DSA-65 hybrid workflow | ISO 32000 / ETSI EN 319 142-1 V1.3.1 | 7 | Source implemented on the PAdES-only branch as two serial signatures in separate incremental revisions; runtime and independent validator evidence pending | None |
 | CMS/DER validation | RFC 5652 / ETSI EN 319 122-1 | 2+ | Source foundation in PR #6; execution and independent-vector gates pending | None |
-| RFC 10073 composite ML-DSA-65 + ECDSA P-256 | RFC 10073 / RFC 10082 | 7 | OID/parameter recognition only; not enabled for PAdES signing in this implementation | None |
+| RFC 10073 composite ML-DSA-65 + ECDSA P-256 | RFC 10073 / RFC 10082; ETSI TS 119 312 V2.2.1 Table 3.3 | 7 | OID/parameter mapping is PAdES-profile-permitted; end-to-end creation is unavailable with the currently pinned Majik Key/Signature releases; external validation pending | None |
 | RFC 10073 composite ML-DSA-44 + Ed25519 | RFC 10073 / RFC 10082 | 7 | OID `.39` recognized for parsing only; not enabled for PAdES signing | None |
 | RFC 10073 composite ML-DSA-65 + Ed25519 | RFC 10073 / RFC 10082 | 7 | OID `.48` recognized for parsing only; not enabled for PAdES signing | None |
 
@@ -29,7 +29,7 @@ The rows below are intended targets, not claims of current support.
 | ML-DSA-44 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-44 key and matching certificate | Not implemented |
 | ML-DSA-65 | RFC 9881 / RFC 9882 | Hybrid PAdES B-B/B-T component; standalone baseline signing remains blocked | `KeyId.ML_DSA_65` in the same Majik Key account as `KeyId.ED25519`, plus matching certificate | Source path implemented on PAdES-only branch; CMS uses SHA-512 per RFC 9882; integration/runtime/validator evidence pending |
 | ML-DSA-87 | RFC 9881 / RFC 9882 | Sign and verify through Majik Signature | Standalone ML-DSA-87 key and matching certificate | Not implemented |
-| Composite ML-DSA-65 + ECDSA P-256 | RFC 10073 / RFC 10082 | One algorithm-level composite operation and one CMS SignerInfo | Dedicated fresh ML-DSA-65 + P-256 composite keypair | PAdES mapping and one-SignerInfo structure authored; companion key/handler PRs and external tests pending |
+| Composite ML-DSA-65 + ECDSA P-256 | RFC 10073 / RFC 10082 | One algorithm-level composite operation and one CMS SignerInfo | Dedicated ML-DSA-65 + ECDSA P-256 composite keypair and matching composite certificate | PAdES mapping permits B-B/B-T/B-LT/B-LTA; signing remains unavailable until Majik Key and Majik Signature expose the matching composite key/handler; external tests pending |
 | Composite ML-DSA-44 + Ed25519 | RFC 10073 / RFC 10082 | General-purpose composite, performance/bandwidth-sensitive use | Dedicated fresh ML-DSA-44 + Ed25519 composite keypair | OID `.39` recognized; no PAdES signing eligibility |
 | Composite ML-DSA-65 + Ed25519 | RFC 10073 / RFC 10082 | General-purpose composite, not PAdES signing | Dedicated fresh ML-DSA-65 + Ed25519 composite keypair | Recognized by OID only; no PAdES signing eligibility |
 | RSA / ECDSA | Applicable PKIX/CMS algorithms | Primarily third-party PDF verification through an additional provider | Certificate public key and compatible verifier provider | Not implemented |
@@ -39,11 +39,11 @@ The rows below are intended targets, not claims of current support.
 
 The `PADES_ED25519_MLDSA65` profile is an orchestration profile over two existing standalone Majik Key identifiers, not an RFC 10073 composite algorithm. One unlocked Majik Key account must contain both keys, and two matching X.509 certificates are required.
 
-The workflow signs the evolving PDF twice: first with Ed25519 and then with ML-DSA-65, each in a separate incremental revision and a distinct PDF signature field. Each ordinary PAdES signature contains exactly one CMS SignerInfo. Verification succeeds only when both required fields use their exact standalone signature OIDs and both component reports are valid.
+The workflow signs the evolving PDF twice: first with Ed25519 and then with ML-DSA-65, each in a separate incremental revision and a distinct PDF signature field. Each ordinary PAdES signature contains exactly one CMS SignerInfo. The later signature's ByteRange covers the document revision including the earlier signature, as required by the PAdES-specific protocol-level hybrid approach in ETSI TS 119 312 V2.2.1 clause 6.4.1, Note 1. Verification succeeds only when both required fields use their exact standalone signature OIDs and both component reports are valid.
 
 ML-DSA-65 CMS signed attributes use SHA-512; its AlgorithmIdentifier parameters are absent. RFC 9882 requires SHA-512 support and does not list SHA-256 as a valid digest choice for ML-DSA-65. The default PAdES baseline service continues to deny standalone ML-DSA-65 signing; only the internal hybrid workflow enables it for B-B/B-T.
 
-RFC 10073 composite OIDs .39, .45 and .48 remain separate identifiers recognized for parsing. None is used by the standalone-key hybrid workflow or enabled as a PAdES signer in this implementation.
+RFC 10073 composite OIDs .39, .45 and .48 remain separate from the standalone-key hybrid workflow. The .45 ML-DSA-65 + ECDSA P-256 mapping retains PAdES profile eligibility, matching ETSI TS 119 312 V2.2.1 Table 3.3; its end-to-end signer remains unavailable until the required dedicated Majik Key composite key and Majik Signature handler are released. The .39 and .48 Ed25519 composites remain recognition-only and are not enabled as algorithm-level PAdES signers. This does not prohibit the standalone Ed25519 + ML-DSA-65 *protocol-level hybrid* in this document: ETSI TS 119 312 V2.2.1 clause 6.4.1 explicitly permits two PDF signatures in separate fields, with the later signature's ByteRange covering the earlier signature.
 
 ## Validator evidence template
 
