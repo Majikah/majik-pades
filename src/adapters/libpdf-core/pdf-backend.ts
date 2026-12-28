@@ -1675,5 +1675,3 @@ export function getPreparedPdfSignatureInput(prepared: PreparedPdfSignature): Ui
 // Freeze the adapter surface so shared instances cannot be hijacked through prototype mutation.
 Object.freeze(LibPdfBackend.prototype);
 Object.freeze(LibPdfBackend);
-Object.freeze(LibPdfRaw.prototype);
-Object.freeze(LibPdfRaw);
