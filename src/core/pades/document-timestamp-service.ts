@@ -451,19 +451,43 @@ function validateVerifyOptions(
 ): void {
   if (
     !options ||
+    typeof options !== "object" ||
     !Array.isArray(options.signatureProviders) ||
     options.signatureProviders.length === 0 ||
+    options.signatureProviders.length > SECURITY_LIMITS.maxCollectionItems ||
     !options.trustProvider ||
     typeof options.trustProvider.validate !== "function" ||
     !Array.isArray(options.trustAnchors) ||
-    options.trustAnchors.length === 0
+    options.trustAnchors.length === 0 ||
+    options.trustAnchors.length > SECURITY_LIMITS.maxCollectionItems ||
+    (options.intermediates !== undefined &&
+      (!Array.isArray(options.intermediates) ||
+        options.intermediates.length > SECURITY_LIMITS.maxCollectionItems))
   ) {
     throw new TypeError(
-      "Document timestamp validation requires explicit TSA signature providers, TrustProvider, and trust anchors.",
+      "Document timestamp validation requires bounded TSA signature providers, TrustProvider, and trust anchors.",
     );
+  }
+  for (const provider of options.signatureProviders) {
+    if (!provider || typeof provider.verify !== "function" || typeof provider.sign !== "function") {
+      throw new TypeError("Document timestamp SignatureProvider has an invalid contract.");
+    }
+  }
+  for (const certificate of [...options.trustAnchors, ...(options.intermediates ?? [])]) {
+    if (!(certificate instanceof Uint8Array) || certificate.length === 0 || certificate.length > 1024 * 1024) {
+      throw new RangeError("Document timestamp trust certificates must be non-empty DER bytes within 1 MiB.");
+    }
   }
 }
 
+function assertTimestampDocument(document: unknown): asserts document is Uint8Array {
+  if (!(document instanceof Uint8Array) || document.length === 0) {
+    throw new TypeError("PDF document must be a non-empty Uint8Array.");
+  }
+  if (document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF document exceeds the package hard document byte ceiling.");
+  }
+}
 function selectDigestAlgorithm(options: PAdESDocumentTimeStampOptions): string {
   // RFC 3161 document timestamps use the configured digest preference only
   // when it is a supported digest OID. SHA-256 is the interoperable default.
