@@ -73,28 +73,6 @@ function readHybridComponentOptions(input: unknown): PAdESBaselineSignOptions {
   });
 }
 
->> {
-  const values = readPlainDataRecord(
-    input,
-    ["ed25519", "mlDsa65"],
-    "Hybrid PAdES certificates",
-  );
-  const [ed25519, mlDsa65] = await Promise.all([
-    normalizeToBytes(
-      values.ed25519 as FileLike,
-      SECURITY_LIMITS.maxX509CertificateBytes,
-    ),
-    normalizeToBytes(
-      values.mlDsa65 as FileLike,
-      SECURITY_LIMITS.maxX509CertificateBytes,
-    ),
-  ]);
-  if (ed25519.length === 0 || mlDsa65.length === 0) {
-    throw new TypeError("Both hybrid signer certificates must be non-empty DER values.");
-  }
-  return Object.freeze({ ed25519, mlDsa65, assertUnlocked });
-}
-
 function createVerificationProvider(keyId: string): SignatureProvider {
   const handler: SignatureHandler | undefined =
     SIGNATURE_HANDLER_REGISTRY.get(keyId);
