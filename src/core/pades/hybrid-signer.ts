@@ -106,5 +106,12 @@ export async function createPAdESHybridSigner(
     keyReference: references.mlDsa65,
     keyProvider,
   });
-  return Object.freeze({ ed25519, mlDsa65 });
+  return Object.freeze({
+    ed25519,
+    mlDsa65,
+    assertUnlocked: () => {
+      // Re-check lock state and key-slot/registry eligibility on every signing call.
+      keyProvider.hybridReferences();
+    },
+  });
 }

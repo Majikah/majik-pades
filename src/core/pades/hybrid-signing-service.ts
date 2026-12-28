@@ -92,7 +92,7 @@ function readHybridComponentOptions(input: unknown): PAdESBaselineSignOptions {
   if (ed25519.length === 0 || mlDsa65.length === 0) {
     throw new TypeError("Both hybrid signer certificates must be non-empty DER values.");
   }
-  return Object.freeze({ ed25519, mlDsa65 });
+  return Object.freeze({ ed25519, mlDsa65, assertUnlocked });
 }
 
 function createVerificationProvider(keyId: string): SignatureProvider {
@@ -155,7 +155,7 @@ function readHybridOptions(input: unknown): Readonly<Record<string, unknown>> {
 function readHybridSigner(input: unknown): PAdESHybridSigner {
   const values = readPlainDataRecord(
     input,
-    ["ed25519", "mlDsa65"],
+    ["ed25519", "mlDsa65", "assertUnlocked"],
     "PAdES hybrid signer",
   );
 
@@ -205,6 +205,12 @@ function readHybridSigner(input: unknown): PAdESHybridSigner {
       keyProvider,
     });
   }
+
+  if (typeof values.assertUnlocked !== "function") {
+    throw new TypeError("PAdES hybrid signer must expose its account lock-state check.");
+  }
+  const assertUnlocked = values.assertUnlocked as () => void;
+  assertUnlocked();
 
   const ed25519 = readComponent(values.ed25519, KeyId.ED25519);
   const mlDsa65 = readComponent(values.mlDsa65, KeyId.ML_DSA_65);

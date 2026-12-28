@@ -500,7 +500,7 @@ describe("MajikPAdESV1.signerFromKey", () => {
       account.lock();
       await expect(
         handler.signHybrid(
-          result.document,
+          {} as Blob,
           signer,
           {
             ed25519: {

@@ -153,6 +153,8 @@ export interface PAdESHybridSigner {
   readonly ed25519: PAdESSigner;
   /** Account-bound ML-DSA-65 signer with its matching X.509 certificate. */
   readonly mlDsa65: PAdESSigner;
+  /** Fail before document parsing when the originating account is locked or no longer has both keys. */
+  assertUnlocked(): void;
 }
 
 /**
