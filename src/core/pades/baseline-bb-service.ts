@@ -1328,6 +1328,20 @@ function snapshotBaselineServiceOptions(input: PAdESBaselineServiceOptions): Rea
     algorithmIdentifiers: (registry as AlgorithmIdentifierRegistry | undefined) ?? ALGORITHM_IDENTIFIER_REGISTRY,
   });
 }
+function snapshotPdfByteRange(input: unknown, expectedByteLength: number, label: string): PdfSignatureSnapshot["byteRange"] {
+  const offsets = readDenseDataArray(input, label, 4, true)!;
+  if (offsets.length !== 4 || offsets.some((offset) => !Number.isSafeInteger(offset) || (offset as number) < 0 || (offset as number) > expectedByteLength)) {
+    throw new TypeError(label + " must contain exactly four bounded integer offsets.");
+  }
+  const start = offsets[0] as number;
+  const firstLength = offsets[1] as number;
+  const secondOffset = offsets[2] as number;
+  const secondLength = offsets[3] as number;
+  if (start !== 0 || firstLength < 1 || secondOffset - firstLength < 2 || secondLength < 1 || !Number.isSafeInteger(secondOffset + secondLength) || secondOffset + secondLength !== expectedByteLength) {
+    throw new RangeError(label + " does not describe a valid bounded PDF signed-byte range.");
+  }
+  return Object.freeze([start, firstLength, secondOffset, secondLength]) as PdfSignatureSnapshot["byteRange"];
+}
 function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLength: number): PdfDocumentSnapshot {
   const value = readPlainDataProperties(
     input,
@@ -1356,15 +1370,12 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
       typeof signature.fieldName !== "string" || signature.fieldName.length === 0 || signature.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || UNSAFE_CONTROL_CHARACTERS.test(signature.fieldName) ||
       typeof signature.subFilter !== "string" || signature.subFilter.length === 0 || signature.subFilter.length > 128 || UNSAFE_CONTROL_CHARACTERS.test(signature.subFilter) ||
       !(signature.contents instanceof Uint8Array) || signature.contents.length === 0 || signature.contents.length > SECURITY_LIMITS.maxPdfContentsBytes ||
-      !Number.isSafeInteger(signature.signerInfoCount) || (signature.signerInfoCount as number) < 0 || (signature.signerInfoCount as number) > 256 ||
+      signature.signerInfoCount !== 1 ||
       !Number.isSafeInteger(signature.revision) || (signature.revision as number) < 1 || (signature.revision as number) > (value.revisionCount as number)
     ) {
       throw new TypeError("PdfBackend.inspect returned an invalid or oversized signature snapshot.");
     }
-    const offsets = readDenseDataArray(signature.byteRange, "PDF signature ByteRange", 4, true)!;
-    if (offsets.length !== 4 || offsets.some((offset) => !Number.isSafeInteger(offset) || (offset as number) < 0 || (offset as number) > expectedByteLength)) {
-      throw new TypeError("PdfBackend.inspect returned an invalid ByteRange.");
-    }
+    const byteRange = snapshotPdfByteRange(signature.byteRange, expectedByteLength, "PDF signature ByteRange");
     let fieldLock: PdfSignatureSnapshot["fieldLock"];
     if (signature.fieldLock !== undefined) {
       const lock = readPlainDataProperties(signature.fieldLock, ["action", "fields"], "PDF FieldMDP lock");
@@ -1390,7 +1401,7 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
     return Object.freeze({
       fieldName: signature.fieldName,
       subFilter: signature.subFilter,
-      byteRange: Object.freeze(offsets.slice()) as PdfSignatureSnapshot["byteRange"],
+      byteRange,
       contents: new Uint8Array(signature.contents),
       signerInfoCount: signature.signerInfoCount as number,
       revision: signature.revision as number,
@@ -1409,14 +1420,11 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
     ) {
       throw new TypeError("PdfBackend.inspect returned an invalid or oversized document timestamp snapshot.");
     }
-    const offsets = readDenseDataArray(timestamp.byteRange, "PDF timestamp ByteRange", 4, true)!;
-    if (offsets.length !== 4 || offsets.some((offset) => !Number.isSafeInteger(offset) || (offset as number) < 0 || (offset as number) > expectedByteLength)) {
-      throw new TypeError("PdfBackend.inspect returned an invalid document timestamp ByteRange.");
-    }
+    const byteRange = snapshotPdfByteRange(timestamp.byteRange, expectedByteLength, "PDF timestamp ByteRange");
     return Object.freeze({
       fieldName: timestamp.fieldName,
       subFilter: "ETSI.RFC3161" as const,
-      byteRange: Object.freeze(offsets.slice()) as PdfSignatureSnapshot["byteRange"],
+      byteRange,
       contents: new Uint8Array(timestamp.contents),
       revision: timestamp.revision as number,
     });
