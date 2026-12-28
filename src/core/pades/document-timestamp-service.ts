@@ -26,6 +26,7 @@ import type {
   PAdESDiagnostic,
   VerificationStatus,
 } from "../validation/types.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 
 const DEFAULT_TIMESTAMP_CAPACITY = 64 * 1024;
 const MAX_TIMESTAMP_CAPACITY = 16 * 1024 * 1024;
@@ -97,9 +98,11 @@ export class PAdESDocumentTimeStampService {
 
   /** Append one invisible /DocTimeStamp dictionary and validate the saved token. */
   async create(
-    document: Uint8Array,
+    rawDocument: Uint8Array,
     options: PAdESDocumentTimeStampOptions,
   ): Promise<PAdESDocumentTimeStampResult> {
+    assertTimestampDocument(rawDocument);
+    const document = new Uint8Array(rawDocument);
     validateCreateOptions(options);
     const prepareDocumentTimeStamp = this.#pdf.prepareDocumentTimeStamp;
     const embedDocumentTimeStamp = this.#pdf.embedDocumentTimeStamp;
@@ -207,9 +210,11 @@ export class PAdESDocumentTimeStampService {
 
   /** Verify every recognized /DocTimeStamp against its own revision ByteRange. */
   async verify(
-    document: Uint8Array,
+    rawDocument: Uint8Array,
     options: PAdESDocumentTimeStampVerifyOptions,
   ): Promise<readonly PAdESDocumentTimeStampReport[]> {
+    assertTimestampDocument(rawDocument);
+    const document = new Uint8Array(rawDocument);
     validateVerifyOptions(options);
     const snapshot = await this.#pdf.inspect(document);
     const timestamps = snapshot.documentTimeStamps ?? [];
@@ -369,7 +374,8 @@ function createUniqueFieldName(
     if (
       typeof requested !== "string" ||
       requested.trim().length === 0 ||
-      requested.length > 256
+      requested.length > SECURITY_LIMITS.maxPdfFieldNameLength ||
+      /[\u0000-\u001f\u007f]/.test(requested)
     ) {
       throw new TypeError(
         "Document timestamp fieldName must be a non-empty string of at most 256 characters.",
