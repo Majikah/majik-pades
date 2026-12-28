@@ -69,6 +69,14 @@ describe("MajikKeyAdapter", () => {
     expect(() => adapter.hybridReferences()).toThrow(KeyId.ML_DSA_65);
   });
 
+  it("rejects an account missing Ed25519", () => {
+    const adapter = new MajikKeyAdapter(
+      mockAccount({ present: [KeyId.ML_DSA_65] }),
+    );
+
+    expect(() => adapter.hybridReferences()).toThrow(KeyId.ED25519);
+  });
+
   it("returns account-bound references for both required hybrid keys", () => {
     const references = new MajikKeyAdapter(mockAccount()).hybridReferences();
 
