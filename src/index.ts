@@ -85,14 +85,8 @@ export * from "./core/errors.js";
 /** Majik-backed adapters. */
 export * from "./adapters/majik-signature/index.js";
 export * from "./adapters/majik-key/index.js";
-/** Pure utilities also available through the ./utils subpath. */
-export { copyBytes, concatBytes, equalBytes } from "./core/utils/bytes.js";
-export { bytesToBase64, base64ToBytes } from "./core/utils/base64.js";
-export { collectBytes } from "./core/utils/stream.js";
-export {
-  createSigningKeyReference,
-  createPdfSignatureFieldOptions,
-} from "./core/utils/constructors.js";
+/** Pure utility API, canonically implemented under core/utils. */
+export * from "./core/utils/index.js";
 /** Registry-derived CMS/X.509 capability policy. */
 export * from "./core/crypto/algorithm-identifiers.js";
 export * from "./core/crypto/algorithm-registry.js";

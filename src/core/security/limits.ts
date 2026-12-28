@@ -9,6 +9,7 @@ export const SECURITY_LIMITS = Object.freeze({
   maxPdfPages: 10_000,
   maxPdfSignatures: 256,
   maxPdfContentsBytes: 16 * 1024 * 1024,
+  maxX509CertificateBytes: 1024 * 1024,
   maxAsn1Bytes: 16 * 1024 * 1024,
   maxAsn1Depth: 64,
   maxAsn1Nodes: 100_000,
