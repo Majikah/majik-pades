@@ -1,8 +1,8 @@
 # Phase 7 Implementation Status — Majik Key-backed hybrid PAdES
 
-**Source status:** MajikPAdES-only Ed25519 + ML-DSA-65 hybrid orchestration has been implemented on the feature branch. It uses existing standalone key identifiers and the already-published Majik Key / Majik Signature APIs; it does not require changes or releases in either upstream repository.
+**Source status:** MajikPAdES-only Ed25519 + ML-DSA-65 hybrid orchestration merged in PR #12. Positive-path multi-revision integration coverage, missing-Ed25519 regression coverage, a verification-handler fix, and key-provisioning documentation merged in PR #13. The workflow uses existing standalone key identifiers and published Majik Key / Majik Signature APIs; no upstream package changes are required.
 
-**Release status:** Source implementation and regression tests are authored, but no package check, complete test run, build, or independent validator result is claimed here. The new PAdES-only PR must pass the repository checks and be exercised with real unlocked Majik Key accounts, matching certificates, and PDF fixtures before release.
+**Release status:** The positive integration path uses a real Majik Key account and the installed Majik Signature handlers, but a deterministic in-memory PDF backend—not a production PDF parser or independent reader. No package check, complete test run, build, real-PDF validation, live TSA/PKI run, RFC 9882 vector result, or independent validator result is claimed here.
 
 ## Profile definition
 
