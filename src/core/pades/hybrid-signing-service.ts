@@ -61,6 +61,8 @@ function readHybridComponentOptions(input: unknown): PAdESSignOptions {
     throw new TypeError("Hybrid component profile must be B-B or B-T.");
   }
   const field = createPdfSignatureFieldOptions(values.field as PAdESSignOptions["field"]);
+  const timestamp: PAdESSignOptions["timestamp"] | undefined =
+    values.timestamp as PAdESSignOptions["timestamp"] | undefined;
   const capacity = values.contentsCapacity;
   if (
     capacity !== undefined &&
@@ -83,9 +85,7 @@ function readHybridComponentOptions(input: unknown): PAdESSignOptions {
     ...(values.allowExperimentalAlgorithms === undefined
       ? {}
       : { allowExperimentalAlgorithms: values.allowExperimentalAlgorithms as boolean }),
-    ...(values.timestamp === undefined
-      ? {}
-      : { timestamp: values.timestamp as PAdESSignOptions["timestamp"] }),
+    ...(timestamp === undefined ? {} : { timestamp }),
   });
 }
 
@@ -118,7 +118,7 @@ function readHybridSigner(input: PAdESHybridSigner): PAdESHybridSigner {
   ) {
     throw new TypeError("Hybrid PAdES signer must provide an account and two certificates.");
   }
-  const certificates = certificatesDescriptor.value;
+  const certificates: unknown = certificatesDescriptor.value;
   if (typeof certificates !== "object" || certificates === null) {
     throw new TypeError("Hybrid PAdES certificates must be a plain data record.");
   }
@@ -340,8 +340,8 @@ export class PAdESHybridSigningService {
         "PAdES hybrid signing requires one Majik Key account, two certificates, and two component option sets.",
       );
     }
-    const edOptions = readHybridComponentOptions(safeOptions.ed25519);
-    const mlOptions = readHybridComponentOptions(safeOptions.mlDsa65);
+    const edOptions: PAdESSignOptions = readHybridComponentOptions(safeOptions.ed25519);
+    const mlOptions: PAdESSignOptions = readHybridComponentOptions(safeOptions.mlDsa65);
     if (
       edOptions.profile !== mlOptions.profile ||
       (edOptions.profile !== "B-B" && edOptions.profile !== "B-T")
@@ -467,8 +467,10 @@ export class PAdESHybridSigningService {
     ) {
       throw new TypeError("Hybrid verification signatureProviders must be an array.");
     }
-    const signatureProviders = Object.freeze([
-      ...(verifyOptions.signatureProviders ?? []),
+    const suppliedSignatureProviders: readonly SignatureProvider[] =
+      verifyOptions.signatureProviders ?? [];
+    const signatureProviders: readonly SignatureProvider[] = Object.freeze([
+      ...suppliedSignatureProviders,
       createVerificationProvider(KeyId.ED25519),
       createVerificationProvider(KeyId.ML_DSA_65),
     ]);
