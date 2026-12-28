@@ -24,6 +24,7 @@ import {
 import type {
   PreparedPdfSignature,
   PdfSignatureSnapshot,
+  PdfDocumentSnapshot,
 } from "../pdf/types.js";
 import {
   evaluatePAdESBaselineBB,
@@ -142,9 +143,7 @@ export class PAdESBaselineService {
       );
     }
     const certificate = new Uint8Array(signer.certificate);
-    const metadata = snapshotCertificateMetadata(
-      await this.#certificates.inspect(certificate),
-    );
+    const metadata = await this.#certificates.inspect(certificate);
     this.#assertCertificateTime(metadata, this.#now());
     if (metadata.isCa === true) {
       throw new TypeError(
@@ -228,17 +227,16 @@ export class PAdESBaselineService {
         "Signer certificate SubjectPublicKeyInfo algorithm does not match the selected Majik Key algorithm.",
       );
     }
-    const publicKey = await signer.keyProvider.getPublicKey(
-      signer.keyReference,
-    );
+    const publicKeyResult = await signer.keyProvider.getPublicKey(signer.keyReference);
     if (
-      !(publicKey instanceof Uint8Array) ||
-      publicKey.length === 0 ||
-      !(await this.#certificates.matchesPublicKey(
-        certificate,
-        publicKey,
-      ))
+      !(publicKeyResult instanceof Uint8Array) ||
+      publicKeyResult.length === 0 ||
+      publicKeyResult.length > SECURITY_LIMITS.maxAsn1Bytes
     ) {
+      throw new RangeError("KeyProvider public-key output is invalid or exceeds the package size ceiling.");
+    }
+    const publicKey = new Uint8Array(publicKeyResult);
+    if (!(await this.#certificates.matchesPublicKey(certificate, publicKey))) {
       throw new TypeError(
         "Signer certificate public key does not match the selected Majik Key.",
       );
@@ -283,13 +281,15 @@ export class PAdESBaselineService {
         "SignatureProvider returned an empty or invalid signature value.",
       );
     }
-    if (
-      !(await signer.provider.verify(
-        new Uint8Array(signedAttributes),
-        new Uint8Array(signature),
-        new Uint8Array(metadata.publicKey),
-      ))
-    ) {
+    const verificationResult = await signer.provider.verify(
+      new Uint8Array(signedAttributes),
+      new Uint8Array(signature),
+      new Uint8Array(metadata.publicKey),
+    );
+    if (typeof verificationResult !== "boolean") {
+      throw new TypeError("SignatureProvider.verify must return a boolean.");
+    }
+    if (!verificationResult) {
       throw new TypeError(
         "SignatureProvider output does not verify with the supplied signer certificate public key.",
       );
@@ -935,9 +935,7 @@ export class PAdESBaselineService {
       }
       const der = this.#codec.encodeDer(value);
       if (!equalBytes(hashSha256(der), expectedHash)) continue;
-      const metadata = snapshotCertificateMetadata(
-      await this.#certificates.inspect(der),
-    );
+      const metadata = await this.#certificates.inspect(der);
       matches.push({ der, metadata });
     }
     return matches.length === 1 ? matches[0] : undefined;
@@ -1224,23 +1222,162 @@ function readBoundMethod<T extends (...args: never[]) => unknown>(
   return (value as T).bind(input) as T;
 }
 
+function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLength: number): PdfDocumentSnapshot {
+  const value = readPlainDataProperties(
+    input,
+    ["pdfVersion", "byteLength", "revisionCount", "encrypted", "signatures", "documentTimeStamps", "fields"],
+    "PdfDocumentSnapshot",
+  );
+  if (
+    typeof value.pdfVersion !== "string" || value.pdfVersion.length === 0 || value.pdfVersion.length > 16 || UNSAFE_CONTROL_CHARACTERS.test(value.pdfVersion) ||
+    !Number.isSafeInteger(value.byteLength) || value.byteLength !== expectedByteLength ||
+    !Number.isSafeInteger(value.revisionCount) || (value.revisionCount as number) < 1 || (value.revisionCount as number) > SECURITY_LIMITS.maxPdfIndirectObjects ||
+    typeof value.encrypted !== "boolean"
+  ) {
+    throw new TypeError("PdfBackend.inspect returned an invalid document snapshot header.");
+  }
+  const signatureValues = readDenseDataArray(value.signatures, "PDF signatures", SECURITY_LIMITS.maxPdfSignatures, false)!;
+  const signatures: PdfSignatureSnapshot[] = signatureValues.map((item: unknown) => {
+    const signature = readPlainDataProperties(
+      item,
+      ["fieldName", "subFilter", "byteRange", "contents", "signerInfoCount", "revision", "fieldLock", "docMdpPermission"],
+      "PDF signature snapshot",
+    );
+    if (
+      typeof signature.fieldName !== "string" || signature.fieldName.length === 0 || signature.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || UNSAFE_CONTROL_CHARACTERS.test(signature.fieldName) ||
+      typeof signature.subFilter !== "string" || signature.subFilter.length === 0 || signature.subFilter.length > 128 || UNSAFE_CONTROL_CHARACTERS.test(signature.subFilter) ||
+      !(signature.contents instanceof Uint8Array) || signature.contents.length === 0 || signature.contents.length > SECURITY_LIMITS.maxPdfContentsBytes ||
+      !Number.isSafeInteger(signature.signerInfoCount) || (signature.signerInfoCount as number) < 0 || (signature.signerInfoCount as number) > 256 ||
+      !Number.isSafeInteger(signature.revision) || (signature.revision as number) < 1 || (signature.revision as number) > (value.revisionCount as number)
+    ) {
+      throw new TypeError("PdfBackend.inspect returned an invalid or oversized signature snapshot.");
+    }
+    const offsets = readDenseDataArray(signature.byteRange, "PDF signature ByteRange", 4, true)!;
+    if (offsets.length !== 4 || offsets.some((offset) => !Number.isSafeInteger(offset) || (offset as number) < 0 || (offset as number) > expectedByteLength)) {
+      throw new TypeError("PdfBackend.inspect returned an invalid ByteRange.");
+    }
+    let fieldLock: PdfSignatureSnapshot["fieldLock"];
+    if (signature.fieldLock !== undefined) {
+      const lock = readPlainDataProperties(signature.fieldLock, ["action", "fields"], "PDF FieldMDP lock");
+      if (lock.action !== "All" && lock.action !== "Include" && lock.action !== "Exclude") {
+        throw new TypeError("PDF FieldMDP action is invalid.");
+      }
+      const lockedFields = readDenseDataArray(lock.fields, "PDF FieldMDP fields", SECURITY_LIMITS.maxCollectionItems, false)!;
+      const fields = Object.freeze(lockedFields.map((name: unknown) => {
+        if (typeof name !== "string" || name.length === 0 || name.length > SECURITY_LIMITS.maxPdfFieldNameLength || UNSAFE_CONTROL_CHARACTERS.test(name)) {
+          throw new TypeError("PDF FieldMDP field name is invalid or oversized.");
+        }
+        return name;
+      }));
+      fieldLock = Object.freeze({ action: lock.action, fields });
+    }
+    const permission = signature.docMdpPermission;
+    if (permission !== undefined && permission !== 1 && permission !== 2 && permission !== 3) {
+      throw new TypeError("PDF DocMDP permission must be 1, 2, or 3.");
+    }
+    return Object.freeze({
+      fieldName: signature.fieldName,
+      subFilter: signature.subFilter,
+      byteRange: Object.freeze(offsets.slice()) as PdfSignatureSnapshot["byteRange"],
+      contents: new Uint8Array(signature.contents),
+      signerInfoCount: signature.signerInfoCount as number,
+      revision: signature.revision as number,
+      ...(fieldLock === undefined ? {} : { fieldLock }),
+      ...(permission === undefined ? {} : { docMdpPermission: permission }),
+    });
+  });
+  const timestampValues = readDenseDataArray(value.documentTimeStamps, "PDF document timestamps", SECURITY_LIMITS.maxPdfSignatures, false);
+  const documentTimeStamps = timestampValues === undefined ? undefined : Object.freeze(timestampValues.map((item: unknown) => {
+    const timestamp = readPlainDataProperties(item, ["fieldName", "subFilter", "byteRange", "contents", "revision"], "PDF document timestamp snapshot");
+    if (
+      typeof timestamp.fieldName !== "string" || timestamp.fieldName.length === 0 || timestamp.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || UNSAFE_CONTROL_CHARACTERS.test(timestamp.fieldName) ||
+      timestamp.subFilter !== "ETSI.RFC3161" ||
+      !(timestamp.contents instanceof Uint8Array) || timestamp.contents.length === 0 || timestamp.contents.length > SECURITY_LIMITS.maxPdfContentsBytes ||
+      !Number.isSafeInteger(timestamp.revision) || (timestamp.revision as number) < 1 || (timestamp.revision as number) > (value.revisionCount as number)
+    ) {
+      throw new TypeError("PdfBackend.inspect returned an invalid or oversized document timestamp snapshot.");
+    }
+    const offsets = readDenseDataArray(timestamp.byteRange, "PDF timestamp ByteRange", 4, true)!;
+    if (offsets.length !== 4 || offsets.some((offset) => !Number.isSafeInteger(offset) || (offset as number) < 0 || (offset as number) > expectedByteLength)) {
+      throw new TypeError("PdfBackend.inspect returned an invalid document timestamp ByteRange.");
+    }
+    return Object.freeze({
+      fieldName: timestamp.fieldName,
+      subFilter: "ETSI.RFC3161" as const,
+      byteRange: Object.freeze(offsets.slice()) as PdfSignatureSnapshot["byteRange"],
+      contents: new Uint8Array(timestamp.contents),
+      revision: timestamp.revision as number,
+    });
+  }));
+  const rawFields = readDenseDataArray(value.fields, "PDF fields", SECURITY_LIMITS.maxCollectionItems, false)!;
+  const fields = Object.freeze(rawFields.map((field: unknown) => createPdfSignatureFieldOptions(field as PAdESSignOptions["field"])));
+  return Object.freeze({
+    pdfVersion: value.pdfVersion,
+    byteLength: value.byteLength as number,
+    revisionCount: value.revisionCount as number,
+    encrypted: value.encrypted,
+    signatures: Object.freeze(signatures),
+    ...(documentTimeStamps === undefined ? {} : { documentTimeStamps }),
+    fields,
+  });
+}
 function snapshotPdfBackend(input: PdfBackend): PdfBackend {
   if (typeof input !== "object" || input === null) {
     throw new TypeError("A PdfBackend instance is required.");
   }
-  const inspect = readBoundMethod<PdfBackend["inspect"]>(input, "inspect", "PdfBackend.inspect");
-  const prepare = readBoundMethod<PdfBackend["prepareIncrementalSignature"]>(input, "prepareIncrementalSignature", "PdfBackend.prepareIncrementalSignature");
-  const embed = readBoundMethod<PdfBackend["embedSignature"]>(input, "embedSignature", "PdfBackend.embedSignature");
-  return Object.freeze({ inspect, prepareIncrementalSignature: prepare, embedSignature: embed });
+  const inspectRaw = readBoundMethod<PdfBackend["inspect"]>(input, "inspect", "PdfBackend.inspect");
+  const prepareRaw = readBoundMethod<PdfBackend["prepareIncrementalSignature"]>(input, "prepareIncrementalSignature", "PdfBackend.prepareIncrementalSignature");
+  const embedRaw = readBoundMethod<PdfBackend["embedSignature"]>(input, "embedSignature", "PdfBackend.embedSignature");
+  const inspect: PdfBackend["inspect"] = async (document) => {
+    assertPdfDocument(document);
+    const stable = new Uint8Array(document);
+    return snapshotPdfDocumentSnapshot(await inspectRaw(stable), stable.length);
+  };
+  const prepareIncrementalSignature: PdfBackend["prepareIncrementalSignature"] = async (document, field, capacity) => {
+    assertPdfDocument(document);
+    if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > SECURITY_LIMITS.maxPdfContentsBytes) {
+      throw new RangeError("PDF signature Contents capacity exceeds the package hard ceiling.");
+    }
+    return snapshotPreparedPdfSignature(
+      await prepareRaw(new Uint8Array(document), createPdfSignatureFieldOptions(field), capacity),
+    );
+  };
+  const embedSignature: PdfBackend["embedSignature"] = async (prepared, cms) => {
+    const safePrepared = snapshotPreparedPdfSignature(prepared);
+    if (!(cms instanceof Uint8Array) || cms.length === 0 || cms.length > SECURITY_LIMITS.maxAsn1Bytes) {
+      throw new RangeError("CMS SignedData must be non-empty DER bytes within the package ASN.1 ceiling.");
+    }
+    const result = await embedRaw(safePrepared, new Uint8Array(cms));
+    assertPdfDocument(result);
+    return new Uint8Array(result);
+  };
+  return Object.freeze({ inspect, prepareIncrementalSignature, embedSignature });
 }
 
 function snapshotCertificateProvider(input: CertificateProvider): CertificateProvider {
   if (typeof input !== "object" || input === null) {
     throw new TypeError("A CertificateProvider instance is required.");
   }
-  const inspect = readBoundMethod<CertificateProvider["inspect"]>(input, "inspect", "CertificateProvider.inspect");
-  const matches = readBoundMethod<CertificateProvider["matchesPublicKey"]>(input, "matchesPublicKey", "CertificateProvider.matchesPublicKey");
-  return Object.freeze({ inspect, matchesPublicKey: matches });
+  const inspectRaw = readBoundMethod<CertificateProvider["inspect"]>(input, "inspect", "CertificateProvider.inspect");
+  const matchesRaw = readBoundMethod<CertificateProvider["matchesPublicKey"]>(input, "matchesPublicKey", "CertificateProvider.matchesPublicKey");
+  const inspect: CertificateProvider["inspect"] = async (certificate) => {
+    if (!(certificate instanceof Uint8Array) || certificate.length === 0 || certificate.length > 1024 * 1024) {
+      throw new RangeError("X.509 certificate input must be non-empty DER bytes within 1 MiB.");
+    }
+    return snapshotCertificateMetadata(await inspectRaw(new Uint8Array(certificate)));
+  };
+  const matchesPublicKey: CertificateProvider["matchesPublicKey"] = async (certificate, publicKey) => {
+    if (!(certificate instanceof Uint8Array) || certificate.length === 0 || certificate.length > 1024 * 1024 ||
+        !(publicKey instanceof Uint8Array) || publicKey.length === 0 || publicKey.length > SECURITY_LIMITS.maxAsn1Bytes) {
+      throw new RangeError("Certificate/public-key comparison inputs exceed supported bounds.");
+    }
+    const result = await matchesRaw(new Uint8Array(certificate), new Uint8Array(publicKey));
+    if (typeof result !== "boolean") {
+      throw new TypeError("CertificateProvider.matchesPublicKey must return a boolean.");
+    }
+    return result;
+  };
+  return Object.freeze({ inspect, matchesPublicKey });
 }
 
 function snapshotCertificateMetadata(input: CertificateMetadata): CertificateMetadata {
@@ -1663,12 +1800,53 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
   const safeProvider: SignatureProvider = Object.freeze({
     id: providerId,
     algorithm: providerAlgorithm,
-    sign,
-    verify,
+    async sign(message, reference): Promise<Uint8Array> {
+      if (!(message instanceof Uint8Array) || message.length > SECURITY_LIMITS.maxAsn1Bytes) {
+        throw new RangeError("SignatureProvider message exceeds the package ASN.1 byte ceiling.");
+      }
+      const result = await sign(new Uint8Array(message), reference);
+      if (!(result instanceof Uint8Array) || result.length === 0 || result.length > SECURITY_LIMITS.maxPdfContentsBytes) {
+        throw new RangeError("SignatureProvider returned invalid or oversized signature bytes.");
+      }
+      return new Uint8Array(result);
+    },
+    async verify(message, signature, publicKey): Promise<boolean> {
+      if (!(message instanceof Uint8Array) || message.length > SECURITY_LIMITS.maxAsn1Bytes ||
+          !(signature instanceof Uint8Array) || signature.length === 0 || signature.length > SECURITY_LIMITS.maxPdfContentsBytes ||
+          !(publicKey instanceof Uint8Array) || publicKey.length === 0 || publicKey.length > SECURITY_LIMITS.maxAsn1Bytes) {
+        throw new RangeError("SignatureProvider verification inputs exceed package size limits.");
+      }
+      const result = await verify(new Uint8Array(message), new Uint8Array(signature), new Uint8Array(publicKey));
+      if (typeof result !== "boolean") {
+        throw new TypeError("SignatureProvider.verify must return a boolean.");
+      }
+      return result;
+    },
   });
   const safeKeyProvider: PAdESSigner["keyProvider"] = Object.freeze({
-    getPublicKey,
-    withPrivateKey,
+    async getPublicKey(reference): Promise<Uint8Array> {
+      const result = await getPublicKey(reference);
+      if (!(result instanceof Uint8Array) || result.length === 0 || result.length > SECURITY_LIMITS.maxAsn1Bytes) {
+        throw new RangeError("KeyProvider returned invalid or oversized public-key bytes.");
+      }
+      return new Uint8Array(result);
+    },
+    async withPrivateKey<T>(reference, use): Promise<T> {
+      if (typeof use !== "function") {
+        throw new TypeError("KeyProvider private-key callback must be a function.");
+      }
+      return withPrivateKey(reference, async (privateKey) => {
+        if (!(privateKey instanceof Uint8Array) || privateKey.length === 0 || privateKey.length > SECURITY_LIMITS.maxAsn1Bytes) {
+          throw new RangeError("KeyProvider returned invalid or oversized private-key bytes.");
+        }
+        const temporary = new Uint8Array(privateKey);
+        try {
+          return await use(temporary);
+        } finally {
+          temporary.fill(0);
+        }
+      });
+    },
   });
   return Object.freeze({
     certificate: new Uint8Array(certificate),
