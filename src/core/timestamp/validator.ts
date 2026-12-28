@@ -482,11 +482,27 @@ export async function validateTimeStampToken(
       });
     }
     const signedAttributeBytes = encodeSignedAttributesForSignature(signedAttributes, codec);
-    const signatureValid = await provider.verify(
-      signedAttributeBytes,
-      signer.signature,
-      metadata.publicKey,
-    );
+    let signatureValid: boolean;
+    try {
+      signatureValid = await provider.verify(
+        signedAttributeBytes,
+        signer.signature,
+        metadata.publicKey,
+      );
+    } catch (error: unknown) {
+      add(
+        "TSA_SIGNATURE_PROVIDER_ERROR",
+        error instanceof Error ? error.message : "Unknown TSA signature-provider error.",
+        "warning",
+      );
+      return Object.freeze({
+        status: "indeterminate",
+        generationTime: info.generationTime,
+        policyOid: info.policyOid,
+        tsaCertificate: new Uint8Array(tsaCertificate.der),
+        diagnostics: Object.freeze(diagnostics),
+      });
+    }
     if (!signatureValid) {
       throw new TypeError("RFC 3161 TimeStampToken CMS signature is invalid.");
     }
@@ -504,17 +520,38 @@ export async function validateTimeStampToken(
       });
     }
     const embeddedIntermediates = (signedData.certificates ?? [])
+      .filter((certificate) =>
+        certificate.tagClass === 0 &&
+        certificate.tagNumber === UNIVERSAL.sequence &&
+        certificate.constructed,
+      )
       .map((certificate) => codec.encodeDer(certificate))
       .filter((certificate) => !equalBytes(certificate, tsaCertificate.der));
-    const trust = await trustProvider.validate({
-      certificate: new Uint8Array(tsaCertificate.der),
-      intermediates: Object.freeze([
-        ...embeddedIntermediates,
-        ...(options.intermediates ?? []).map((item) => new Uint8Array(item)),
-      ]),
-      trustAnchors: Object.freeze(trustAnchors.map((item) => new Uint8Array(item))),
-      validationTime: new Date(info.generationTime),
-    });
+    let trust: Awaited<ReturnType<TrustProvider["validate"]>>;
+    try {
+      trust = await trustProvider.validate({
+        certificate: new Uint8Array(tsaCertificate.der),
+        intermediates: Object.freeze([
+          ...embeddedIntermediates,
+          ...(options.intermediates ?? []).map((item) => new Uint8Array(item)),
+        ]),
+        trustAnchors: Object.freeze(trustAnchors.map((item) => new Uint8Array(item))),
+        validationTime: new Date(info.generationTime),
+      });
+    } catch (error: unknown) {
+      add(
+        "TSA_TRUST_PROVIDER_ERROR",
+        error instanceof Error ? error.message : "Unknown TSA trust-provider error.",
+        "warning",
+      );
+      return Object.freeze({
+        status: "indeterminate",
+        generationTime: info.generationTime,
+        policyOid: info.policyOid,
+        tsaCertificate: new Uint8Array(tsaCertificate.der),
+        diagnostics: Object.freeze(diagnostics),
+      });
+    }
     if (trust.status !== "valid") {
       add(
         "TSA_CERTIFICATE_PATH_" + trust.status.toUpperCase(),
