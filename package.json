@@ -41,6 +41,11 @@
       "types": "./dist/adapters/libpdf-core/index.d.ts",
       "import": "./dist/adapters/libpdf-core/index.js",
       "default": "./dist/adapters/libpdf-core/index.js"
+    },
+    "./hybrid-profile": {
+      "types": "./dist/core/pades/hybrid-profile.d.ts",
+      "import": "./dist/core/pades/hybrid-profile.js",
+      "default": "./dist/core/pades/hybrid-profile.js"
     }
   },
   "files": [

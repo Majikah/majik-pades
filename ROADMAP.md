@@ -11,7 +11,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | 4 | PAdES B-T | RFC 3161 signature timestamp support | Source merged in PR #8; clean runtime, live-TSA, real-PDF, and independent-validator evidence pending |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Source implemented in PR #9; clean runtime, real-PKI/PDF, and independent-validator evidence pending |
 | 6 | PAdES B-LTA | Archive document timestamps and renewal | Source implementation submitted for review; runtime, real-PKI/PDF, and independent-validator gates pending |
-| 7 | Composite hybrid PAdES | RFC 10073/10082 Composite ML-DSA through Majik Key/Signature | Blocked by cross-repo key and handler support |
+| 7 | Majik Key-backed Ed25519 + ML-DSA-65 hybrid PAdES | One account with both existing standalone key IDs; two serial, single-SignerInfo PAdES signatures | Source implemented in [PAdES-only PR #12](https://github.com/Majikah/majik-pades/pull/12); runtime checks and independent validation pending |
 | 8 | Interoperability and release | Bidirectional Adobe/LibreOffice/reference-validator matrix, per-algorithm and per-profile evidence, security hardening, package docs | Not started |
 
 ## Stage 0 — Architecture approval
@@ -174,20 +174,21 @@ See [Phase 5 implementation status](docs/architecture/phase-5-implementation-sta
 See [Phase 6 implementation status](docs/architecture/phase-6-implementation-status.md), the [Stage 6 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-6-implementation.md), and the [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 
-## Stage 7 — Composite hybrid support
+## Stage 7 — Majik Key-backed hybrid PAdES
 
-**Source status:** PAdES OID/parameter mappings, ETSI profile eligibility policy, normal provider-registry integration, one-SignerInfo CMS structure, and capability-gated end-to-end tests are authored on the Phase 7 branch.
+**Source status:** The MajikPAdES-only branch implements a hybrid workflow over the existing standalone `KeyId.ED25519` and `KeyId.ML_DSA_65` values. It accepts one unlocked Majik Key account containing both keys, two matching X.509 certificates, and two separate PAdES signature fields.
 
-- PAdES signing profile: RFC 10073 id-MLDSA65-ECDSA-P256-SHA512 (1.3.6.1.5.5.7.6.45), using the X.509/CMS composite AlgorithmIdentifier with absent parameters and SHA-512 as the CMS digest.
-- General-purpose-only profiles: RFC 10073 id-MLDSA44-Ed25519-SHA512 (1.3.6.1.5.5.7.6.39) and id-MLDSA65-Ed25519-SHA512 (1.3.6.1.5.5.7.6.48); recognized for parsing with SHA-512 CMS digest mapping, but not enabled as PAdES signers.
-- Dedicated composite key lifecycle is in [Majik Key PR #11](https://github.com/Majikah/majik-key/pull/11); merge and publish the dependency before enabling the PAdES test.
-- Composite handlers are in [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31); merge and publish after the key dependency is available.
-- Majik Key and Majik Signature also add the general-purpose ML-DSA-44 + Ed25519 `.39` composite; its key and handler are included in the same companion PRs.
-- Update MajikPAdES package and lockfile to those published versions, then run clean install, type-safety, typecheck, all tests, build, package smoke, and aggregate checks across all three repositories.
-- Validate RFC 10073/10082 published test vectors and verify the generated CMS/PDF against independent implementations.
-- Record validator/version/profile/OID/direction/evidence. No silent fallback or arbitrary component composition is permitted.
+- The profile constant is `SIGNATURE_PROFILE_PADES_ED25519_MLDSA65 = [KeyId.ED25519, KeyId.ML_DSA_65]`.
+- The service checks both key slots and their Majik Key registry status before certificate or PDF operations. Missing-key and locked-account states fail closed.
+- The workflow produces two ordinary PDF signatures in separate incremental revisions: Ed25519 first, ML-DSA-65 second. Each CMS SignedData contains exactly one SignerInfo and has its own certificate.
+- Each certificate must bind the corresponding standalone public key. A single SPKI does not represent both standalone algorithms.
+- Both components must use the same supported PAdES B-B or B-T baseline level and different field names. The final result is valid only when both signatures verify.
+- ML-DSA-65 is permitted only inside this internal paired workflow; ordinary standalone ML-DSA-65 signing remains blocked. CMS uses SHA-512 and absent AlgorithmIdentifier parameters as specified by RFC 9882.
+- RFC 10073 composite OIDs .39, .45 and .48 remain recognition-only in this implementation; they are not used by this profile.
+- No source changes or unpublished dependencies are required in Majik Key or Majik Signature. The earlier companion PRs #11 and #31 were closed unmerged.
+- Run `npm run check`, real-account/certificate/PDF integration tests, RFC 9882 vectors, and independent PAdES validation before release closure.
 
-The source branch is not the same as release closure: Phase 7 remains open until the upstream dependencies are released, the capability-gated integration test runs, and independent validator evidence is recorded.
+The two-key profile is MajikPAdES orchestration over existing standalone algorithms. It is not an RFC 10073 composite algorithm and does not define a new ETSI baseline level.
 
 ## Stage 8 — Interoperability and release
 

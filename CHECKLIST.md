@@ -8,7 +8,7 @@ This checklist tracks implementation and conformance. A checked item must have a
 
 - [x] Approve the architecture specification and low-level Majik integration approach (PR #1).
 - [x] Confirm public low-level Majik Signature usage; exclude its native signed-payload/envelope API from PAdES (PR #1).
-- [x] Confirm Majik Key owns key custody and define dedicated composite key lifecycle as a cross-repository prerequisite (PR #1).
+- [x] Confirm Majik Key owns key custody; MajikPAdES hybrid signing composes existing standalone key slots without changing either upstream package (PR #1; Phase 7 design).
 - [x] Confirm Majik protocol versioning is separate from package SemVer, ETSI editions, and PDF versions (PR #1).
 - [x] Approve the exact target source/test folder structure and repository conventions (PR #1, #2).
 - [x] Approve repository guidance, README, master plan, roadmap, checklist, and PR template (PR #1–#3).
@@ -221,24 +221,29 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 No CI workflow is added in Phase 6. Authored unit tests are not represented as executed test results. See [Phase 6 implementation status](docs/architecture/phase-6-implementation-status.md), the [Stage 6 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-6-implementation.md), and the [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 
-## Stage 7 — Composite hybrid signatures
+## Stage 7 — Majik Key-backed Ed25519 + ML-DSA-65 hybrid PAdES
 
-- [ ] Merge and publish dedicated composite key IDs, generation/storage, and non-reuse safeguards from [Majik Key PR #11](https://github.com/Majikah/majik-key/pull/11).
-- [ ] Merge and publish the standardized composite handlers from [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31).
-- [ ] Update MajikPAdES package and lockfile to the released upstream versions; ensure the composite capability is available in the normal registries.
-- [x] Implement RFC 10073 P-256 composite OID mapping (1.3.6.1.5.5.7.6.45) for signature and SubjectPublicKeyInfo with absent parameters.
-- [x] Register the general-purpose Ed25519 composite OIDs .39 (ML-DSA-44 + Ed25519) and .48 (ML-DSA-65 + Ed25519) for recognition only; keep both ineligible for PAdES signing.
-- [x] Apply RFC 10082 CMS digest semantics for the PAdES composite: SHA-512 in SignedData.digestAlgorithms and SignerInfo.digestAlgorithm.
-- [x] Confirm profile eligibility: ML-DSA-65 + ECDSA P-256 is the ETSI-recommended PAdES profile; ML-DSA-44/65 + Ed25519 are RFC-standardized general-purpose composites and are not enabled for PAdES signing.
-- [ ] Validate each supported composite profile against the published RFC 10073/10082 test vectors and independent reference implementations.
-- [x] Add CMS structural coverage for .39 and .45 composite AlgorithmIdentifiers, absent parameters, matching RFC 10082 SHA-512 digest declarations, and exactly one SignerInfo.
-- [x] Add capability-gated end-to-end PAdES B-B signing/verification coverage through the normal Majik Key and Majik Signature registries.
-- [ ] Run the end-to-end composite test after the companion packages are published; run clean checks in all three repositories.
-- [ ] Verify generated and third-party composite-signed PDFs with independent CMS and PDF validators.
-- [x] Record the validator adoption limitation: no Adobe, LibreOffice, or independent-validator result is currently claimed.
-- [x] Reject arbitrary component combinations and do not silently downgrade to one component or a standalone key.
+- [x] Define the exact profile tuple `[KeyId.ED25519, KeyId.ML_DSA_65]` using Majik Key's existing namespace.
+- [x] Accept one Majik Key account and require both key slots before certificate parsing, PDF mutation, or private-key access.
+- [x] Require an unlocked account and implemented signature algorithms from the public Majik Key registry.
+- [x] Require two X.509 certificates, each bound to its matching standalone public key.
+- [x] Create two serial incremental PDF signatures in fixed order: Ed25519, then ML-DSA-65.
+- [x] Preserve exactly one CMS SignerInfo in each PDF signature, consistent with ETSI EN 319 142-1 V1.3.1.
+- [x] Keep ML-DSA-65 blocked for ordinary standalone PAdES signing; scope B-B/B-T eligibility to the internal paired workflow.
+- [x] Use SHA-512 and absent AlgorithmIdentifier parameters for ML-DSA-65 CMS per RFC 9882.
+- [x] Add regression coverage for missing-key rejection before certificate, PDF, or private-key operations.
+- [x] Keep RFC 10073 composite OIDs (.39, .45, .48) separate from the standalone two-key workflow and recognition-only for PAdES signing.
+- [x] Keep all new orchestration and PAdES policy in MajikPAdES; no dependency or source change is required in Majik Key or Majik Signature.
+- [ ] Run `npm run check` on Node.js 22.12+ and resolve every type-safety, typecheck, test, and build failure.
+- [ ] Exercise complete signing and verification with a real unlocked Majik Key account containing both keys, two matching certificates, and incremental PDF fixtures.
+- [ ] Confirm each PDF signature's single SignerInfo and preservation of the preceding signed revision.
+- [ ] Test failure paths: missing key, locked account, invalid certificate binding, wrong field/OID, tampered component, missing component, and unsupported handler.
+- [ ] Test B-B and B-T, including independent timestamp policy and TSA evidence for each component.
+- [ ] Validate ML-DSA-65 CMS semantics against RFC 9882 vectors and independent implementations.
+- [ ] Validate generated and third-party PDFs with an independent PAdES validator; record exact version, ETSI edition, PDF version, algorithms, direction, and evidence.
+- [x] Record that the earlier Majik Key PR #11 and Majik Signature PR #31 were closed unmerged; no changes were pushed to either repository.
 
-**Closeout rule:** Stage 7 is not release-complete until the unchecked upstream release, clean-check, vector, and independent-validator gates above are satisfied.
+**Closeout rule:** Stage 7 is not release-complete until `npm run check`, real-key/certificate/PDF integration tests, RFC 9882 vectors, and independent PAdES validator evidence have passed. The hybrid workflow is a two-signature orchestration profile, not an RFC composite algorithm or a new ETSI baseline level.
 
 ## Stage 8 — Security and release
 

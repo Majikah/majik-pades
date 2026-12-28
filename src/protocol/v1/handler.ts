@@ -3,6 +3,7 @@ import { NodeX509CertificateProvider } from "../../core/certificate/x509-provide
 import type { CertificateProvider } from "../../core/certificate/certificate-provider.js";
 import type { PdfBackend } from "../../core/pdf/pdf-backend.js";
 import { PAdESBaselineService } from "../../core/pades/baseline-bb-service.js";
+import { PAdESHybridSigningService } from "../../core/pades/hybrid-signing-service.js";
 import type { PAdESProtocolHandler } from "../protocol-handler.js";
 import { PADES_STANDARD_EDITION } from "../../core/constants.js";
 import { MAJIK_PADES_V1 } from "./constants.js";
@@ -12,6 +13,11 @@ import type {
   PAdESSignResult,
   PAdESVerifyOptions,
   PAdESVerificationReport,
+  PAdESHybridSigner,
+  PAdESHybridSignOptions,
+  PAdESHybridSignResult,
+  PAdESHybridVerifyOptions,
+  PAdESHybridVerificationReport,
 } from "./types.js";
 
 /** Dependencies for deterministic V1 protocol tests and embedded deployments. */
@@ -30,6 +36,7 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
   readonly profileEdition = PADES_STANDARD_EDITION;
   readonly #dependencies: MajikPAdESV1Dependencies;
   #servicePromise: Promise<PAdESBaselineService> | undefined;
+  #hybridServicePromise: Promise<PAdESHybridSigningService> | undefined;
 
   /**
    * @param dependencies PDF, X.509 and clock boundaries for this protocol instance.
@@ -54,6 +61,41 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     options?: PAdESVerifyOptions,
   ): Promise<readonly PAdESVerificationReport[]> {
     return (await this.#service()).verify(document, options);
+  }
+
+  /** Create the paired Ed25519 + ML-DSA-65 PAdES workflow from one Majik Key account. */
+  async signHybrid(
+    document: Uint8Array,
+    signer: PAdESHybridSigner,
+    options: PAdESHybridSignOptions,
+  ): Promise<PAdESHybridSignResult> {
+    return (await this.#hybridService()).sign(document, signer, options);
+  }
+
+  /** Verify both named component signatures of a MajikPAdES hybrid document. */
+  async verifyHybrid(
+    document: Uint8Array,
+    options: PAdESHybridVerifyOptions,
+  ): Promise<PAdESHybridVerificationReport> {
+    return (await this.#hybridService()).verify(document, options);
+  }
+
+  async #hybridService(): Promise<PAdESHybridSigningService> {
+    this.#hybridServicePromise ??= this.#createHybridService();
+    return this.#hybridServicePromise;
+  }
+
+  async #createHybridService(): Promise<PAdESHybridSigningService> {
+    const pdfBackend =
+      this.#dependencies.pdfBackend ?? (await createLibPdfBackend());
+    const certificateProvider =
+      this.#dependencies.certificateProvider ??
+      new NodeX509CertificateProvider();
+    return new PAdESHybridSigningService(pdfBackend, certificateProvider, {
+      ...(this.#dependencies.now === undefined
+        ? {}
+        : { now: this.#dependencies.now }),
+    });
   }
 
   async #service(): Promise<PAdESBaselineService> {

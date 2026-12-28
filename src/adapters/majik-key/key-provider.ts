@@ -4,6 +4,7 @@ import type {
   KeyProvider,
   SigningKeyReference,
 } from "../../core/crypto/key-provider.js";
+import { SIGNATURE_PROFILE_PADES_ED25519_MLDSA65 } from "../../core/pades/hybrid-profile.js";
 /**
  * Adapt one lockable MajikKey account to the PAdES key boundary.
  * Majik Key's public getPrivateKey() returns a live account-owned buffer;
@@ -16,6 +17,48 @@ export class MajikKeyAdapter implements KeyProvider {
     this.#account = account;
     Object.freeze(this);
   }
+  /**
+   * Require both standalone key slots and active registry implementations
+   * before the PAdES Hybrid Standard workflow can begin.
+   */
+  assertHybridProfileAvailable(): void {
+    const missing = SIGNATURE_PROFILE_PADES_ED25519_MLDSA65.filter(
+      (keyId) => !this.#account.hasKey(keyId),
+    );
+    if (missing.length > 0) {
+      throw new TypeError(
+        "Majik Key account is missing required PAdES hybrid signing keys: " +
+        missing.join(", ") +
+        ". Required keys: " +
+        SIGNATURE_PROFILE_PADES_ED25519_MLDSA65.join(", "),
+      );
+    }
+    for (const keyId of SIGNATURE_PROFILE_PADES_ED25519_MLDSA65) {
+      const definition = KEY_ALGORITHMS[keyId];
+      if (
+        !definition || definition.id !== keyId ||
+        definition.purpose !== "signature" || !definition.implemented ||
+        (definition.status !== "stable" && definition.status !== "experimental")
+      ) {
+        throw new TypeError(
+          "Required PAdES hybrid signing algorithm is unavailable in this Majik Key release: " + keyId,
+        );
+      }
+    }
+  }
+
+  /** Return both account-bound references after validating the entire profile. */
+  hybridReferences(): Readonly<{
+    ed25519: SigningKeyReference;
+    mlDsa65: SigningKeyReference;
+  }> {
+    this.assertHybridProfileAvailable();
+    return Object.freeze({
+      ed25519: this.reference(SIGNATURE_PROFILE_PADES_ED25519_MLDSA65[0]),
+      mlDsa65: this.reference(SIGNATURE_PROFILE_PADES_ED25519_MLDSA65[1]),
+    });
+  }
+
   /** Create an opaque reference bound to this account and a public signature KeyId. */
   reference(keyId: string): SigningKeyReference {
     const definition = KEY_ALGORITHMS[keyId as KeyId];
@@ -26,6 +69,8 @@ export class MajikKeyAdapter implements KeyProvider {
       (definition.status !== "stable" && definition.status !== "experimental")
     )
       throw new TypeError("Not an enabled signature KeyId: " + keyId);
+    if (!this.#account.hasKey(keyId as KeyId))
+      throw new TypeError("Majik Key account does not contain the requested key: " + keyId);
     return Object.freeze({ id: this.#account.fingerprint, keyId });
   }
   #assertReference(reference: SigningKeyReference): KeyId {
@@ -43,6 +88,8 @@ export class MajikKeyAdapter implements KeyProvider {
       throw new TypeError(
         "Key is not an enabled signature key: " + reference.keyId,
       );
+    if (!this.#account.hasKey(reference.keyId as KeyId))
+      throw new TypeError("Majik Key account does not contain the requested key: " + reference.keyId);
     return reference.keyId as KeyId;
   }
   /** Return a detached public-key copy. */

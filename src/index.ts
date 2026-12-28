@@ -34,6 +34,13 @@ export * from "./core/pdf/index.js";
 export * from "./core/asn1/index.js";
 export * from "./core/cms/index.js";
 export { PAdESBaselineService } from "./core/pades/baseline-bb-service.js";
+export { PAdESHybridSigningService } from "./core/pades/hybrid-signing-service.js";
+export type { PAdESHybridSigningServiceOptions } from "./core/pades/hybrid-signing-service.js";
+export {
+  SIGNATURE_PROFILE_PADES_ED25519_MLDSA65,
+  PADES_HYBRID_SIGNATURE_PROFILE_ID,
+  PADES_HYBRID_SIGNATURE_ALGORITHM_OIDS,
+} from "./core/pades/hybrid-profile.js";
 export {
   evaluatePAdESBaselineBLT,
 } from "./core/pades/baseline-blt.js";

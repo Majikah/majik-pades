@@ -11,8 +11,10 @@ describe("standards AlgorithmIdentifier registry", () => {
   it("maps Majik Key identifiers to explicit signature and SPKI OIDs", () => {
     const ed = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(KeyId.ED25519);
     const mlDsa = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(KeyId.ML_DSA_87);
+    const mlDsa65 = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(KeyId.ML_DSA_65);
     expect(ed?.signatureAlgorithm.oid).toBe("1.3.101.112");
     expect(ed?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
+    expect(mlDsa65?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
     expect(mlDsa?.signatureAlgorithm.oid).toBe("2.16.840.1.101.3.4.3.19");
     expect(
       ALGORITHM_IDENTIFIER_REGISTRY.resolveByOid("2.16.840.1.101.3.4.3.19")
@@ -32,7 +34,7 @@ describe("standards AlgorithmIdentifier registry", () => {
     ).toEqual(["B-B", "B-T", "B-LT", "B-LTA"]);
   });
 
-  it("maps the RFC 10073 P-256 composite for PAdES and recognizes Ed25519 composite separately", () => {
+  it("recognizes RFC 10073 composite OIDs without authorizing PAdES signing", () => {
     const p256KeyId = "pq:composite-ml-dsa-65-ecdsa-p256";
     const ed25519KeyId = "pq:composite-ml-dsa-65-ed25519";
     const ed25519_44KeyId = "pq:composite-ml-dsa-44-ed25519";
@@ -43,7 +45,7 @@ describe("standards AlgorithmIdentifier registry", () => {
     expect(p256?.signatureAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.45" });
     expect(p256?.subjectPublicKeyInfoAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.45" });
     expect(p256?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
-    expect(p256?.permittedProfiles).toEqual(["B-B", "B-T", "B-LT", "B-LTA"]);
+    expect(p256?.permittedProfiles).toEqual([]);
 
     expect(ed25519?.signatureAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.48" });
     expect(ed25519?.subjectPublicKeyInfoAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.48" });

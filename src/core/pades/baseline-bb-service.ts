@@ -4,7 +4,11 @@ import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
 import { strictAsn1Codec } from "../asn1/strict-codec.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../certificate/types.js";
-import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
+import {
+  ALGORITHM_IDENTIFIER_REGISTRY,
+  AlgorithmIdentifierRegistry,
+  MAJIK_ALGORITHM_MAPPINGS,
+} from "../crypto/algorithm-registry.js";
 import { algorithmIdentifierMatches, type AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
@@ -29,7 +33,16 @@ import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js
 
 const DEFAULT_CONTENTS_CAPACITY = 16 * 1024;
 
+const HYBRID_COMPONENT_PROFILES = Object.freeze(["B-B", "B-T"] as const);
+const ALGORITHM_REGISTRY_OVERRIDE = Symbol("pades-algorithm-registry-override");
+
 interface PAdESBaselineServiceOptions {
+  readonly codec?: Asn1Codec;
+  readonly now?: () => Date;
+  readonly [ALGORITHM_REGISTRY_OVERRIDE]?: AlgorithmIdentifierRegistry;
+}
+
+interface PAdESHybridBaselineServiceOptions {
   readonly codec?: Asn1Codec;
   readonly now?: () => Date;
 }
@@ -45,6 +58,7 @@ export class PAdESBaselineService {
   readonly #certificates: CertificateProvider;
   readonly #codec: Asn1Codec;
   readonly #now: () => Date;
+  readonly #algorithmIdentifiers: AlgorithmIdentifierRegistry;
 
   /** @param pdf PDF parsing and incremental serialization boundary. @param certificates X.509 parsing and key matching. @param options Codec and clock injection for deterministic tests. */
   constructor(
@@ -56,6 +70,7 @@ export class PAdESBaselineService {
     this.#certificates = certificates;
     this.#codec = options.codec ?? strictAsn1Codec;
     this.#now = options.now ?? (() => new Date());
+    this.#algorithmIdentifiers = options[ALGORITHM_REGISTRY_OVERRIDE] ?? ALGORITHM_IDENTIFIER_REGISTRY;
     Object.freeze(this);
   }
 
@@ -120,7 +135,7 @@ export class PAdESBaselineService {
       throw new TypeError("PAdES signing requires the matching registered Majik Signature low-level handler.");
     }
 
-    const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveForKey(keyId);
+    const mapping = this.#algorithmIdentifiers.resolveForKey(keyId);
     if (
       !mapping ||
       !mapping.permittedProfiles.includes(options.profile) ||
@@ -412,7 +427,7 @@ export class PAdESBaselineService {
         const provider = (options.signatureProviders ?? []).find((candidate) =>
           cmsAlgorithmMatchesProvider(signer.signatureAlgorithm, candidate, this.#codec),
         );
-        const mapping = ALGORITHM_IDENTIFIER_REGISTRY.resolveIdentifier(
+        const mapping = this.#algorithmIdentifiers.resolveIdentifier(
           fromCmsAlgorithmIdentifier(signer.signatureAlgorithm, this.#codec),
         );
         const mappedKeyDefinition = mapping === undefined
@@ -801,4 +816,28 @@ async function requestTsaWithTimeout(
   } finally {
     if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
   }
+}
+
+
+/**
+ * @internal Construct the narrowly scoped baseline service used by the
+ * Ed25519 + ML-DSA-65 serial-signature workflow. ML-DSA-65 is enabled only
+ * for B-B/B-T here; the public default service retains its default policy.
+ */
+export function createHybridPAdESBaselineService(
+  pdf: PdfBackend,
+  certificates: CertificateProvider,
+  options: PAdESHybridBaselineServiceOptions = {},
+): PAdESBaselineService {
+  const algorithmIdentifiers = new AlgorithmIdentifierRegistry(
+    MAJIK_ALGORITHM_MAPPINGS.map((mapping) =>
+      mapping.keyId === KeyId.ML_DSA_65
+        ? { ...mapping, permittedProfiles: HYBRID_COMPONENT_PROFILES }
+        : mapping,
+    ),
+  );
+  return new PAdESBaselineService(pdf, certificates, {
+    ...options,
+    [ALGORITHM_REGISTRY_OVERRIDE]: algorithmIdentifiers,
+  });
 }
