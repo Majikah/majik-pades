@@ -308,6 +308,15 @@ The optional paired Ed25519 + ML-DSA-65 orchestration also accepts the MajikKey 
 src/core/utils/index.ts is the only public utility barrel. Shared option constructors, byte/file normalization, parsers, payload delegates, inspection summaries, and upgrade planning call or re-export their canonical core-domain implementations. Shared untrusted-record readers and repeated validation primitives are owned under src/core/security, src/core/pdf, and src/core/utils. The utility layer does not perform key-store access, signing, trust discovery, network requests, or PDF revision mutation.
 
 Migration helpers are introduced only when a concrete versioned configuration or unsigned request schema exists. They must never rewrite historical signed PDF bytes.
+ 
+## Certificate enrollment and hybrid signer lifecycle
+
+An unlocked Majik Key signature slot can sign a PKCS#10 certificate signing request (CSR) that carries the subject DN, SubjectPublicKeyInfo, and proof of possession. The CSR is a request, not an X.509 certificate. The issuing CA owns the issuer DN, serial number, validity interval, certificate extensions under its issuance policy, certificate signature, and trust chain. A requested digitalSignature KeyUsage is not a guarantee that the CA will grant it.
+
+The PAdES facade exposes `createCertificateSigningRequest(account, { keyId, subject })` for DER/PEM CSR generation and `signerFromKey(account, { certificates })` for binding CA-issued Ed25519 and ML-DSA-65 certificates to the same account. The latter checks public-key algorithms, signing KeyUsage and exact account public-key correspondence. It returns an ephemeral `PAdESHybridSigner` handle that retains no private-key bytes; locking the underlying account prevents use.
+
+Self-signed certificate generation is kept separate from CA issuance. A self-signed artifact is not a CA-issued identity, and relying parties must explicitly pin or trust it. The default flow uses CSR enrollment and CA-issued certificates.
+
 
 ## Phase 8 — Security hardening and release closure
 

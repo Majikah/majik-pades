@@ -158,8 +158,10 @@ export interface PAdESHybridSigner {
 /**
  * Options for the explicit two-revision Ed25519 + ML-DSA-65 workflow.
  *
- * One MajikKey account is supplied as the method's second argument; separate
- * certificates are required because each CMS SignerInfo has one SubjectPublicKeyInfo.
+ * Supply either an unlocked MajikKey account plus both matching certificates,
+ * or a PAdESHybridSigner previously created by MajikPAdES.signerFromKey().
+ * Separate certificates are required because each CMS SignerInfo has one
+ * SubjectPublicKeyInfo.
  */
 export interface PAdESHybridSignOptions {
   /** Required when the second argument is a MajikKey; omitted for PAdESHybridSigner input. */

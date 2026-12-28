@@ -320,6 +320,9 @@ A release must not claim a PAdES level unless every applicable normative require
 - [x] Expand src/core/utils/index.ts with FileLike normalization, public option constructors, CMS/PDF payload delegates, CMS parsing/validation aliases, snapshot inspection, and pure upgrade planning.
 - [x] Keep utility helpers delegating to canonical core-domain implementations; do not duplicate ASN.1/CMS/PDF/profile logic.
 - [x] Add regression tests for FileLike inputs, option validation, direct MajikKey signing, locked-account rejection, and missing hybrid keys.
+- [x] Generate DER/PEM PKCS#10 CSRs from unlocked Majik Key signature slots using proof of possession; request digitalSignature KeyUsage.
+- [x] Add MajikPAdES.signerFromKey() to bind two CA-issued DER certificates to the account after checking algorithms, KeyUsage, and public-key correspondence.
+- [x] Allow signHybrid() to accept either the account plus its certificates or a reusable ephemeral PAdESHybridSigner.
 - [ ] Run npm run type-safety, npm run typecheck, npm test, npm run build, npm run package:smoke, and npm run check on the branch.
 - [ ] Resolve every local execution failure and record exact command output.
 - [ ] Run real-PDF incremental-signature tests and independent PAdES/PKI interoperability validation.

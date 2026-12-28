@@ -212,6 +212,8 @@ The pre-release API-consolidation work keeps the existing protocol-versioned ser
 - src/core/utils/index.ts is the only public utility barrel. Pure builders/parsers delegate to the canonical CMS/PDF/profile modules; shared input readers and other repeated helpers live under src/core.
 - High-level helpers return detached, bounded byte inputs before any PDF parser or cryptographic provider receives them.
 
+Certificate enrollment is a separate PKI lifecycle: an unlocked Majik Key slot signs a PKCS#10 CSR, a CA issues the X.509 certificate, and `MajikPAdES.signerFromKey()` verifies and binds the issued DER certificates back to the account. The CSR does not claim to set the CA issuer DN, serial, validity, signature, or trust chain. The resulting hybrid signer is an ephemeral handle; locking its Majik Key account prevents subsequent signing.
+
 The implementation branch includes new unit and integration coverage, but those tests, package smoke, and the aggregate check must still be run locally before the change is considered verified. This consolidation does not change the profile acceptance matrix, claim PAdES conformance, or close the Phase 8 parser-isolation and independent-validator gates.
 
 ## Architecture references and implementation handoff

@@ -50,6 +50,7 @@ See:
 - [PAdES profiles and algorithm capability policy](docs/architecture/profile-model-and-algorithm-policy.md)
 - [Core utilities architecture](docs/architecture/core-utils.md)
 - [API simplification and DRY refactor status](docs/architecture/api-simplification-status.md)
+- [Certificate enrollment and hybrid signer lifecycle](docs/architecture/certificate-enrollment-and-hybrid-signers.md)
 - [Platform interoperability strategy](docs/architecture/platform-interoperability.md)
 - [Profiles and utilities design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
 
@@ -98,6 +99,50 @@ The paired standalone-key workflow takes the same account directly and keeps the
     });
 
 Each certificate must match its corresponding key. Both keys and both operations are mandatory; there is no single-component fallback. Each signature is an ordinary PAdES signature in its own incremental revision.
+
+### Certificate enrollment and reusable hybrid signer
+
+Majik Key contains signing keypairs and can prove possession of their private keys. It is not a certificate authority and does not contain the external issuer identity, certificate serial number, validity period, or CA signing key.
+
+Create a PKCS#10 certificate signing request for each account key you want certified. The returned `der` is a **CSR**, not an issued X.509 certificate; the suggested filename ends in `.csr.der`.
+
+    const edRequest = await MajikPAdES.createCertificateSigningRequest(
+      unlockedKey,
+      {
+        keyId: KeyId.ED25519,
+        subject: {
+          commonName: "Josef Fabian",
+          organizationName: "Majikah Solutions OPC",
+          countryName: "PH",
+          emailAddress: "signing@example.com",
+        },
+      },
+    );
+
+    // Submit edRequest.der (or edRequest.pem) to your selected CA.
+    // The CA returns an issued Ed25519 X.509 certificate in DER form.
+
+For the paired Ed25519 + ML-DSA-65 workflow, create a second CSR using `KeyId.ML_DSA_65`, submit both requests to a CA that supports the relevant algorithms, and obtain two matching end-entity certificates. A CA may apply its own subject/extension policy; requesting the `digitalSignature` KeyUsage does not compel the CA to issue that extension.
+
+Once the CA-issued DER certificates are available, bind them to the same unlocked Majik Key account:
+
+    const hybridSigner = await MajikPAdES.signerFromKey(unlockedKey, {
+      certificates: {
+        ed25519: ed25519CertificateDer,
+        mlDsa65: mlDsa65CertificateDer,
+      },
+    });
+
+    const result = await MajikPAdES.signHybrid(pdfFile, hybridSigner, {
+      ed25519: { profile: "B-B", field: ed25519Field },
+      mlDsa65: { profile: "B-B", field: mlDsa65Field },
+    });
+
+`signerFromKey()` checks that both certificates use the expected public-key algorithms, contain a signing KeyUsage, and match the corresponding public keys in the account. It returns an ephemeral in-memory signer handle; it does not export private keys. Keep the Majik Key account unlocked while signing. Locking the account prevents further private-key operations through the handle.
+
+The certificate's issuer DN, serial number, validity dates, signature, and trust chain come from the issuing CA's certificate. They are not inferred from Majik Key and are not accepted as arbitrary issuer-name strings. Embedded certificates are still not trust anchors: configure the appropriate external trust policy when validating signatures.
+
+A self-signed certificate is a different workflow. It can be created by signing a certificate with the subject's own key, but it is not CA-issued and must only be trusted where an explicit relying-party policy installs that certificate as a trust anchor. This API deliberately provides CSR generation and CA-certificate binding rather than silently creating self-signed certificates.
 
 The lower-level PAdESBaselineService remains available for applications that intentionally supply their own PAdESSigner provider contract. Most applications should use the account-first facade.
 

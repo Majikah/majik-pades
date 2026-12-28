@@ -1,6 +1,7 @@
 import { KEY_ALGORITHMS, MajikKey } from "@majikah/majik-key";
 import type { KeyId } from "@majikah/majik-key";
 import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
+import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
 import type { AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
@@ -273,6 +274,18 @@ export async function createPAdESCertificateSigningRequest(
   const publicKey = await keyProvider.getPublicKey(keyReference);
   if (publicKey.length === 0) {
     throw new TypeError("MajikKey returned an empty public key for " + keyId);
+  }
+
+  const handler = SIGNATURE_HANDLER_REGISTRY.get(keyId);
+  if (
+    !handler ||
+    handler.keyId !== keyId ||
+    handler.standard !== definition.standard ||
+    handler.status !== definition.status
+  ) {
+    throw new TypeError(
+      "Majik Signature has no matching active handler for Majik Key algorithm " + keyId,
+    );
   }
 
   const signatures = new MajikSignatureAdapter(keyProvider, ALGORITHM_IDENTIFIER_REGISTRY);

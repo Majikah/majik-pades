@@ -44,6 +44,19 @@ Both slots must be present and unlocked; both certificates must match their resp
 
 PAdESBaselineService continues to expose the lower-level PAdESSigner provider contract for applications that deliberately supply their own signing providers. That extension boundary is separate from the simpler default facade.
 
+## Certificate enrollment and hybrid signer lifecycle
+
+The high-level facade exposes two related, deliberately separate operations:
+
+- `MajikPAdES.createCertificateSigningRequest(account, { keyId, subject })` creates a PKCS#10 request in DER and PEM form, signed by the selected unlocked Majik Key slot as proof of possession. It includes the subject distinguished name, the public key and a requested critical `digitalSignature` KeyUsage extension.
+- `MajikPAdES.signerFromKey(account, { certificates })` accepts the two DER X.509 certificates returned by a CA and binds them to the account's Ed25519 and ML-DSA-65 slots after algorithm, signing-KeyUsage, and exact public-key correspondence checks.
+
+The first operation returns a `.csr.der` file payload, not an issued certificate. A CSR has no CA issuer DN, CA-assigned serial number, validity interval, or CA certificate signature. Those are assigned by the certificate authority when it issues the certificate. The requested KeyUsage extension is a request and is subject to CA policy.
+
+The resulting `PAdESHybridSigner` is an ephemeral in-memory pair of ordinary signer providers bound to the same Majik Key account. It does not store private-key bytes. `MajikPAdES.signHybrid()` accepts either the account plus both certificates, or the reusable signer handle. Locking the account invalidates further signing through the handle.
+
+Self-signed X.509 generation is intentionally not conflated with CA enrollment. A self-signed certificate can be useful in controlled test or explicitly pinned environments, but it is not a publicly issued identity. Relying parties must separately configure it as an explicit trust anchor. The API does not fabricate issuer names or treat a self-asserted certificate as trusted.
+
 ## DRY and utility changes
 
 - A single src/core/utils/index.ts barrel exposes the stable utility surface.
