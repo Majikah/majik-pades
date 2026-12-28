@@ -143,7 +143,7 @@ Delivered in source:
 
 Still required:
 - Execute npm clean-install, strong typing, typecheck, tests, build, package smoke, and aggregate checks on Node.js 22.12.0+.
-- Add retry-count/fresh-nonce regression tests and exercise live TSA failure modes.
+- Execute the authored retry-count/fresh-nonce regression test and exercise live TSA failure modes.
 - Validate using real TSA certificates/chains, real Majik credentials, and real LibPDF-backed PDFs.
 - Verify bidirectional B-T compatibility with version-pinned Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator for the target ETSI EN 319 142-1 V1.3.1 edition.
 - Record exact algorithms, builds, OS, PDF profiles, trust inputs, directions, and evidence in the interoperability matrix.
