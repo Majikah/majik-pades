@@ -97,7 +97,7 @@ function readPdfSignatureRect(
       !Number.isFinite(coordinate) ||
       Math.abs(coordinate) > SECURITY_LIMITS.maxPdfCoordinateMagnitude
     ) {
-      throw new TypeError("Signature field rect must contain four finite, bounded coordinates.");
+      throw new TypeError("Signature field rect must contain four finite coordinates within the supported bounds.");
     }
     values.push(coordinate);
   }
