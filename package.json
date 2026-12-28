@@ -21,6 +21,26 @@
       "types": "./dist/core/utils/index.d.ts",
       "import": "./dist/core/utils/index.js",
       "default": "./dist/core/utils/index.js"
+    },
+    "./asn1": {
+      "types": "./dist/core/asn1/index.d.ts",
+      "import": "./dist/core/asn1/index.js",
+      "default": "./dist/core/asn1/index.js"
+    },
+    "./pdf": {
+      "types": "./dist/core/pdf/index.d.ts",
+      "import": "./dist/core/pdf/index.js",
+      "default": "./dist/core/pdf/index.js"
+    },
+    "./cms": {
+      "types": "./dist/core/cms/index.d.ts",
+      "import": "./dist/core/cms/index.js",
+      "default": "./dist/core/cms/index.js"
+    },
+    "./adapters/cantoo-pdf-lib": {
+      "types": "./dist/adapters/cantoo-pdf-lib/index.d.ts",
+      "import": "./dist/adapters/cantoo-pdf-lib/index.js",
+      "default": "./dist/adapters/cantoo-pdf-lib/index.js"
     }
   },
   "files": [
@@ -46,5 +66,13 @@
     "@types/node": "26.6.12",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@cantoo/pdf-lib": "^2.11.1"
+  },
+  "peerDependenciesMeta": {
+    "@cantoo/pdf-lib": {
+      "optional": true
+    }
   }
 }

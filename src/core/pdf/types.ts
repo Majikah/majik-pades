@@ -7,6 +7,12 @@ export interface PdfSignatureFieldOptions {
   readonly location?: string;
   readonly contactInfo?: string;
 }
+/** FieldMDP lock policy declared by a signature field. */
+export interface PdfFieldLock {
+  readonly action: "All" | "Include" | "Exclude";
+  readonly fields: readonly string[];
+}
+
 /** One PDF signature dictionary in a parsed revision. */
 export interface PdfSignatureSnapshot {
   readonly fieldName: string;
@@ -15,17 +21,41 @@ export interface PdfSignatureSnapshot {
   readonly contents: Uint8Array;
   readonly signerInfoCount: number;
   readonly revision: number;
+  readonly fieldLock?: PdfFieldLock;
+  readonly docMdpPermission?: 1 | 2 | 3;
 }
+
+/** Explicit parser and allocation limits for PDF inspection/signature preparation. */
+export interface PdfBackendLimits {
+  readonly maxDocumentBytes: number;
+  readonly maxIndirectObjects: number;
+  readonly maxPages: number;
+  readonly maxSignatures: number;
+  readonly maxContentsBytes: number;
+}
+
+/** Default conservative limits for the optional PDF adapter. */
+export const DEFAULT_PDF_BACKEND_LIMITS: PdfBackendLimits = Object.freeze({
+  maxDocumentBytes: 64 * 1024 * 1024,
+  maxIndirectObjects: 100_000,
+  maxPages: 10_000,
+  maxSignatures: 256,
+  maxContentsBytes: 16 * 1024 * 1024,
+});
 /** Bounded structural view of a PDF document. */
 export interface PdfDocumentSnapshot {
   readonly pdfVersion: string;
   readonly byteLength: number;
+  /** Number of recognized startxref/%%EOF trailer pairs; this is not full /Prev-chain validation. */
   readonly revisionCount: number;
   readonly encrypted: boolean;
   readonly signatures: readonly PdfSignatureSnapshot[];
   readonly fields: readonly PdfSignatureFieldOptions[];
 }
-/** Append-only PDF revision with a reserved Contents placeholder. */
+/**
+ * Append-only PDF revision with a reserved Contents placeholder.
+ * contentsOffset identifies the opening '<' byte of the full hexadecimal token.
+ */
 export interface PreparedPdfSignature {
   readonly document: Uint8Array;
   readonly byteRange: readonly [number, number, number, number];

@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Phase 0 complete; Stage 1 implementation in review; runtime verification and dependency selection pending  
+**Project stage:** Phase 0 complete; Phase 1 source merged in PR #5; Phase 2 source submitted in PR #6; runtime/security verification pending  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -38,7 +38,7 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 
 Use @majikah/majik-signature and @majikah/majik-key as peer dependencies. Use public exports only. The SDK must not duplicate cryptographic algorithms already provided by Majik Signature.
 
-PDF parsing/incremental writing and ASN.1 DER/BER processing are behind adapters. Concrete libraries are selected only after their fixture-based security and interoperability spikes pass. Current candidates and acceptance criteria are recorded in docs/architecture/dependency-decisions.md; no concrete PDF or ASN.1 dependency is selected in this Stage 1 implementation PR.
+PDF parsing/incremental writing and ASN.1 DER/BER processing are behind adapters. Stage 2 adds a first-party bounded DER/BER codec and an optional @cantoo/pdf-lib adapter at ^2.11.1. The PDF adapter is a candidate integration, not an approved release dependency, until its incremental-update fixtures, parser resource controls and security checks pass. Independent ASN.1/CMS vectors are also pending. Current evidence and acceptance criteria are recorded in docs/architecture/dependency-decisions.md.
 
 ## Release architecture
 
@@ -60,7 +60,7 @@ See docs/architecture/phase-0-closeout.md for the accepted Phase 0 record.
 
 ### Stage 1 — Protocol and adapter foundation
 
-**Status: Implementation submitted for review; test execution and dependency selection remain pending.**
+**Status: Source merged in PR #5; test execution and dependency evidence remain pending.**
 
 Implemented:
 - TypeScript ESM package scaffold, strict TypeScript configuration, declaration output, Vitest configuration and root/subpath exports.
@@ -78,18 +78,29 @@ Remaining:
 - Execute the ASN.1 canonical-DER and bounded-BER spike before selecting a codec.
 - Record exact candidate versions, licenses, test output, fixture hashes and rejected alternatives.
 
-See docs/architecture/phase-1-implementation-status.md, docs/architecture/dependency-decisions.md and the Stage 1 implementation plan. The authoring environment did not provide a runnable Node/npm checkout, so no build/test success is claimed.
+See docs/architecture/phase-1-implementation-status.md, docs/architecture/dependency-decisions.md and the Stage 1 implementation plan. The source-authoring environment has not executed the clean install/typecheck/test/build/package smoke gates, so no build/test success is claimed.
 
 ### Stage 2 — PDF and CMS foundation
 
-Deliver:
-- Bounded PDF parser.
-- Incremental writer.
-- Signature field and signature dictionary model.
-- ByteRange generation and strict verification.
-- CMS ContentInfo, SignedData, SignerInfo, and signed attributes.
-- Strict DER encoding and bounded parsing.
-- Independent CMS test vectors.
+**Status: Core source submitted in PR #6. Stage 2 remains open until its verification and security acceptance gates pass.**
+
+Implemented in source:
+- First-party bounded DER/BER codec, with CMS-focused canonical encoding/decoding.
+- Typed CMS ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and signed-attribute structures.
+- One-SignerInfo PAdES structural validation.
+- Strict PDF ByteRange creation/validation, signed-byte extraction and fixed Contents embedding.
+- Optional Cantoo PDF adapter for signature fields, signature dictionaries, incremental revision preparation and DocMDP/FieldMDP metadata.
+- Original PDF byte-prefix preservation check, resource options, package exports and unit tests.
+
+Remaining:
+- Execute npm ci, npm run check and npm run package:smoke on the supported Node runtime.
+- Prove the adapter against pinned real PDF fixtures, including multiple signatures/revisions and prior-revision hashes.
+- Resolve parser-internal allocation limits; current object/page count checks happen after parser execution.
+- Exercise malformed/encrypted/form/DocMDP/FieldMDP cases.
+- Verify CMS/ASN.1 output against independent vectors and validate algorithm parameters.
+- Record limitations and acceptance results in the Phase 2 status report.
+
+See docs/architecture/phase-2-implementation-status.md, docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md and docs/architecture/dependency-decisions.md. This stage does not implement cryptographic signature verification, certificate trust, or a complete PAdES B-B signing workflow.
 
 ### Stage 3 — PAdES B-B
 
@@ -181,7 +192,7 @@ The project is not considered PAdES-ready until supported profiles are validated
 
 ## Stage 1 implementation handoff
 
-The first implementation milestone is documented in [the Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). It covers package/protocol foundation, profile descriptors, provider contracts, Majik adapters, registry-derived algorithm capabilities, PDF/ASN.1 dependency spikes, and package exports. Stage 1 source code is now submitted for review; test and dependency gates remain open. No PDF/CMS/PAdES signing implementation is implied.
+The first implementation milestone is documented in [the Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). Its source implementation merged in PR #5; runtime and dependency evidence gates remain open. The second milestone is documented in [the Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md) and tracked in [the Phase 2 status report](docs/architecture/phase-2-implementation-status.md). Phase 2 adds PDF/CMS foundations but does not imply end-to-end signing, verification or PAdES conformance.
 
 ## Cross-platform interoperability objective
 

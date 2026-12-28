@@ -5,8 +5,8 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | Stage | Milestone | Outcome | Status |
 |---|---|---|---|
 | 0 | Architecture approval | Approved core/profile designs, Majik capability policy, pure utility boundaries, pinned standards map, source tree, interoperability strategy, repository docs, Stage 1 implementation plan | Complete |
-| 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters, profile registry, capability resolver and pure utility exports | Implementation PR #5 open; runtime checks and dependency spikes pending |
-| 2 | PDF/CMS foundation | Safe PDF parser, incremental writer, ByteRange and DER CMS core | Not started |
+| 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters, profile registry, capability resolver and pure utility exports | Source merged in PR #5; runtime checks and dependency evidence pending |
+| 2 | PDF/CMS foundation | Bounded ASN.1/CMS core, strict ByteRange helpers and optional incremental PDF adapter | Source in PR #6; runtime, parser-hardening, independent-vector and PDF fixture gates pending |
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Not started |
 | 4 | PAdES B-T | RFC 3161 signature timestamp support | Not started |
 | 5 | PAdES B-LT | DSS and long-term certificate/revocation evidence | Not started |
@@ -35,7 +35,7 @@ The Phase 0 evidence and explicit deferred work are recorded in [phase-0-closeou
 
 ## Stage 1 — Protocol and adapter foundation
 
-**Implementation status:** Source implementation and regression tests are submitted for review in PR #5. Stage 1 remains open until the verification and dependency-selection gates below pass.
+**Implementation status:** Source implementation and regression tests merged in PR #5. Stage 1 remains open until the verification and dependency-selection gates below pass.
 
 Delivered source:
 - TypeScript ESM package scaffold, strict TypeScript configuration, declaration output, Vitest configuration and package export maps.
@@ -57,11 +57,24 @@ See [Phase 1 implementation status](docs/architecture/phase-1-implementation-sta
 
 ## Stage 2 — PDF and CMS foundation
 
-- Select and test the PDF incremental-update backend.
-- Select and test the ASN.1 codec.
-- Implement strict ByteRange and signature placeholder handling.
-- Implement CMS structures and DER signed-attribute encoding.
-- Add parsing bounds and malformed-input tests.
+**Implementation status:** Core source is submitted in PR #6. The stage remains open until clean installation, automated checks, real PDF integration fixtures, parser resource-limit acceptance and independent CMS/ASN.1 vectors pass.
+
+Implemented in source:
+- First-party bounded DER/BER codec behind Asn1Codec.
+- Typed CMS ContentInfo, SignedData, SignerInfo, AlgorithmIdentifier and signed attributes.
+- One-SignerInfo structural PAdES gate and signed-attribute DER SET encoding.
+- Strict PDF ByteRange helpers and fixed-size Contents embedding.
+- Optional Cantoo incremental PDF adapter with original-prefix equality check, signature field inspection, DocMDP/FieldMDP metadata and fail-closed new-field preflight.
+- Unit tests and root/subpath export assertions authored.
+
+Remaining acceptance evidence:
+- Run npm ci, npm run check and npm run package:smoke on Node.js 22.12.0+.
+- Validate the pinned Cantoo peer with real unsigned, signed and multi-revision fixtures; hash every pre-existing revision before/after append.
+- Resolve pre-allocation PDF parser resource controls; object/page caps are currently checked after parse.
+- Test malformed, encrypted, form, DocMDP and FieldMDP PDF cases.
+- Cross-check CMS/ASN.1 bytes against independent vectors and validate algorithm-identifier parameters.
+
+See [Phase 2 implementation status](docs/architecture/phase-2-implementation-status.md), [Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md), and [dependency decisions](docs/architecture/dependency-decisions.md). PR #6 is not an end-to-end signer/verifier or a PAdES conformance claim.
 
 ## Cross-platform compatibility workstream
 
@@ -130,6 +143,7 @@ Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md a
 
 - [Phase 0 close-out record](docs/architecture/phase-0-closeout.md)
 - [Phase 1 implementation status](docs/architecture/phase-1-implementation-status.md)
+- [Phase 2 implementation status](docs/architecture/phase-2-implementation-status.md)
 - [Dependency decisions](docs/architecture/dependency-decisions.md)
 - [Approved architecture](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
 - [Approved profiles and utilities design](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
@@ -137,5 +151,6 @@ Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md a
 - [Core utilities architecture](docs/architecture/core-utils.md)
 - [Cross-platform interoperability strategy](docs/architecture/platform-interoperability.md)
 - [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
+- [Stage 2 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-2-implementation.md)
 
-Stage 0 is the approved architecture baseline. Stage 1 implementation is in review; it is not complete until its test and dependency evidence is recorded. No conformance claim is implied.
+Stage 0 is the approved architecture baseline. Phase 1 source merged in PR #5; verification remains pending. Stage 2 source is submitted in PR #6; its runtime, parser-hardening and independent-vector evidence remain pending. No conformance claim is implied.
