@@ -204,12 +204,13 @@ See [Phase 6 implementation status](docs/architecture/phase-6-implementation-sta
 
 ### Stage 7 — Composite hybrid signatures
 
-The PAdES-relevant profile is **RFC 10073 id-MLDSA65-ECDSA-P256-SHA512**, OID **1.3.6.1.5.5.7.6.45**. ETSI TS 119 312 V2.2.1 Table 3.3 recommends ECDSA P-256/P-384 with ML-DSA-65 for CAdES/XAdES/PAdES. The separate RFC 10073 id-MLDSA65-Ed25519-SHA512, OID **1.3.6.1.5.5.7.6.48**, is registered as a general-purpose hybrid and is not enabled for PAdES signing by this implementation.
+The PAdES-relevant profile is **RFC 10073 id-MLDSA65-ECDSA-P256-SHA512**, OID **1.3.6.1.5.5.7.6.45**. ETSI TS 119 312 V2.2.1 Table 3.3 recommends ECDSA P-256/P-384 with ML-DSA-65 for CAdES/XAdES/PAdES. Three Ed25519-based composites are recognized as general-purpose RFC 10073 algorithms but are not enabled for PAdES signing here: ML-DSA-44 + Ed25519 (`id-MLDSA44-Ed25519-SHA512`, OID **1.3.6.1.5.5.7.6.39**), ML-DSA-65 + Ed25519 (`id-MLDSA65-Ed25519-SHA512`, OID **1.3.6.1.5.5.7.6.48**), and any other profile not explicitly permitted by the pinned ETSI suite.
 
 Source work in the Phase 7 branch:
 - MajikPAdES maps the P-256 composite OID to both CMS signature AlgorithmIdentifier and X.509 SubjectPublicKeyInfo, requires absent parameters, selects SHA-512 for CMS signed attributes, and permits it through the existing B-B/B-T/B-LT/B-LTA profile path.
 - The existing signing and verification pipeline consumes the normal Majik Key ID and Majik Signature handler registries; no proprietary payload or private fallback is introduced.
 - The CMS regression test asserts exactly one SignerInfo, one SHA-512 digestAlgorithms entry matching SignerInfo.digestAlgorithm, the .45 AlgorithmIdentifier with absent parameters, and the combined signature value.
+- MajikPAdES also recognizes .39 (`id-MLDSA44-Ed25519-SHA512`) and .48 (`id-MLDSA65-Ed25519-SHA512`) with their RFC 10082 SHA-512 digest mapping and absent AlgorithmIdentifier parameters; both remain disallowed for PAdES signing.
 - An end-to-end PAdES test exercises dedicated key creation, the registered composite handler, certificate-key binding, PDF signing, and verification once both upstream capabilities are installed.
 
 Cross-repository prerequisites are authored in [Majik Key PR #11](https://github.com/Majikah/majik-key/pull/11) and [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31). They remain open; the PAdES package still references the currently released dependency versions, so its composite end-to-end test remains capability-gated until the companion releases are available.
