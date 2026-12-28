@@ -104,7 +104,7 @@ Do not add LibPDF's implementation dependencies as direct MajikPAdES dependencie
 
 ### Task D — PDF adapter
 
-- [x] Add an optional LibPDF adapter and keep the public PdfBackend contract independent of third-party types.
+- [x] Add the isolated LibPDF adapter and keep the public PdfBackend contract independent of third-party types.
 - [x] Parse in strict mode and reject permissive recovery.
 - [x] Check LibPDF's incremental-save preflight and reject full-rewrite fallback.
 - [x] Create signature dictionary, signature field/widget and fixed-size ByteRange/Contents placeholders.
