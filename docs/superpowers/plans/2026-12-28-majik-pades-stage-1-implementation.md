@@ -184,7 +184,7 @@
 - CapabilityResolverDependencies is { keyAlgorithms: Readonly<Record<string, KeyAlgorithmDefinition>>; signatureHandlers: SignatureHandlerRegistry; algorithmIdentifiers: AlgorithmIdentifierRegistry; keyProvider: KeyProvider; certificateProvider: CertificateProvider }.
 - CapabilityResolutionInput is { candidates: readonly { keyReference: SigningKeyReference; certificate: Uint8Array }[]; algorithmPolicy: AlgorithmPolicy }.
 - createSigningCapabilityResolver(dependencies: CapabilityResolverDependencies) returns resolveSigningCapabilities(input: CapabilityResolutionInput): Promise<readonly SigningCapability[]>; resolution is asynchronous because it validates certificate/key binding through injected providers.
-- The resolver accepts allowExperimental, default false.
+- `algorithmPolicy.allowExperimental` defaults to false; experimental capabilities are excluded unless callers explicitly opt in.
 
 - [ ] Step 1: Write positive/negative tests for stable implemented entries, experimental opt-in, reserved, unsupported, unimplemented, non-signature KEM/key-agreement, missing handlers, metadata mismatch, missing OIDs, certificate/key mismatch, and ETSI-disallowed algorithms.
 - [ ] Step 2: Run npm test -- --run test/unit/crypto/capability-resolver.test.ts. Expected: FAIL because the resolver does not exist.
