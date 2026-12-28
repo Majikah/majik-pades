@@ -1165,7 +1165,7 @@ function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
   if (
     capacity !== undefined &&
     (!Number.isSafeInteger(capacity) ||
-      (capacity as number) < 1024 ||
+      (capacity as number) < 1 ||
       (capacity as number) > SECURITY_LIMITS.maxPdfContentsBytes)
   ) {
     throw new RangeError("PAdES Contents capacity must be between 1024 and the package hard ceiling.");
@@ -1179,7 +1179,7 @@ function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
   const field = createPdfSignatureFieldOptions(value.field as PAdESSignOptions["field"]);
   const timestamp = value.timestamp === undefined
     ? undefined
-    : snapshotTimestampOptions(value.timestamp);
+    : snapshotTimestampOptions(value.timestamp as PAdESTimestampOptions);
   return Object.freeze({
     profile: value.profile,
     field,
@@ -1310,6 +1310,8 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
       "timestampSignatureProviders",
       "timestampTrustProvider",
       "timestampTrustAnchors",
+      "ed25519FieldName",
+      "mlDsa65FieldName",
       "timestampIntermediates",
     ],
     "PAdES verification options",
