@@ -22,7 +22,7 @@ Each signature has its own signature field, certificate, AlgorithmIdentifier, CM
 ## Required key preflight
 
 - Resolve the fixed profile tuple from the Majik Key namespace.
-- Require the supplied Majik Key account to contain both standalone key slots.
+- Require the supplied Majik Key account to contain both standalone key slots. Majik Key's default core set includes Ed25519 but not ML-DSA-65; the caller must explicitly create/add ML-DSA-65 to the account.
 - Require both registry entries to exist, have purpose `signature`, be implemented, and be stable or explicitly allowed experimental algorithms.
 - Require the account to be unlocked.
 - Perform all of these checks before parsing signer certificates, preparing an incremental PDF revision, or accessing private-key material.
