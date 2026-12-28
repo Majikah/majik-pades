@@ -270,4 +270,24 @@ describe("RFC 3161 TimeStampToken validation", () => {
     });
     expect(result.status).toBe("invalid");
   });
+  it("reports TSA trust-provider failures as indeterminate", async () => {
+    const signatureValue = Uint8Array.of(0x21, 0x22, 0x23);
+    const request = createRequest(signatureValue);
+    const token = await createToken(signatureValue, request.nonce);
+    const unavailableTrustProvider: TrustProvider = Object.freeze({
+      async validate() {
+        throw new Error("trust service unavailable");
+      },
+    });
+    const result = await validateTimeStampToken(token, signatureValue, {
+      signatureProviders: [tsaSignatureProvider],
+      certificateProvider,
+      trustProvider: unavailableTrustProvider,
+      trustAnchors: [TSA_CERTIFICATE],
+      expectedRequest: request,
+    });
+    expect(result.status).toBe("indeterminate");
+    expect(result.diagnostics.some((item) => item.code === "TSA_TRUST_PROVIDER_ERROR")).toBe(true);
+  });
+
 });
