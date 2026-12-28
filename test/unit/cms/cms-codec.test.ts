@@ -96,6 +96,34 @@ describe("CMS SignedData codec and PAdES structure policy", () => {
     expect(countCmsSignerInfos(der, strictAsn1Codec)).toBe(1);
   });
 
+  it("round-trips the RFC 10073 ML-DSA-44 Ed25519 CMS composite structure", () => {
+    const compositeOid = "1.3.6.1.5.5.7.6.39";
+    const sha512 = Object.freeze({ oid: "2.16.840.1.101.3.4.2.3" });
+    const signer: CmsSignerInfo = Object.freeze({
+      ...createSigner(),
+      digestAlgorithm: sha512,
+      signedAttributes: createPadesSignedAttributes(
+        new Uint8Array(64).fill(0x39),
+        new Uint8Array(32).fill(0x22),
+      ),
+      signatureAlgorithm: Object.freeze({ oid: compositeOid }),
+      signature: new Uint8Array(2484).fill(0x39),
+    });
+    const source: CmsSignedData = Object.freeze({
+      ...createSignedData([signer]),
+      digestAlgorithms: Object.freeze([sha512]),
+    });
+
+    const der = encodeCmsSignedData(source, strictAsn1Codec);
+    const decoded = decodeCmsSignedData(der, strictAsn1Codec);
+    expect(decoded.signerInfos).toHaveLength(1);
+    expect(decoded.digestAlgorithms).toEqual([sha512]);
+    expect(decoded.signerInfos[0]!.digestAlgorithm).toEqual(sha512);
+    expect(decoded.signerInfos[0]!.signatureAlgorithm).toEqual({ oid: compositeOid });
+    expect(decoded.signerInfos[0]!.signature).toHaveLength(2484);
+    expect(decoded.signerInfos[0]!.signatureAlgorithm.parameters).toBeUndefined();
+    expect(countCmsSignerInfos(der, strictAsn1Codec)).toBe(1);
+  });
   it("encodes the signature input as a universal DER SET, not the implicit [0] field", () => {
     const attributes = createPadesSignedAttributes(
       new Uint8Array(32).fill(0x01),
