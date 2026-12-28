@@ -10,6 +10,7 @@ import type {
   PreparedPdfDocumentTimeStamp,
 } from "../pdf/types.js";
 import { extractPdfSignedBytes } from "../pdf/byte-range.js";
+import { equalBytes } from "../utils/bytes.js";
 import { getDerElementLength } from "../cms/codec.js";
 import type { TsaProvider } from "../timestamp/tsa-provider.js";
 import type { TimestampOptions } from "../timestamp/types.js";

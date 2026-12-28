@@ -13,7 +13,7 @@ import type {
 import { PAdESDocumentTimeStampService } from "./document-timestamp-service.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
 import type { PdfDssValidationData } from "../pdf/types.js";
-import type { VerificationStatus } from "../validation/types.js";
+import type { PAdESDiagnostic, VerificationStatus } from "../validation/types.js";
 import { evaluatePAdESBaselineBLTA } from "./baseline-b-lta.js";
 import type { PAdESVerificationReport } from "../../protocol/v1/types.js";
 import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
@@ -181,7 +181,7 @@ export class PAdESArchivalValidationService {
     }
 
     const reports = new Map(existing.documentTimeStamps.map((item) => [item.fieldName, item]));
-    let currentDocument = new Uint8Array(document);
+    let currentDocument: Uint8Array = new Uint8Array(document);
     for (const timestamp of timestamps) {
       const report = reports.get(timestamp.fieldName);
       if (!report || report.status !== "valid" || !report.tsaCertificate || !report.generationTime) {
