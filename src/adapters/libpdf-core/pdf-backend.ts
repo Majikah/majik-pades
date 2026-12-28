@@ -74,6 +74,7 @@ interface LibPdfDictionary extends LibPdfObject {
 interface LibPdfWidget {
   readonly rect: readonly [number, number, number, number];
   readonly pageRef: LibPdfReference | null;
+  readonly ref: LibPdfReference | null;
 }
 
 interface LibPdfSignatureField {
@@ -401,13 +402,24 @@ export class LibPdfBackend implements PdfBackend {
     const pages = pdf.getPages();
     this.assertObjectAndPageLimits(pdf, pages.length);
     const pageIndices = new Map<string, number>();
-    for (let index = 0; index < pages.length; index += 1) {
-      const page = pages[index];
-      if (page) pageIndices.set(page.ref.toString(), index);
-    }
-
+    const annotationPageIndices = new Map<string, number>();
     const resolve = (reference: LibPdfReference): LibPdfObject | null =>
       pdf.getObject(reference);
+
+    for (let index = 0; index < pages.length; index += 1) {
+      const page = pages[index];
+      if (!page) continue;
+      pageIndices.set(page.ref.toString(), index);
+      const annotations = page.dict.getArray("Annots", resolve);
+      if (!annotations) continue;
+      for (let annotationIndex = 0; annotationIndex < annotations.length; annotationIndex += 1) {
+        const annotation = annotations.at(annotationIndex);
+        if (annotation && isLibPdfReference(annotation)) {
+          annotationPageIndices.set(annotation.toString(), index);
+        }
+      }
+    }
+
     const form = pdf.getForm();
     const signatureFields = form?.getSignatureFields() ?? [];
     if (signatureFields.length > this.limits.maxSignatures) {
@@ -424,9 +436,18 @@ export class LibPdfBackend implements PdfBackend {
         if (!widget.pageRef) {
           throw new TypeError('PDF signature field "' + field.name + '" has a widget without a page reference.');
         }
-        const pageIndex = pageIndices.get(widget.pageRef.toString());
+        const directPageIndex = widget.pageRef
+          ? pageIndices.get(widget.pageRef.toString())
+          : undefined;
+        const annotationPageIndex = widget.ref
+          ? annotationPageIndices.get(widget.ref.toString())
+          : undefined;
+        const pageIndex = directPageIndex ?? annotationPageIndex;
         if (pageIndex === undefined) {
-          throw new TypeError('PDF signature field "' + field.name + '" points to an unknown page.');
+          throw new TypeError(
+            'PDF signature field "' + field.name +
+              '" cannot be associated with a page through widget /P or page /Annots.',
+          );
         }
         fields.push(createPdfSignatureFieldOptions({
           name: field.name,
@@ -544,6 +565,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isLibPdfReference(value: LibPdfObject): value is LibPdfReference {
+  return value.type === "ref" && typeof Reflect.get(value, "toString") === "function";
+}
+
+function isLibPdfNumber(value: LibPdfObject): value is LibPdfNumber {
+  return value.type === "number" &&
+    typeof Reflect.get(value, "value") === "number";
+}
+
+function isLibPdfString(value: LibPdfObject): value is LibPdfString {
+  return value.type === "string" &&
+    Reflect.get(value, "bytes") instanceof Uint8Array &&
+    typeof Reflect.get(value, "asString") === "function";
+}
+
+function isLibPdfDictionary(value: LibPdfObject): value is LibPdfDictionary {
+  return (value.type === "dict" || value.type === "stream") &&
+    typeof Reflect.get(value, "get") === "function" &&
+    typeof Reflect.get(value, "set") === "function";
+}
+
 function hasStaticMethod(value: unknown, method: string): boolean {
   return typeof value === "function" && typeof Reflect.get(value, method) === "function";
 }
@@ -585,7 +627,7 @@ function readByteRange(signatureDictionary: LibPdfDictionary): PdfByteRange {
     if (!item || item.type !== "number") {
       throw new TypeError("PDF signature ByteRange values must be numbers.");
     }
-    const value = (item as LibPdfNumber).value;
+    const value = item.value;
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new TypeError("PDF signature ByteRange values must be non-negative safe integers.");
     }
@@ -599,10 +641,10 @@ function asDictionary(
   pdf: LibPdfDocument,
 ): LibPdfDictionary | undefined {
   if (!value) return undefined;
-  const resolved = value.type === "ref"
-    ? pdf.getObject(value as LibPdfReference) ?? undefined
+  const resolved = isLibPdfReference(value)
+    ? pdf.getObject(value) ?? undefined
     : value;
-  return resolved?.type === "dict" ? resolved as LibPdfDictionary : undefined;
+  return resolved && isLibPdfDictionary(resolved) ? resolved : undefined;
 }
 
 function readFieldLock(
@@ -662,7 +704,7 @@ function parseFieldLock(
       if (!value || value.type !== "string") {
         throw new TypeError("PDF FieldMDP Fields array contains a non-string value.");
       }
-      const text = (value as LibPdfString).asString();
+      const text = value.asString();
       if (text.length === 0) {
         throw new TypeError("PDF FieldMDP Fields array contains an empty field name.");
       }
