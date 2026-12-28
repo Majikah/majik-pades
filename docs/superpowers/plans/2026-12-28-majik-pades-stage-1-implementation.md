@@ -178,17 +178,18 @@
 **Interfaces**
 
 - AlgorithmIdentifierRegistry exposes resolveForKey(keyId: string): AlgorithmMapping | undefined and resolveByOid(oid: string): AlgorithmMapping | undefined; mappings contain signature OID, public-key OID, parameters, and digest requirements. It is not a supported-KeyId allowlist.
-- resolveSigningCapabilities(options) derives capabilities from Majik Key entries, Majik Signature handlers, standards mappings, certificate/provider support, and the pinned ETSI policy.
 - AlgorithmPolicy is { etsiStandard: "ETSI TS 119 312"; etsiStandardEdition: "V2.2.1 (2026-12)"; padesStandard: "ETSI EN 319 142-1"; padesEdition: "V1.3.1 (2026-11)"; profile: PAdESProfileId; operation: "sign" | "verify"; allowExperimental: boolean }.
-- SigningCapability records keyId, standard, lifecycleStatus, supportedOperations, signature AlgorithmIdentifier, public-key AlgorithmIdentifier, digestRequirements, permittedProfiles, and policyStatus.
+- AlgorithmMapping is { keyId: string; standard: string; signatureAlgorithm: AlgorithmIdentifier; subjectPublicKeyInfoAlgorithm: AlgorithmIdentifier; digestAlgorithms: readonly string[]; permittedProfiles: readonly PAdESProfileId[] }.
+- SigningCapability is { keyId: string; standard: string; lifecycleStatus: "stable" | "experimental"; supportedOperations: readonly ("sign" | "verify")[]; signatureAlgorithm: AlgorithmIdentifier; subjectPublicKeyInfoAlgorithm: AlgorithmIdentifier; digestRequirements: readonly string[]; permittedProfiles: readonly PAdESProfileId[]; policyEdition: "V2.2.1 (2026-12)" }.
+- CapabilityResolverDependencies is { keyAlgorithms: Readonly<Record<string, KeyAlgorithmDefinition>>; signatureHandlers: SignatureHandlerRegistry; algorithmIdentifiers: AlgorithmIdentifierRegistry; keyProvider: KeyProvider; certificateProvider: CertificateProvider }.
 - CapabilityResolutionInput is { candidates: readonly { keyReference: SigningKeyReference; certificate: Uint8Array }[]; algorithmPolicy: AlgorithmPolicy }.
-- resolveSigningCapabilities(input: CapabilityResolutionInput): Promise<readonly SigningCapability[]> is asynchronous because it validates certificate/key binding through injected providers.
+- createSigningCapabilityResolver(dependencies: CapabilityResolverDependencies) returns resolveSigningCapabilities(input: CapabilityResolutionInput): Promise<readonly SigningCapability[]>; resolution is asynchronous because it validates certificate/key binding through injected providers.
 - The resolver accepts allowExperimental, default false.
 
 - [ ] Step 1: Write positive/negative tests for stable implemented entries, experimental opt-in, reserved, unsupported, unimplemented, non-signature KEM/key-agreement, missing handlers, metadata mismatch, missing OIDs, certificate/key mismatch, and ETSI-disallowed algorithms.
 - [ ] Step 2: Run npm test -- --run test/unit/crypto/capability-resolver.test.ts. Expected: FAIL because the resolver does not exist.
 - [ ] Step 3: Implement standards mapping registries for OIDs, parameters, digests, and certificate mappings required by the initial design. Do not copy Majik Key's key catalogue into a parallel local list.
-- [ ] Step 4: Implement the async capability intersection from KEY_ALGORITHMS and SIGNATURE_HANDLER_REGISTRY. For each caller-supplied candidate, reject missing/inconsistent handler metadata, standards mapping, certificate/key match, or ETSI TS 119 312 V2.2.1 policy. Experimental candidates are included only when algorithmPolicy.allowExperimental is true. Never add a silent fallback.
+- [ ] Step 4: Implement createSigningCapabilityResolver with injected Majik Key metadata, Majik Signature handler registry, AlgorithmIdentifier mappings, KeyProvider, and CertificateProvider. For each caller-supplied candidate, reject missing/inconsistent handler metadata, standards mapping, certificate/key match, or ETSI TS 119 312 V2.2.1 policy. Experimental candidates are included only when algorithmPolicy.allowExperimental is true. Never add a silent fallback.
 - [ ] Step 5: Verify certificate public-key material matches the selected Majik Key material. A matching KeyId alone is insufficient.
 - [ ] Step 6: Run all crypto registry tests and typecheck. Expected: PASS.
 - [ ] Step 7: Commit the registry-derived resolver.
