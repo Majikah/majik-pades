@@ -1,4 +1,8 @@
-import type { PdfDocumentSnapshot } from "../pdf/types.js";
+import type {
+  PdfDocumentSnapshot,
+  PdfSignatureFieldOptions,
+  PdfSignatureSnapshot,
+} from "../pdf/types.js";
 
 /** Compact immutable summary of a PDF snapshot already produced by a backend. */
 export interface PAdESDocumentInspection {
@@ -31,7 +35,9 @@ export function inspectPAdESDocumentSnapshot(
   ) {
     throw new TypeError("A valid parsed PDF document snapshot is required.");
   }
-  const signedFields = new Set(snapshot.signatures.map((item) => item.fieldName));
+  const signedFields: ReadonlySet<string> = new Set<string>(
+    snapshot.signatures.map((item: PdfSignatureSnapshot): string => item.fieldName),
+  );
   return Object.freeze({
     pdfVersion: snapshot.pdfVersion,
     byteLength: snapshot.byteLength,
@@ -40,12 +46,12 @@ export function inspectPAdESDocumentSnapshot(
     signatureCount: snapshot.signatures.length,
     documentTimestampCount: snapshot.documentTimeStamps?.length ?? 0,
     signatureFieldNames: Object.freeze(
-      snapshot.signatures.map((item) => item.fieldName),
+      snapshot.signatures.map((item: PdfSignatureSnapshot): string => item.fieldName),
     ),
     emptySignatureFieldNames: Object.freeze(
       snapshot.fields
-        .map((field) => field.name)
-        .filter((name) => !signedFields.has(name)),
+        .map((field: PdfSignatureFieldOptions): string => field.name)
+        .filter((name: string): boolean => !signedFields.has(name)),
     ),
   });
 }
