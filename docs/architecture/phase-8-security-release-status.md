@@ -1,0 +1,66 @@
+# Phase 8 Security and Release Status
+
+**Source status:** Security-hardening controls and targeted adversarial regression tests have been authored on the consolidated Phase 8 branch.
+
+**Release status:** Not release-ready. No `npm run check`, package smoke, fuzzing campaign, real-PDF/PKI/TSA test, RFC 9882 vector run, or independent PAdES validator result is claimed.
+
+## Implemented source controls
+
+- Package-owned hard ceilings for PDF, ASN.1, CMS, utility buffers, streams, X.509, DSS, PDF fields, and TSA transport.
+- Caller-configured PDF and ASN.1 limits can be lowered but cannot exceed package maxima.
+- Bounded Base64 decode, byte concatenation, stream byte totals, and stream chunk counts before final allocation.
+- Strict field and plain-option snapshots that reject accessors, unknown own keys, symbol keys, and malformed/sparse arrays at selected security-sensitive boundaries.
+- Copies of caller-owned PDF documents, certificates, nonces, trust material, key references, prepared PDF revisions, and provider configuration before asynchronous operations.
+- Prepared-PDF backend metadata validation before ByteRange/Contents values are consumed.
+- Bounded CMS collections, X.509 certificate DER and extension counts, duplicate X.509 extension OID rejection, and bounded DSS reads/writes.
+- HTTPS-first HTTP TSA transport with URL credential/fragment rejection, redirect rejection, status/media-type validation, Content-Length checks, byte/chunk limits, and timeout enforcement covering fetch and streamed body reads.
+- Document timestamp input snapshots, response bounds, and a service-owned timeout race for injected TSA providers.
+- Frozen prototypes/constructors for library-owned parser, adapter, service, protocol, and registry classes where method replacement is not an extension point.
+- Existing Majik Key operation-scoped private-key copies and temporary-buffer zeroization remain intact.
+
+## Resource ceilings
+
+| Boundary | Package maximum |
+|---|---:|
+| PDF document / utility byte input | 64 MiB |
+| PDF indirect objects / pages | 100,000 / 10,000 |
+| PDF signatures / document timestamps | 256 |
+| PDF signature Contents | 16 MiB |
+| ASN.1 input/value bytes | 16 MiB |
+| ASN.1 nesting depth / nodes | 64 / 100,000 |
+| General collection entries / async stream chunks | 4,096 / 65,536 |
+| PDF field name / optional text | 256 / 1,024 characters |
+| PDF coordinate magnitude | 10,000,000 |
+| DSS entries per kind / aggregate bytes | 1,024 / 64 MiB |
+| X.509 certificate / TSA request | 1 MiB / 1 MiB |
+| TSA response / timeout ceiling | 16 MiB / 120,000 ms |
+
+These are package ceilings, not recommended per-operation targets. Deployments may choose lower limits.
+
+## Adversarial regression tests authored
+
+The new `test/security/phase-8-adversarial.test.ts` covers:
+
+- Base64 pre-decode size checks and canonical encoding rejection.
+- Stream byte totals and chunk-count enforcement, including repeated empty chunks.
+- Accessor-backed field options, unknown/symbol properties, oversized field names, excessive coordinates, and invalid page indices.
+- ByteRange and prepared PDF signature metadata ceilings.
+- Attempts to raise PDF backend and X.509 parser limits above package maxima.
+- Signing and hybrid options with getters, asserting getters are not invoked and certificate/PDF providers are not called.
+- A TSA fetcher that never resolves and a response body that stalls during reading.
+- Frozen prototypes for security-sensitive library-owned classes.
+
+These tests are authored but have **not** been executed in a local Node.js environment.
+
+## Explicit residual risks and release blockers
+
+1. **PDF parser allocations/decompression:** The current public LibPDF API used by this adapter exposes no pre-allocation object, decoded-stream, decompression-ratio, or parser-memory quotas. The input byte cap and post-parse object/page checks reduce exposure but do not prove protection from every decompression/allocation bomb. Obtain upstream quotas or approve a process/worker isolation strategy before making such a claim.
+2. **Fuzz/property testing:** Deterministic adversarial tests are authored; a fuzz/property-based corpus for ASN.1, PDF object graphs, CMS, X.509, and RFC 3161 still needs to be executed and reviewed.
+3. **Local execution:** Run `npm run type-safety`, `npm run typecheck`, `npm test`, `npm run build`, `npm run check`, and `npm run package:smoke` from a clean Node.js 22.12+ environment; fix every failure.
+4. **Real documents and credentials:** Validate actual PDF 1.7/2.0 fixtures, real Majik Key accounts and X.509 certificates, incremental revisions, B-T/B-LT/B-LTA, and prior-revision byte preservation.
+5. **External cryptographic evidence:** Validate ML-DSA-65 CMS semantics against RFC 9882 vectors and an independent CMS implementation; perform bidirectional testing against exact-version Adobe Acrobat/Reader, LibreOffice, and an independent validator implementing the target ETSI edition.
+6. **Release administration:** Finalize dependency/security review, license, package metadata, versioning, changelog, release notes, and vulnerability-reporting instructions.
+
+## Release decision
+
+**Not release-ready.** The source hardening and targeted tests are authored, but there is no executed check suite, parser isolation proof, real-PDF/PKI/TSA evidence, or independent PAdES validator result. Keep the Phase 8 PR in draft until local checks pass and retain the open release gates above.
