@@ -23,11 +23,31 @@ export type {
   TrustValidationInput,
   TrustValidationResult,
 } from "./core/certificate/trust-provider.js";
+export type {
+  PAdESValidationTargetRole,
+  PAdESValidationMaterialRequest,
+  PAdESValidationMaterial,
+  PAdESValidationMaterialProvider,
+} from "./core/certificate/validation-material-provider.js";
 export * from "./core/timestamp/index.js";
 export * from "./core/pdf/index.js";
 export * from "./core/asn1/index.js";
 export * from "./core/cms/index.js";
 export { PAdESBaselineService } from "./core/pades/baseline-bb-service.js";
+export {
+  evaluatePAdESBaselineBLT,
+} from "./core/pades/baseline-blt.js";
+export type {
+  PAdESBaselineBLTInput,
+  PAdESRevocationStatus,
+} from "./core/pades/baseline-blt.js";
+export { PAdESLongTermValidationService } from "./core/pades/long-term-validation-service.js";
+export type {
+  PAdESLongTermTrustOptions,
+  PAdESLongTermValidationOptions,
+  PAdESLongTermValidationResult,
+  PAdESLongTermSignatureResult,
+} from "./core/pades/long-term-validation-service.js";
 export * from "./core/pades/baseline-bb.js";
 export type {
   PAdESDiagnostic,

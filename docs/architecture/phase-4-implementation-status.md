@@ -1,6 +1,6 @@
 # Phase 4 Implementation Status — PAdES Baseline B-T
 
-**Status:** RFC 3161 B-T signing/verification source and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Phase 4 is **not closed**: package checks have not been executed in a clean checkout, and real TSA, real credential/PDF, and independent-validator evidence remain required.
+**Status:** RFC 3161 B-T signing/verification source and regression tests were merged in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Phase 4 is **not closed**: package checks have not been executed in a clean checkout, and real TSA, real credential/PDF, and independent-validator evidence remain required.
 
 **Standards target:** ETSI EN 319 142-1 V1.3.1 (2026-11), ETSI EN 319 122-1 V1.3.1, RFC 3161, RFC 5652, and RFC 5816.
 
@@ -106,6 +106,8 @@ npm run check
 | Independent validator for ETSI EN 319 142-1 V1.3.1 | Not tested |
 
 No CI workflow was added.
+
+Phase 4 source was merged on 2026-12-28. The merge does not change the outstanding runtime, live-TSA, real-credential/PDF, or independent-validator acceptance requirements.
 
 ## Remaining Phase 4 acceptance gates
 

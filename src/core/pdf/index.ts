@@ -6,6 +6,7 @@ export type {
   PdfFieldLock,
   PdfBackendLimits,
   PreparedPdfSignature,
+  PdfDssValidationData,
 } from "./types.js";
 export { DEFAULT_PDF_BACKEND_LIMITS } from "./types.js";
 export {

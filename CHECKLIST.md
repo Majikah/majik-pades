@@ -130,7 +130,7 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 
 ## Stage 4 — PAdES B-T
 
-**Source status:** RFC 3161 signing and verification source, transport adapter, and regression tests are submitted in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Phase 4 is not considered closed until clean runtime checks, live TSA/credential validation, and independent-validator evidence are recorded.
+**Source status:** RFC 3161 signing and verification source, transport adapter, and regression tests were merged in [PR #8](https://github.com/Majikah/majik-pades/pull/8). Phase 4 remains open as an acceptance milestone until clean runtime checks, live TSA/credential validation, and independent-validator evidence are recorded.
 
 ### Implemented in source
 
@@ -159,13 +159,37 @@ The adapter is a foundation, not an end-to-end signing or verification workflow.
 
 ## Stage 5 — PAdES B-LT
 
-- [ ] Resolve certificate chains for signer and TSA.
-- [ ] Acquire OCSP/CRL evidence.
-- [ ] Validate revocation evidence, responder certificates, freshness, and scope.
-- [ ] Add PDF Document Security Store data.
-- [ ] Add applicable VRI references.
-- [ ] Perform all updates incrementally.
-- [ ] Verify B-LT with an independent validator.
+**Source status:** PAdES B-LT augmentation and verification source, PDF DSS persistence, and synthetic lifecycle tests are implemented in [PR #9](https://github.com/Majikah/majik-pades/pull/9). Phase 5 remains open as an acceptance milestone until runtime, real-PKI, real-PDF, and independent-validator evidence is recorded.
+
+### Implemented in source
+
+- [x] Require a valid PAdES B-T base, a single SignerInfo, a signer SigningCertificateV2 binding, and one or more signature-time-stamp tokens before B-LT augmentation.
+- [x] Extract the signer certificate and each TSA certificate from the CMS signature and RFC 3161 token; use the trusted timestamp generation time for path and revocation evaluation.
+- [x] Add an explicit `PAdESValidationMaterialProvider` boundary for candidate intermediate certificates, OCSP responses, and CRLs. No implicit AIA/CRLDP network fetch or ambient trust discovery is performed by the core.
+- [x] Require injected signer and TSA `TrustProvider` implementations to validate the certificate path and all applicable status evidence. B-LT requires an explicit `revocationStatus: "good"`; revoked is invalid and unknown/unavailable/not-evaluated remains indeterminate or fails augmentation.
+- [x] Require candidate certificates, OCSPResponse values, and CertificateList values to be bounded, well-formed DER SEQUENCE objects before trust evaluation or PDF persistence.
+- [x] Collect the validated path certificates that are not already carried in the signer CMS or timestamp token, including the trust anchor when returned as part of the validated path.
+- [x] Append DSS `/Certs`, `/OCSPs`, and `/CRLs` arrays using indirect streams, content-based deduplication, size limits, and incremental serialization that preserves the original document prefix.
+- [x] Declare the ETSI ESIC PDF 1.7 extension at level 1. Use native PDF 2.0 DSS structures without a PAdES extension declaration.
+- [x] Avoid VRI in PDF 1.7. For PDF 2.0, add optional signature-specific VRI references that are also present in the document-wide DSS arrays; derive the key from the complete serialized hexadecimal Contents string.
+- [x] Read back DSS/VRI content and validate indirect references, stream bounds, and VRI-to-DSS membership before reporting profile status.
+- [x] Verify B-LT using embedded DSS path certificates plus caller-supplied trust anchors; providers must re-evaluate certificate status at the relevant trusted time. Provider outages and incomplete evidence never become valid.
+- [x] Return separate PDF integrity, cryptographic signature, certificate path, revocation, timestamp, and B-LT profile-conformance outcomes.
+- [x] Add B-LT profile evaluator tests, fail-closed backend tests, and a synthetic B-T-to-B-LT augmentation/verification lifecycle test.
+
+### Still required before Stage 5 can be closed
+
+- [ ] Run `npm ci`, `npm run type-safety`, `npm run typecheck`, `npm test`, `npm run build`, `npm run package:smoke`, and `npm run check` on Node.js 22.12.0+; record actual output and resolve failures.
+- [ ] Exercise real RFC 5280 CRLs and RFC 6960 OCSPResponse values, including revoked, unknown, stale, not-yet-valid, wrong-issuer, wrong-serial, wrong-scope, unauthorized-responder, invalid-signature, and unavailable-responder cases.
+- [ ] Exercise live certificate discovery/retrieval with a production-hardened provider. Enforce URI allow-lists, redirect policy, timeouts, response-size limits, DNS/IP rebinding protection, and SSRF defenses in the provider.
+- [ ] Run real LibPDF-backed B-LT augmentation and verification on PDF 1.7 and PDF 2.0 documents. Prove earlier signatures remain byte-for-byte valid and DSS changes are confined to append-only revisions.
+- [ ] Test multiple signatures, multiple TSA tokens, pre-existing DSS/VRI entries, repeated augmentation/deduplication, and permitted certification/field-lock scenarios.
+- [ ] Verify PDF 1.7 ESIC ExtensionLevel 1, PDF 2.0 native DSS, and PDF 2.0 VRI association with independent PDF tooling.
+- [ ] Exercise real Majik Key credentials, registered Majik Signature handlers, real signer/TSA certificates, and a production PKI trust policy.
+- [ ] Verify B-LT in both directions with exact-version Adobe Acrobat/Reader, LibreOffice, DSS, and an independent validator covering ETSI EN 319 142-1 V1.3.1. Record product/build, OS, PDF version, algorithm, trust policy, direction, and artifacts.
+- [ ] Close inherited Stage 2 parser-resource, independent ASN.1/CMS vector, and Stage 3/4 real-PDF, credential, and live-TSA acceptance gates.
+
+**Implementation evidence:** [Phase 5 implementation status](docs/architecture/phase-5-implementation-status.md), [Stage 5 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-5-implementation.md), and [interoperability matrix](docs/architecture/interoperability-matrix.md).
 
 ## Stage 6 — PAdES B-LTA
 
