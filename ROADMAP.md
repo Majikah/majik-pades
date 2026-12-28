@@ -115,19 +115,14 @@ For every supported profile and eligible Majik Key-backed algorithm, test both c
 Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md and CHECKLIST.md. New algorithms require standards references, explicit OIDs, parameter rules, test vectors, and independent validation evidence before they can be marked supported.
 
 
-## Stage 0 follow-up — profiles, algorithm policy, and core utilities
+## Architecture references and implementation handoff
 
-Design documents:
-- [Profiles and algorithm capability policy](docs/architecture/profile-model-and-algorithm-policy.md)
+- [Phase 0 close-out record](docs/architecture/phase-0-closeout.md)
+- [Approved architecture](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
+- [Approved profiles and utilities design](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
+- [PAdES profile and algorithm policy](docs/architecture/profile-model-and-algorithm-policy.md)
 - [Core utilities architecture](docs/architecture/core-utils.md)
-- [Detailed design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
+- [Cross-platform interoperability strategy](docs/architecture/platform-interoperability.md)
+- [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
 
-Implementation acceptance criteria for the later foundation stages:
-- Add the immutable B-B, B-T, B-LT, and B-LTA descriptors in `src/core/pades/profiles.ts` and export them through `./profiles`.
-- Implement one immutable profile registry and one edition-aware conformance engine; all workflows delegate to it.
-- Resolve algorithm capabilities from the Majik Key public registry and Majik Signature handler registry, then apply CMS/X.509, certificate-binding, and ETSI TS 119 312 gates. Do not maintain a duplicate algorithm list.
-- Permit stable algorithms by default; require explicit opt-in for experimental algorithms. Reserved, unsupported, unimplemented, KEM, key-agreement, or unmapped algorithms must fail closed.
-- Add the pure utility facade under `src/core/utils/` and export it through `./utils`. Utilities delegate to shared domain modules and do not perform I/O, key operations, or PDF mutation.
-- Add conformance, capability-gate, purity, mutation-safety, and package-subpath tests before marking these APIs complete.
-
-No source files or package exports are created by the design-only stage.
+Stage 0 is the approved architecture baseline. Implementation begins only under the Stage 1 plan and later stage acceptance criteria. No implementation or conformance claims are implied by design approval.
