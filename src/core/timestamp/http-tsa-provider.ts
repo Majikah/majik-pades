@@ -227,6 +227,14 @@ export class HttpTsaProvider implements TsaProvider {
       if (contentType !== RFC3161_RESPONSE_MEDIA_TYPE) {
         throw new TypeError("RFC 3161 TSA response Content-Type must be application/timestamp-reply.");
       }
+      const contentEncoding = response.headers.get("content-encoding");
+      if (
+        contentEncoding !== null &&
+        contentEncoding.trim().toLowerCase() !== "" &&
+        contentEncoding.trim().toLowerCase() !== "identity"
+      ) {
+        throw new TypeError("RFC 3161 TSA response must not use content compression.");
+      }
 
       const contentLength = response.headers.get("content-length");
       if (contentLength !== null) {
