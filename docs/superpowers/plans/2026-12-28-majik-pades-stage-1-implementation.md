@@ -107,7 +107,8 @@
 - CertificateProvider exposes inspect(certificate: Uint8Array): Promise<CertificateMetadata> and matchesPublicKey(certificate: Uint8Array, publicKey: Uint8Array): Promise<boolean>; it does not issue certificates.
 - TrustProvider exposes validate(input: TrustValidationInput): Promise<TrustValidationResult> against explicit caller trust inputs and policy; it does not discover implicit system roots.
 - TsaProvider exposes timestamp(messageImprint: Uint8Array, options: TimestampOptions): Promise<Uint8Array>; networking stays outside core.
-- PdfBackend exposes inspect(document: Uint8Array): Promise<PdfDocumentSnapshot> and prepareIncrementalSignature(document: Uint8Array, field: PdfSignatureFieldOptions, contentsCapacity: number): Promise<PreparedPdfSignature>; PDF library types do not leak into core.
+- PdfBackend exposes inspect(document: Uint8Array): Promise<PdfDocumentSnapshot>, prepareIncrementalSignature(document: Uint8Array, field: PdfSignatureFieldOptions, contentsCapacity: number): Promise<PreparedPdfSignature>, and embedSignature(prepared: PreparedPdfSignature, cmsSignedData: Uint8Array): Promise<Uint8Array>; PDF library types do not leak into core.
+- KeyProvider exposes getPublicKey(reference: SigningKeyReference): Promise<Uint8Array> and withPrivateKey<T>(reference: SigningKeyReference, use: (privateKey: Uint8Array) => Promise<T>): Promise<T>; private bytes exist only inside the operation callback and are not returned or cached.
 - MajikSignatureAdapter consumes only public SignatureHandler and SIGNATURE_HANDLER_REGISTRY exports.
 - MajikKeyAdapter consumes only public MajikKey, KeyId, and KEY_ALGORITHMS exports.
 
@@ -115,7 +116,7 @@
 - [ ] Step 2: Run targeted provider and adapter tests. Expected: FAIL because contracts/adapters do not exist.
 - [ ] Step 3: Implement focused provider interfaces and registries. Do not implement PDF parsing, CMS encoding, TSA HTTP, a certificate authority, or a PKI.
 - [ ] Step 4: Implement the Majik Signature adapter. Resolve public handlers and pass the exact caller-supplied bytes. Never invoke the high-level native payload-signing API.
-- [ ] Step 5: Implement the Majik Key adapter. Retrieve private bytes only at operation time after unlocked-state checks; do not cache or persist private material.
+- [ ] Step 5: Implement the Majik Key adapter. Implement getPublicKey and withPrivateKey using public key APIs; retrieve private bytes only after unlocked-state checks and pass them directly to the operation callback. Do not return, cache, or persist private material.
 - [ ] Step 6: Run targeted unit/integration tests and typecheck. Expected: PASS.
 - [ ] Step 7: Commit the provider and adapter contracts.
 
