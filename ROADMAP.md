@@ -198,6 +198,19 @@ The two-key profile is MajikPAdES orchestration over existing standalone algorit
 - Review trust-policy defaults, logs, errors, and private-key handling.
 - Finalize package docs, versioning, and release notes.
 
+## Real-PDF E2E lifecycle and interoperability harness
+
+**Source status:** Added in the dedicated E2E branch; execution and independent-validator evidence remain pending.
+
+- `npm run test:e2e` runs the real LibPDF-backed Majik Key → DER PKCS#10 CSR → ephemeral OpenSSL CA certificate → PDF signing → verification lifecycle using `test/fixtures/sample.pdf`.
+- `npm run test:e2e:interop` additionally runs pyHanko 0.37.0 in both directions: it validates Majik-created PAdES output and creates a separate PAdES-B-B document that MajikPAdES validates.
+- Set `PADES_DSS_VALIDATION_URL` to opt into a local DSS REST validation endpoint. The suite never uploads the fixture to a public demo implicitly.
+- The supplied fixture is PDF 1.4. Tests preserve it and create a local copy changing only the header declaration to PDF 1.7, which is the minimum version currently accepted by the signing backend.
+- Adversarial cases cover CSR proof-of-possession and subject manipulation, certificate DER and issuer-signature tampering, account/key/certificate substitution, certificate purpose and trust failures, ByteRange/Contents mutations, signed-PDF truncation, duplicate fields, sequential signatures, and key-lock lifecycle boundaries.
+- When OpenSSL exposes ML-DSA-65, the suite also creates a second CA-issued certificate and exercises the real two-revision Ed25519 + ML-DSA-65 hybrid workflow.
+
+The authored harness is not a PAdES conformance result. Keep runtime, pyHanko/DSS execution, PDF parser resource-isolation, revocation/TSA, Adobe/LibreOffice, and exact-ETSI-edition release gates open until recorded.
+
 ## Change control
 
 Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md and CHECKLIST.md. New algorithms require standards references, explicit OIDs, parameter rules, test vectors, and independent validation evidence before they can be marked supported.
