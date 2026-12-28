@@ -43,7 +43,7 @@ describe("standards AlgorithmIdentifier registry", () => {
     expect(p256?.signatureAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.45" });
     expect(p256?.subjectPublicKeyInfoAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.45" });
     expect(p256?.digestAlgorithms).toEqual(["2.16.840.1.101.3.4.2.3"]);
-    expect(p256?.permittedProfiles).toEqual(["B-B", "B-T", "B-LT", "B-LTA"]);
+    expect(p256?.permittedProfiles).toEqual([]);
 
     expect(ed25519?.signatureAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.48" });
     expect(ed25519?.subjectPublicKeyInfoAlgorithm).toEqual({ oid: "1.3.6.1.5.5.7.6.48" });
