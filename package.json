@@ -1,0 +1,50 @@
+{
+  "name": "@majikah/majik-pades",
+  "version": "0.1.0",
+  "description": "Standards-based PDF Advanced Electronic Signatures (PAdES) for the Majikah ecosystem.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./profiles": {
+      "types": "./dist/core/pades/profiles.d.ts",
+      "import": "./dist/core/pades/profiles.js",
+      "default": "./dist/core/pades/profiles.js"
+    },
+    "./utils": {
+      "types": "./dist/core/utils/index.d.ts",
+      "import": "./dist/core/utils/index.js",
+      "default": "./dist/core/utils/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "package:smoke": "npm run build && node scripts/package-smoke.mjs",
+    "type-safety": "node scripts/type-safety-check.mjs",
+    "check": "npm run type-safety && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@majikah/majik-key": "1.4.0",
+    "@majikah/majik-signature": "2.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

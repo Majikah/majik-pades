@@ -1,10 +1,10 @@
 # MajikPAdES Implementation Checklist
 
-This checklist tracks implementation and conformance. A checked item must have a linked PR, test result, or validator evidence. The architecture-only PR does not mark implementation features complete.
+This checklist tracks implementation and conformance. A checked item must have a linked PR, test result, or validator evidence. Code authored in an open PR is tracked as implemented, while execution and conformance gates remain explicitly unchecked.
 
 ## Stage 0 — Architecture and repository
 
-**Status: Complete after the Phase 0 close-out PR is merged.** These checks confirm approved design artifacts only; they do not claim implementation or conformance.
+**Status: Complete (Phase 0 close-out PR #4 merged).** These checks confirm approved design artifacts only; they do not claim implementation or conformance.
 
 - [x] Approve the architecture specification and low-level Majik integration approach (PR #1).
 - [x] Confirm public low-level Majik Signature usage; exclude its native signed-payload/envelope API from PAdES (PR #1).
@@ -19,23 +19,41 @@ This checklist tracks implementation and conformance. A checked item must have a
 - [x] Approve cross-platform interoperability targets and bidirectional product/profile/algorithm evidence requirements (PR #3).
 - [x] Record Adobe Acrobat/Reader and LibreOffice as initial end-user targets and DSS as a separately qualified reference (PR #3).
 - [x] Pin the initial published PAdES, CAdES, AdES-procedure, and cryptographic-suite editions (Phase 0 close-out).
-- [x] Create the Stage 1 implementation plan; implementation remains gated on review/approval (Phase 0 close-out).
+- [x] Create the Stage 1 implementation plan; implementation remains governed by its separate acceptance gates (Phase 0 close-out).
 
-**Close-out evidence:** [Phase 0 close-out record](docs/architecture/phase-0-closeout.md). The implementation milestones below remain unchecked until code, tests, and external evidence exist.
+**Close-out evidence:** [Phase 0 close-out record](docs/architecture/phase-0-closeout.md).
 
 ## Stage 1 — Protocol and adapter foundation
 
-- [ ] Create ESM TypeScript package scaffold.
-- [ ] Define public MajikPAdES facade.
-- [ ] Define immutable MajikPAdESV1 protocol handler.
-- [ ] Define protocol registry and supported profile descriptors.
-- [ ] Define SignatureProvider, CertificateProvider, TrustProvider, TsaProvider, and PdfBackend contracts.
-- [ ] Implement public Majik Signature adapter without importing internal paths.
-- [ ] Implement Majik Key adapter without caching private bytes.
-- [ ] Define algorithm/OID/digest registry.
-- [ ] Add unknown-algorithm and unsupported-parameter failure behavior.
-- [ ] Select PDF backend through an incremental-update spike.
-- [ ] Select ASN.1 codec through DER and bounded-BER test vectors.
+**Status: Implementation submitted for review in PR #5. Runtime verification and PDF/ASN.1 dependency selection remain open; Stage 1 is not yet Complete.**
+
+- [x] Create ESM TypeScript package scaffold and strict NodeNext build/declaration configuration (PR #5).
+- [x] Define public MajikPAdES facade (PR #5).
+- [x] Define immutable MajikPAdESV1 protocol handler; unimplemented operations fail explicitly (PR #5).
+- [x] Define immutable protocol registry and canonical supported profile descriptors (PR #5).
+- [x] Define SignatureProvider, KeyProvider, CertificateProvider, TrustProvider, TsaProvider, PdfBackend, and Asn1Codec contracts (PR #5).
+- [x] Implement public Majik Signature adapter without importing internal paths (PR #5).
+- [x] Implement Majik Key adapter without caching private bytes; temporary operation copies are zeroized (PR #5).
+- [x] Define standards AlgorithmIdentifier/OID and digest registries without duplicating Majik Key's key catalogue (PR #5).
+- [x] Add fail-closed unknown-algorithm and exact unsupported-parameter behavior; experimental keys require explicit opt-in (PR #5).
+- [x] Establish mandatory strong typing: reject explicit/inferred any, enforce noImplicitAny, and typecheck source plus tests (PR #5).
+- [ ] Select PDF backend through an executed incremental-update spike proving byte-for-byte prior-revision preservation.
+- [ ] Select ASN.1 codec through executed canonical-DER and bounded-BER test vectors.
+
+### Stage 1 verification gate
+
+The following checks were authored but have not been executed in the source-authoring environment:
+
+- [ ] Install dependencies and capture the package-manager lockfile.
+- [ ] Run npm run type-safety and npm run typecheck; both now cover src/ and test/.
+- [ ] Run npm test, including unit and adapter integration tests.
+- [ ] Run npm run build and inspect generated declarations.
+- [ ] Run npm run package:smoke for root, ./profiles, and ./utils exports.
+- [ ] Run npm run check as the aggregate strong-typing, typecheck, test, and build gate.
+- [ ] Execute the PDF backend spike and record fixture hashes/results.
+- [ ] Execute the ASN.1 codec spike and record vector results/limits.
+
+**Status evidence:** [Phase 1 implementation status](docs/architecture/phase-1-implementation-status.md) and [dependency decision record](docs/architecture/dependency-decisions.md). The authoring environment did not provide a runnable checkout with Node/npm, so no passing test/build claim is made.
 
 ## Stage 2 — PDF and CMS core
 
@@ -127,28 +145,26 @@ This checklist tracks implementation and conformance. A checked item must have a
 
 A release must not claim a PAdES level unless every applicable normative requirement is covered by automated tests and independent validator evidence. A Majik-generated round trip alone is not sufficient.
 
-
 ## Implementation acceptance — profiles and algorithm capabilities
 
-- [ ] Export B-B, B-T, B-LT, and B-LTA from the canonical profile descriptor module.
-- [ ] Ensure profile descriptors/registry are immutable and backed by one requirement source per ETSI edition.
-- [ ] Use the same profile conformance engine from signing preflight, verification, inspection, and upgrade planning.
-- [ ] Resolve signing algorithms from Majik Key registry ∩ Majik Signature handler registry ∩ CMS/X.509 mapping ∩ certificate/key match ∩ ETSI policy.
-- [ ] Reject unknown, non-signature, reserved, unsupported, unimplemented, unmapped, and policy-disallowed identifiers.
-- [ ] Require explicit opt-in for experimental identifiers; do not treat experimental implementation as standards approval.
-- [ ] Keep hybrid/composite support blocked until dedicated Majik Key keys, Majik Signature handlers, standard CMS/X.509 identifiers, ETSI eligibility, and independent evidence are available.
-- [ ] Preserve exactly one SignerInfo per PAdES PDF signature.
+- [x] Export B-B, B-T, B-LT, and B-LTA from the canonical immutable profile module (PR #5).
+- [x] Ensure profile descriptors and registry are immutable and backed by one canonical descriptor tuple (PR #5).
+- [ ] Use the same edition-aware profile conformance engine from signing preflight, verification, inspection, and upgrade planning (deferred until PDF/CMS state exists).
+- [x] Resolve candidate signing algorithms from Majik Key metadata ∩ Majik Signature handlers ∩ CMS/X.509 mapping ∩ certificate/key match ∩ pinned ETSI context (PR #5; runtime tests pending).
+- [x] Reject unknown, non-signature, unimplemented, unmapped and unsupported-parameter identifiers; do not infer eligibility from a KeyId alone (PR #5).
+- [x] Require explicit opt-in for experimental identifiers; implementation does not itself imply standards approval (PR #5).
+- [x] Keep hybrid/composite support fail-closed; no composite mapping or arbitrary composition is exposed in Stage 1 (PR #5).
+- [ ] Preserve exactly one SignerInfo per PAdES PDF signature (deferred until CMS/PDF signing implementation).
 
 ## Implementation acceptance — core utilities
 
-- [ ] Add the focused utility modules under `src/core/utils/` with a single explicit `index.ts` barrel.
-- [ ] Delegate parsing, construction, profile, and validation behavior to canonical `src/core` owners; do not duplicate domain logic.
-- [ ] Keep utilities deterministic and effect-free; inject time/policy/limits as inputs where relevant.
-- [ ] Keep key access, signing, HTTP/TSA/OCSP/CRL, filesystem access, and PDF revision writes outside utilities.
-- [ ] Ensure migration helpers never rewrite signed PDF revisions and upgrade helpers only produce plans.
-- [ ] Add purity, non-mutation, malformed-input consistency, and export-resolution tests.
-- [ ] Export `./profiles` from `dist/core/pades/profiles` and `./utils` from `dist/core/utils/index` with matching declarations.
-
+- [x] Add focused utility modules under src/core/utils/ with one explicit index.ts barrel (PR #5).
+- [x] Keep profile helpers delegated to the canonical profile module; do not duplicate profile descriptors (PR #5).
+- [x] Keep initial utility operations deterministic and free of filesystem, network, key-store or signing effects (PR #5).
+- [x] Keep key access, signing, HTTP/TSA/OCSP/CRL, filesystem access, and PDF revision writes outside utilities (PR #5).
+- [ ] Add migration helpers that never rewrite signed PDF revisions and upgrade helpers that only produce plans (deferred until those domain services exist).
+- [x] Author purity, non-mutation, malformed-input and export-resolution regression tests (PR #5; execution pending).
+- [x] Export ./profiles from dist/core/pades/profiles and ./utils from dist/core/utils/index with matching declaration targets (PR #5; package smoke pending).
 
 ## Cross-platform interoperability — required across Stages 2–8
 

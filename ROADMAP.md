@@ -5,7 +5,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 | Stage | Milestone | Outcome | Status |
 |---|---|---|---|
 | 0 | Architecture approval | Approved core/profile designs, Majik capability policy, pure utility boundaries, pinned standards map, source tree, interoperability strategy, repository docs, Stage 1 implementation plan | Complete |
-| 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters | Not started |
+| 1 | Protocol and adapter foundation | Package scaffold, versioned API, provider interfaces, Majik adapters, profile registry, capability resolver and pure utility exports | Implementation PR #5 open; runtime checks and dependency spikes pending |
 | 2 | PDF/CMS foundation | Safe PDF parser, incremental writer, ByteRange and DER CMS core | Not started |
 | 3 | PAdES B-B | Baseline PDF signature creation and validation | Not started |
 | 4 | PAdES B-T | RFC 3161 signature timestamp support | Not started |
@@ -16,7 +16,7 @@ The roadmap is capability-based, not date-based. A stage is complete only when i
 
 ## Stage 0 — Architecture approval
 
-**Status: Complete after the Phase 0 close-out PR is merged.**
+**Status: Complete (Phase 0 close-out PR #4 merged).**
 
 - [x] Approve the architecture specification (PR #1).
 - [x] Approve the immutable PAdES profile, capability-policy, and pure utility design (PR #2).
@@ -35,13 +35,25 @@ The Phase 0 evidence and explicit deferred work are recorded in [phase-0-closeou
 
 ## Stage 1 — Protocol and adapter foundation
 
-Implementation handoff: [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md).
+**Implementation status:** Source implementation and regression tests are submitted for review in PR #5. Stage 1 remains open until the verification and dependency-selection gates below pass.
 
-- Establish package metadata and build/test scripts.
-- Add MajikPAdES facade and protocol-handler registry.
-- Define signer, verifier, certificate, TSA, and PDF backend providers.
-- Map Majik Key identifiers to standards AlgorithmIdentifiers.
-- Establish a registry-derived capability resolver backed by Majik Key and Majik Signature, plus a separate standards AlgorithmIdentifier mapping registry and explicit unsupported states. Do not create a MajikPAdES-owned KeyId catalogue.
+Delivered source:
+- TypeScript ESM package scaffold, strict TypeScript configuration, declaration output, Vitest configuration and package export maps.
+- Public MajikPAdES facade, version 1 handler shell and immutable protocol registry.
+- Immutable B-B, B-T, B-LT and B-LTA profile descriptors and profile subpath.
+- Signature, key, certificate, trust, TSA, PDF backend and ASN.1 codec contracts.
+- Majik Signature low-level handler adapter and Majik Key custody adapter.
+- Standards AlgorithmIdentifier and digest registries, exact parameter matching, and fail-closed capability resolver with experimental opt-in.
+- Pure byte, Base64, bounded-stream and immutable constructor utilities exposed through ./utils.
+- Unit and adapter integration regression tests.
+
+Remaining acceptance gates:
+- Run npm install, npm run typecheck, npm test, npm run build and npm run package:smoke in a real Node.js 22.12.0+ checkout; record results and fix failures.
+- Execute the PDF incremental-update fixture spike and prove prior signed revisions remain byte-for-byte unchanged before selecting a backend.
+- Execute the ASN.1 canonical-DER/bounded-BER vector spike before selecting a codec.
+- Record exact selected versions, licenses, fixture hashes, outputs and rejected alternatives.
+
+See [Phase 1 implementation status](docs/architecture/phase-1-implementation-status.md), [dependency decisions](docs/architecture/dependency-decisions.md), and the [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). No PDF signing, verification, PAdES conformance or platform compatibility claim is made by this stage.
 
 ## Stage 2 — PDF and CMS foundation
 
@@ -114,10 +126,11 @@ For every supported profile and eligible Majik Key-backed algorithm, test both c
 
 Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md and CHECKLIST.md. New algorithms require standards references, explicit OIDs, parameter rules, test vectors, and independent validation evidence before they can be marked supported.
 
-
 ## Architecture references and implementation handoff
 
 - [Phase 0 close-out record](docs/architecture/phase-0-closeout.md)
+- [Phase 1 implementation status](docs/architecture/phase-1-implementation-status.md)
+- [Dependency decisions](docs/architecture/dependency-decisions.md)
 - [Approved architecture](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
 - [Approved profiles and utilities design](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
 - [PAdES profile and algorithm policy](docs/architecture/profile-model-and-algorithm-policy.md)
@@ -125,4 +138,4 @@ Changes to the order or acceptance criteria must be reflected in MASTERPLAN.md a
 - [Cross-platform interoperability strategy](docs/architecture/platform-interoperability.md)
 - [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
 
-Stage 0 is the approved architecture baseline. Implementation begins only under the Stage 1 plan and later stage acceptance criteria. No implementation or conformance claims are implied by design approval.
+Stage 0 is the approved architecture baseline. Stage 1 implementation is in review; it is not complete until its test and dependency evidence is recorded. No conformance claim is implied.
