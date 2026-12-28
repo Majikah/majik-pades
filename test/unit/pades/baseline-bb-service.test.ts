@@ -430,8 +430,13 @@ describe("PAdES Baseline B-B service", () => {
       ...signer,
       provider: capturingSignerProvider,
     });
+    const tsaRequests: Uint8Array[] = [];
     const tsaProvider: TsaProvider = Object.freeze({
       async timestamp(requestDer: Uint8Array): Promise<Uint8Array> {
+        tsaRequests.push(new Uint8Array(requestDer));
+        if (tsaRequests.length === 1) {
+          throw new Error("Temporary TSA transport failure.");
+        }
         if (!capturedSignature) {
           throw new TypeError("The PDF signature value must exist before the TSA request.");
         }
@@ -450,7 +455,7 @@ describe("PAdES Baseline B-B service", () => {
       trustAnchors: Object.freeze([new Uint8Array(CERTIFICATE)]),
       policyOid: "1.2.3.4.5",
       timeoutMs: 5000,
-      maxAttempts: 1,
+      maxAttempts: 2,
     });
     const options: PAdESSignOptions = Object.freeze({
       ...signOptions,
@@ -464,6 +469,8 @@ describe("PAdES Baseline B-B service", () => {
       options,
     );
     expect(signed.profile).toBe("B-T");
+    expect(tsaRequests).toHaveLength(2);
+    expect(tsaRequests[0]).not.toEqual(tsaRequests[1]);
 
     const reports = await service.verify(signed.document, {
       signatureProviders: [capturingSignerProvider],
