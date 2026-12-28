@@ -1,6 +1,6 @@
 # MajikPAdES Architecture Design Specification
 
-**Status:** Proposed architecture — awaiting maintainer approval  
+**Status:** Approved architecture — Phase 0 design baseline  
 **Date:** 2026-12-28  
 **Scope:** Documentation and architecture only; no product implementation is included in this specification PR.
 
@@ -78,11 +78,13 @@ The initial standards target is:
 
 - ETSI EN 319 142-1 V1.3.1 (2026-11): PAdES building blocks and baseline profiles.
 - ISO 32000-1 and ISO 32000-2: PDF signature dictionaries, ByteRange, incremental revisions, DSS, VRI, and document timestamps.
-- ETSI EN 319 122-1: CAdES attributes used inside the CMS SignedData object.
+- ETSI EN 319 122-1 V1.3.1 (2023-06): CAdES attributes used inside the CMS SignedData object.
 - RFC 5652: CMS SignedData, SignerInfo, signed attributes, certificates, and countersignature structures.
+- RFC 8410: Ed25519/Ed448 identifiers in X.509.
 - RFC 8419: EdDSA use in CMS.
 - RFC 9881 and RFC 9882: ML-DSA in X.509/PKIX and CMS.
 - RFC 10073 and RFC 10082 (November 2026): Composite ML-DSA for X.509/PKIX and CMS.
+- ETSI TS 119 312 V2.2.1 (2026-12): pinned cryptographic-suite policy baseline.
 - RFC 3161: trusted timestamp protocol.
 - RFC 5280: X.509 certificate and certification-path validation baseline.
 
@@ -94,7 +96,7 @@ The four baseline levels are:
 - B-LT: validation material needed to validate the signature is incorporated into the document.
 - B-LTA: document timestamps preserve the long-term availability and integrity of validation material.
 
-The standards reference document under docs/standards/ is the repository's maintained source list. Exact requirements for each level must be implemented from the current normative edition, not inferred from this summary.
+The initial algorithm-policy baseline is ETSI TS 119 312 V2.2.1 (2026-12). The current published AdES creation/validation procedure reference is ETSI EN 319 102-1 V1.4.1 (2024-06), and the current published CAdES reference is ETSI EN 319 122-1 V1.3.1 (2023-06). Draft revisions are tracked but are not treated as published normative standards. The standards reference document under docs/standards/ is the repository's maintained source list. Exact requirements for each level must be implemented from the current normative edition, not inferred from this summary.
 
 ## 7. Protocol model and versioning
 
@@ -493,4 +495,4 @@ These are implementation choices that do not change the approved architecture:
 - Determine whether common RSA/ECDSA verification should be provided by WebCrypto or a separate vetted provider.
 - Pin compatible package versions and release tooling when package scaffolding is introduced.
 
-No implementation is authorized by this design document until it is reviewed and approved.
+The architecture is approved. Implementation is still gated on review and approval of the Stage 1 implementation plan; no implementation is authorized by this specification alone.

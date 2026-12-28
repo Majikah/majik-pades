@@ -4,13 +4,24 @@ This checklist tracks implementation and conformance. A checked item must have a
 
 ## Stage 0 — Architecture and repository
 
-- [ ] Approve the architecture specification.
-- [ ] Confirm the public low-level Majik Signature integration boundary.
-- [ ] Confirm Majik Key owns key custody and dedicated composite key lifecycle.
-- [ ] Confirm protocol versioning is separate from ETSI and package versions.
-- [ ] Confirm exact target folder structure.
-- [ ] Approve the PR template and engineering guidance.
-- [ ] Record standards editions and normative references.
+**Status: Complete after the Phase 0 close-out PR is merged.** These checks confirm approved design artifacts only; they do not claim implementation or conformance.
+
+- [x] Approve the architecture specification and low-level Majik integration approach (PR #1).
+- [x] Confirm public low-level Majik Signature usage; exclude its native signed-payload/envelope API from PAdES (PR #1).
+- [x] Confirm Majik Key owns key custody and define dedicated composite key lifecycle as a cross-repository prerequisite (PR #1).
+- [x] Confirm Majik protocol versioning is separate from package SemVer, ETSI editions, and PDF versions (PR #1).
+- [x] Approve the exact target source/test folder structure and repository conventions (PR #1, #2).
+- [x] Approve repository guidance, README, master plan, roadmap, checklist, and PR template (PR #1–#3).
+- [x] Record the published standards inventory and initial normative references (PR #1; finalized in Phase 0 close-out).
+- [x] Approve immutable ETSI B-B, B-T, B-LT, and B-LTA profile descriptors and one shared conformance-engine design (PR #2).
+- [x] Approve the Majik Key ∩ Majik Signature ∩ CMS/X.509 ∩ certificate/key ∩ ETSI capability gate and experimental opt-in policy (PR #2).
+- [x] Approve the pure src/core/utils facade, DRY ownership, and ./profiles / ./utils package export targets (PR #2).
+- [x] Approve cross-platform interoperability targets and bidirectional product/profile/algorithm evidence requirements (PR #3).
+- [x] Record Adobe Acrobat/Reader and LibreOffice as initial end-user targets and DSS as a separately qualified reference (PR #3).
+- [x] Pin the initial published PAdES, CAdES, AdES-procedure, and cryptographic-suite editions (Phase 0 close-out).
+- [x] Create the Stage 1 implementation plan; implementation remains gated on review/approval (Phase 0 close-out).
+
+**Close-out evidence:** [Phase 0 close-out record](docs/architecture/phase-0-closeout.md). The implementation milestones below remain unchecked until code, tests, and external evidence exist.
 
 ## Stage 1 — Protocol and adapter foundation
 
@@ -90,7 +101,8 @@ This checklist tracks implementation and conformance. A checked item must have a
 - [ ] Add standardized Composite ML-DSA handlers to Majik Signature.
 - [ ] Implement RFC 10073 X.509 algorithm identifiers.
 - [ ] Implement RFC 10082 CMS algorithm identifiers and signature semantics.
-- [ ] Add the exact composite OID/parameter mapping.\n- [ ] Confirm composite algorithm eligibility under the applicable ETSI TS 119 312 suite and PAdES profile.
+- [ ] Add the exact composite OID/parameter mapping.
+- [ ] Confirm composite algorithm eligibility under the applicable ETSI TS 119 312 suite and PAdES profile.
 - [ ] Add test vectors for each supported composite profile.
 - [ ] Ensure each PAdES signature still contains exactly one SignerInfo.
 - [ ] Verify with independent CMS and PDF validators.
@@ -116,16 +128,6 @@ This checklist tracks implementation and conformance. A checked item must have a
 A release must not claim a PAdES level unless every applicable normative requirement is covered by automated tests and independent validator evidence. A Majik-generated round trip alone is not sufficient.
 
 
-## Stage 0 follow-up — profile, capability, and utility design
-
-- [x] Define immutable ETSI baseline profiles separately from algorithm presets.
-- [x] Define Majik Key and Majik Signature as authoritative capability sources.
-- [x] Define fail-closed eligibility gates for CMS/X.509, certificate matching, and ETSI crypto policy.
-- [x] Define one shared PAdES conformance engine and its consumers.
-- [x] Define the pure `src/core/utils/index.ts` facade and side-effect boundaries.
-- [x] Specify `./profiles` and `./utils` package export targets.
-- [ ] Review and approve the follow-up design PR.
-
 ## Implementation acceptance — profiles and algorithm capabilities
 
 - [ ] Export B-B, B-T, B-LT, and B-LTA from the canonical profile descriptor module.
@@ -150,9 +152,9 @@ A release must not claim a PAdES level unless every applicable normative require
 
 ## Cross-platform interoperability — required across Stages 2–8
 
-- [ ] Add a version-pinned test matrix for Adobe Acrobat / Reader desktop.
-- [ ] Add a version-pinned test matrix for LibreOffice PDF signing/export and validation.
-- [ ] Add the European Commission DSS 6.5.1 as an additional interoperability reference (its documentation currently cites PAdES Part 1 V1.2.1).
+- [ ] Execute the version-pinned compatibility matrix against Adobe Acrobat / Reader desktop.
+- [ ] Execute the version-pinned compatibility matrix against LibreOffice PDF signing/export and validation.
+- [ ] Execute tests against the European Commission DSS 6.5.1 as an additional interoperability reference (its documentation currently cites PAdES Part 1 V1.2.1).
 - [ ] Add an independent validator/conformance suite that implements the target ETSI EN 319 142-1 V1.3.1 edition.
 - [ ] For each advertised profile and eligible Majik Key-backed algorithm, test Majik-created PDF → platform validation.
 - [ ] For each supported platform signing workflow, test platform-created PDF → MajikPAdES validation.

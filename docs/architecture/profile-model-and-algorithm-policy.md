@@ -21,13 +21,15 @@ B-T, B-LT, and B-LTA are cumulative. A timestamp or embedded certificate list al
 
 ## Algorithm eligibility is a separate policy
 
+The initial cryptographic-suite baseline is **ETSI TS 119 312 V2.2.1 (2026-12)**. The algorithm resolver must use this published edition for its initial policy decisions and record the edition in capability/validation evidence. Recheck ETSI publications before each release; do not silently change the V1 protocol's historical policy.
+
 MajikPAdES does not own a permanent algorithm ID list. The supported set for an operation is derived from the intersection of:
 
 1. **Majik Key registry:** a known `KeyId`, purpose `signature`, `implemented: true`, and status `stable`; `experimental` requires explicit opt-in. Reserved, unsupported, unimplemented, KEM, and key-agreement IDs are excluded.
 2. **Majik Signature registry:** a registered low-level handler for the same identifier, with metadata consistent with Majik Key and the requested operation implemented.
 3. **CMS/X.509 mapping:** a valid standards-defined AlgorithmIdentifier, parameters, SubjectPublicKeyInfo/certificate mapping, and CMS signature semantics are implemented.
 4. **Key/certificate binding:** the Majik Key handle and signer certificate resolve to the same algorithm and public key.
-5. **ETSI crypto policy:** the selected algorithm, parameters, digest, and intended use are allowed by the applicable ETSI TS 119 312 edition and PAdES requirements.
+5. **ETSI crypto policy:** the selected algorithm, parameters, digest, and intended use are allowed by ETSI TS 119 312 V2.2.1 (2026-12) and PAdES requirements.
 6. **Evidence:** exact algorithm/profile combinations have appropriate vectors and, before external claims, independent-validator results.
 
 The authoritative Majik Key registry currently exposes metadata through public exports such as `KeyId` and `KEY_ALGORITHMS`; Majik Signature exposes the registered low-level signing handlers. MajikPAdES must consume these public contracts rather than duplicate their data. A value present in `KeyId` may be reserved or unsupported and is not automatically usable.

@@ -1,55 +1,72 @@
 # Standards References
 
-This file records the normative standards used by MajikPAdES. The implementation must check the current published edition and errata before each release. A reference in this list does not imply that the corresponding feature has been implemented.
+This file records the normative standards baseline for MajikPAdES. A cited standard does not imply that a corresponding feature has been implemented. Recheck the official ETSI, ISO, IETF, and NIST publication status before each implementation milestone and release. Do not substitute a draft for a published normative edition.
 
-## PDF and PAdES
+## PAdES and PDF
 
-- **ETSI EN 319 142-1 V1.3.1 (2026-11)** — PAdES building blocks and baseline signatures. This is the initial PAdES target. It defines B-B, B-T, B-LT, and B-LTA.
+- **ETSI EN 319 142-1 V1.3.1 (2026-11)** — PAdES building blocks and baseline signatures. This is the initial PAdES profile target and defines B-B, B-T, B-LT, and B-LTA.
   - https://www.etsi.org/deliver/etsi_en/319100_319199/31914201/01.03.01_60/en_31914201v010301p.pdf
-- **ETSI EN 319 142-2** — Additional PAdES signature profiles. Consult before adding profiles outside Part 1 baseline.
+- **ETSI EN 319 142-2** — Additional PAdES signature profiles. Consult the published edition before adding profiles outside Part 1 baseline.
   - https://www.etsi.org/deliver/etsi_en/319100_319199/31914202/
-- **ISO 32000-1** — PDF 1.7 document model and digital signatures.
-- **ISO 32000-2:2020** — PDF 2.0. The edition was confirmed current by ISO in 2026.
+- **ISO 32000-1:2008** — PDF 1.7 document model and digital signatures.
+  - https://www.iso.org/standard/51502.html
+- **ISO 32000-2:2020** — PDF 2.0 document model and digital signatures.
   - https://www.iso.org/standard/75839.html
-- **ETSI EN 319 122-1** — CAdES digital signatures and attributes used by PAdES.
-  - https://www.etsi.org/
 
-## CMS and signature algorithms
+## CAdES, CMS, and signature attributes
 
-- **RFC 5652** — Cryptographic Message Syntax (CMS), including SignedData, SignerInfo, signed attributes, certificates, and countersignatures.
+- **ETSI EN 319 122-1 V1.3.1 (2023-06)** — CAdES building blocks and baseline signatures used by PAdES.
+  - https://www.etsi.org/deliver/etsi_en/319100_319199/31912201/01.03.01_60/en_31912201v010301p.pdf
+  - ETSI proposed a revision work item in November 2026. Until a new edition is published, V1.3.1 remains the published reference; monitor the ETSI work programme.
+- **ETSI EN 319 102-1 V1.4.1 (2024-06)** — Procedures for creation and validation of AdES digital signatures.
+  - https://www.etsi.org/deliver/etsi_en/319100_319199/31910201/01.04.01_60/en_31910201v010401p.pdf
+  - ETSI's V1.4.7 revision was endorsed as a final draft in December 2026, with EN approval scheduled to begin in January 2027. It is not yet the published normative edition as of 2026-12-28; monitor it and do not treat the draft as a published standard.
+- **RFC 5652** — Cryptographic Message Syntax (CMS), including SignedData, SignerInfo, signed attributes, and certificates.
   - https://www.rfc-editor.org/rfc/rfc5652.html
-- **RFC 8419** — Use of EdDSA in the Cryptographic Message Syntax (CMS).
-  - https://www.rfc-editor.org/rfc/rfc8419.html
-- **RFC 9882** — Use of ML-DSA in CMS.
-  - https://www.rfc-editor.org/rfc/rfc9882.html
-- **RFC 10082 (2026-11)** — Composite ML-DSA for CMS.
-  - https://www.rfc-editor.org/rfc/rfc10082.html
+- **RFC 6211** — CMS Algorithm Identifier Protection Attribute.
+  - https://www.rfc-editor.org/rfc/rfc6211.html
 
-## Certificates and composite algorithms
+## Cryptographic suites and algorithms
+
+- **ETSI TS 119 312 V2.2.1 (2026-12)** — Cryptographic Suites. This is the algorithm-policy baseline for the initial design. It includes signature algorithms, post-quantum algorithms, hybrid suites, and use-specific algorithm recommendations.
+  - https://www.etsi.org/deliver/etsi_ts/119300_119399/119312/02.02.01_60/ts_119312v020201p.pdf
+  - Pin this edition for the initial implementation. Reassess it before release if ETSI publishes a newer edition or applicable policy changes.
+- **NIST FIPS 204** — Module-Lattice-Based Digital Signature Standard (ML-DSA).
+  - https://csrc.nist.gov/pubs/fips/204/final
+- **NIST FIPS 205** — Stateless Hash-Based Digital Signature Standard (SLH-DSA).
+  - https://csrc.nist.gov/pubs/fips/205/final
+
+## Certificates, PKIX, and CMS algorithm identifiers
 
 - **RFC 5280** — Internet X.509 Public Key Infrastructure certificate and CRL profile.
   - https://www.rfc-editor.org/rfc/rfc5280.html
+- **RFC 3279** — Algorithms and Identifiers for the Internet X.509 Public Key Infrastructure Certificate and CRL Profile.
+  - https://www.rfc-editor.org/rfc/rfc3279.html
+- **RFC 4055** — Additional Algorithms and Identifiers for RSA Cryptography for use in the Internet X.509 Public Key Infrastructure Certificate and CRL Profile.
+  - https://www.rfc-editor.org/rfc/rfc4055.html
+- **RFC 8410** — Algorithm Identifiers for Ed25519, Ed448, X25519, and X448 for use in X.509.
+  - https://www.rfc-editor.org/rfc/rfc8410.html
+- **RFC 8419** — Use of EdDSA in the Cryptographic Message Syntax (CMS).
+  - https://www.rfc-editor.org/rfc/rfc8419.html
 - **RFC 9881** — ML-DSA algorithm identifiers for X.509 certificates and CRLs.
   - https://www.rfc-editor.org/rfc/rfc9881.html
+- **RFC 9882** — Use of ML-DSA in CMS.
+  - https://www.rfc-editor.org/rfc/rfc9882.html
 - **RFC 10073 (2026-11)** — Composite ML-DSA for X.509/PKIX.
   - https://www.rfc-editor.org/rfc/rfc10073.html
+- **RFC 10082 (2026-11)** — Composite ML-DSA for CMS.
+  - https://www.rfc-editor.org/rfc/rfc10082.html
 
-Certificate issuance is not part of MajikPAdES. The library consumes certificates and delegates issuance to MajikX509 or another PKI.
+Certificate issuance is not part of MajikPAdES. The library consumes certificates and delegates issuance to MajikX509 or another PKI. A standardized OID does not itself imply Majik Key support, PAdES eligibility, or application interoperability.
 
-## Creation and validation procedures
-
-- **ETSI EN 319 102-1** — Procedures for creation and validation of AdES digital signatures. Consult the current published edition for the applicable creation and validation procedures; a PAdES level descriptor alone does not define the complete validation procedure.
-
-## Time and validation evidence
+## Time, revocation, and validation evidence
 
 - **RFC 3161** — Time-Stamp Protocol (TSP).
   - https://www.rfc-editor.org/rfc/rfc3161.html
 - **RFC 6960** — Online Certificate Status Protocol (OCSP).
   - https://www.rfc-editor.org/rfc/rfc6960.html
-- **RFC 5280** — Certificate and CRL validation.
+- **RFC 5280** — Certificate path and CRL validation.
   - https://www.rfc-editor.org/rfc/rfc5280.html
-- **ETSI TS 119 312** — Cryptographic suites for electronic signatures and trust services. Consult the applicable edition for algorithm-policy decisions.
-  - https://www.etsi.org/
 
 ## Key design constraints to preserve
 
@@ -59,14 +76,16 @@ Certificate issuance is not part of MajikPAdES. The library consumes certificate
 4. ETSI.CAdES.detached is the primary SubFilter for new PAdES signatures.
 5. New PDF 2.0 signatures must not use MD5 or SHA-1.
 6. RFC 10073/10082 provide standardized composite ML-DSA options, but composite component keys must be dedicated and must not be reused as standalone keys.
-7. A standards-defined algorithm identifier does not prove that a particular commercial PDF validator has implemented it. External validator support must be tested and recorded.
+7. A standards-defined algorithm identifier does not prove that Majik Key supports the key lifecycle or that a particular PDF validator implements the algorithm. Capability and external application support must be independently tested.
+8. Algorithm decisions for the initial design use ETSI TS 119 312 V2.2.1 (2026-12), subject to a fresh standards review before release.
 
 ## Standards change process
 
-When a standard is updated:
-- record the old and new editions;
+When a standard changes:
+- record the previous and new published editions and publication status;
 - identify normative changes to syntax, algorithms, profiles, and validation;
-- add version-specific tests;
-- preserve the ability to validate previously generated documents;
-- update ROADMAP.md and the interoperability matrix;
-- never silently reinterpret an existing protocol version using new requirements.
+- update the pinned baseline only through an explicit design decision;
+- add version-specific tests and preserve historical verification behavior;
+- update ROADMAP.md, CHECKLIST.md, and the interoperability matrix;
+- distinguish published normative standards from drafts, work items, and vendor documentation;
+- never silently reinterpret a released protocol version using new requirements.

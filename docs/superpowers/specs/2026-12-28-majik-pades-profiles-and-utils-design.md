@@ -1,7 +1,7 @@
 # Design: PAdES Profiles, Majik Capability Policy, and Core Utilities
 
 **Date:** 2026-12-28  
-**Status:** Proposed design for review  
+**Status:** Approved design — Phase 0 profile and utilities baseline  
 **Scope:** Documentation-only follow-up to the initial MajikPAdES architecture. No implementation or package scaffold is included in this change.
 
 ## 1. Purpose
@@ -26,7 +26,7 @@ These boundaries are designed to keep MajikPAdES standards-compliant without cre
 | Conformance engine | One shared engine used by creation preflight, validation, inspection, and augmentation |
 | Algorithm identifier source | `@majikah/majik-key` `KeyId` and `KEY_ALGORITHMS` |
 | Primitive source | Public `@majikah/majik-signature` handler registry and low-level handler contract |
-| Algorithm eligibility | Intersection of Majik Key, Majik Signature, CMS/X.509 encoding, certificate/key match, and the applicable ETSI cryptographic policy |
+| Algorithm eligibility | Intersection of Majik Key, Majik Signature, CMS/X.509 encoding, certificate/key match, and ETSI TS 119 312 V2.2.1 (2026-12) policy baseline |
 | Algorithm presets | Do not duplicate Majik Signature presets or re-label them as PAdES profiles |
 | Shared logic | Domain logic lives once under `src/core`; utilities compose or delegate to it |
 | Utility entry point | `src/core/utils/index.ts` |
@@ -294,7 +294,7 @@ These paths are an approved design target only. Files are introduced with their 
 
 ## 9. Review gate
 
-This document is the proposed architectural contract for the next implementation phases. Reviewers should focus on the separation between profile conformance and algorithm policy, the registry-derived capability intersection, and the rule that utilities are pure facades over canonical `src/core` domain logic. Implementation planning begins after this design is accepted.
+This document is the proposed architectural contract for the next implementation phases. Reviewers should focus on the separation between profile conformance and algorithm policy, the registry-derived capability intersection, and the rule that utilities are pure facades over canonical `src/core` domain logic. The design is accepted. The Stage 1 implementation handoff is documented in [the Stage 1 implementation plan](../plans/2026-12-28-majik-pades-stage-1-implementation.md); implementation remains gated on review and approval of that plan.
 
 
 ## 10. Cross-platform interoperability requirement

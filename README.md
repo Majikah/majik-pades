@@ -8,15 +8,17 @@ The library is designed to reuse the public low-level signing and verification p
 
 ## Project status
 
-**Architecture and planning only.**
+**Phase 0 complete — architecture and repository foundation.**
 
-This repository currently contains architecture and planning documentation. Signing, verification, PDF mutation, CMS encoding, and PAdES conformance have not yet been implemented.
+The repository currently contains approved architecture and implementation planning only. Stage 1 implementation has not started. Signing, verification, PDF mutation, CMS encoding, and PAdES conformance have not yet been implemented.
 
 See:
 
 - [Master plan](MASTERPLAN.md)
 - [Roadmap](ROADMAP.md)
 - [Implementation checklist](CHECKLIST.md)
+- [Phase 0 close-out](docs/architecture/phase-0-closeout.md)
+- [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
 - [Architecture design specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
 - [Standards references](docs/standards/references.md)
 - [Interoperability matrix](docs/architecture/interoperability-matrix.md)
