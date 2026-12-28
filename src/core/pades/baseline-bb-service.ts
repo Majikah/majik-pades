@@ -1674,7 +1674,7 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
   if (!Number.isSafeInteger(timeoutMs) || (timeoutMs as number) < 100 || (timeoutMs as number) > SECURITY_LIMITS.maxTsaTimeoutMs || !Number.isSafeInteger(maxAttempts) || (maxAttempts as number) < 1 || (maxAttempts as number) > 3) {
     throw new RangeError("PAdES B-T timeout and retry settings exceed supported bounds.");
   }
-  if (value.policyOid !== undefined && (typeof value.policyOid !== "string" || value.policyOid.length > 256 || !/^(?:0|1|2)(?:\.(?:0|[1-9][0-9]*))+$/.test(value.policyOid))) {
+  if (value.policyOid !== undefined && (typeof value.policyOid !== "string" || value.policyOid.length > 256 || !isValidObjectIdentifier(value.policyOid))) {
     throw new TypeError("TSA policy OID must be a bounded dotted-decimal object identifier.");
   }
   if (value.nonce !== undefined && (!(value.nonce instanceof Uint8Array) || value.nonce.length === 0 || value.nonce.length > 32)) {
@@ -1991,7 +1991,7 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
       if (typeof use !== "function") {
         throw new TypeError("KeyProvider private-key callback must be a function.");
       }
-      return withPrivateKey(reference, async (privateKey) => {
+      return withPrivateKey(reference, async (privateKey: Uint8Array): Promise<T> => {
         if (!(privateKey instanceof Uint8Array) || privateKey.length === 0 || privateKey.length > SECURITY_LIMITS.maxAsn1Bytes) {
           throw new RangeError("KeyProvider returned invalid or oversized private-key bytes.");
         }
