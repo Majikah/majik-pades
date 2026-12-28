@@ -17,6 +17,12 @@ import { SECURITY_LIMITS } from "../../core/security/limits.js";
 import { createPAdESSignOptions } from "../../core/utils/constructors.js";
 import { normalizeToBytes, type FileLike } from "../../core/utils/file.js";
 import { NodeX509CertificateProvider } from "../../core/certificate/x509-provider.js";
+import {
+  createPAdESCertificateSigningRequest,
+  type PAdESCertificateSigningRequest,
+  type PAdESCertificateSigningRequestOptions,
+} from "../../core/certificate/certificate-request.js";
+import { createPAdESHybridSigner } from "../../core/pades/hybrid-signer.js";
 import type { CertificateProvider } from "../../core/certificate/certificate-provider.js";
 import type { PdfBackend } from "../../core/pdf/pdf-backend.js";
 import { PAdESBaselineService } from "../../core/pades/baseline-bb-service.js";
@@ -32,6 +38,8 @@ import type {
   PAdESVerificationReport,
   PAdESHybridSignOptions,
   PAdESHybridSignResult,
+  PAdESHybridSigner,
+  PAdESHybridSignerOptions,
   PAdESHybridVerifyOptions,
   PAdESHybridVerificationReport,
 } from "./types.js";
@@ -196,22 +204,41 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
   }
 
   /** Create serial Ed25519 + ML-DSA-65 signatures using a direct MajikKey account. */
+  async createCertificateSigningRequest(
+    account: MajikKey,
+    options: PAdESCertificateSigningRequestOptions,
+  ): Promise<PAdESCertificateSigningRequest> {
+    return createPAdESCertificateSigningRequest(account, options);
+  }
+
+  /** Bind two issued component certificates to an unlocked account for reuse across signing calls. */
+  async signerFromKey(
+    account: MajikKey,
+    options: PAdESHybridSignerOptions,
+  ): Promise<PAdESHybridSigner> {
+    return createPAdESHybridSigner(account, options, this.#certificateProvider);
+  }
+
+  /** Sign a hybrid PDF using either the account plus certs or a pre-bound signer handle. */
   async signHybrid(
     document: FileLike,
-    account: MajikKey,
+    signerOrAccount: MajikKey | PAdESHybridSigner,
     options: PAdESHybridSignOptions,
   ): Promise<PAdESHybridSignResult> {
-    if (!(account instanceof MajikKey)) {
-      throw new TypeError("PAdES hybrid signing requires a MajikKey account instance.");
+    if (signerOrAccount instanceof MajikKey) {
+      if (signerOrAccount.isLocked) {
+        throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
+      }
+      // Fail before loading the PDF backend or reading certificate bytes.
+      new MajikKeyAdapter(signerOrAccount).hybridReferences();
+      if (options.certificates === undefined) {
+        throw new TypeError("Pass both matching certificates when signing with a MajikKey account.");
+      }
+    } else if (options.certificates !== undefined) {
+      throw new TypeError("Do not pass certificates again when signing with a PAdESHybridSigner.");
     }
-    if (account.isLocked) {
-      throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
-    }
-    // The required hybrid slots are stable in the current Majik Key registry.
-    // Validate both key/handler/CMS mappings before loading the PDF backend.
-    new MajikKeyAdapter(account).hybridReferences();
 
-    return (await this.#hybridService()).sign(document, account, options);
+    return (await this.#hybridService()).sign(document, signerOrAccount, options);
   }
 
   /** Verify both named component signatures in any supported FileLike input. */

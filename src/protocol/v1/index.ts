@@ -11,6 +11,8 @@ export type {
   PAdESVerificationReport,
   PAdESHybridSignOptions,
   PAdESHybridSignResult,
+  PAdESHybridSigner,
+  PAdESHybridSignerOptions,
   PAdESHybridVerifyOptions,
   PAdESHybridVerificationReport,
   FileLike,

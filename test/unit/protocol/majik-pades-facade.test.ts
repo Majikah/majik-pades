@@ -47,6 +47,8 @@ describe("MajikPAdES facade", () => {
     expect(MajikPAdES.sign).toBeTypeOf("function");
     expect(MajikPAdES.verify).toBeTypeOf("function");
     expect(MajikPAdES.signHybrid).toBeTypeOf("function");
+    expect(MajikPAdES.createCertificateSigningRequest).toBeTypeOf("function");
+    expect(MajikPAdES.signerFromKey).toBeTypeOf("function");
     expect(MajikPAdES.verifyHybrid).toBeTypeOf("function");
   });
 

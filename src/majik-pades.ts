@@ -1,5 +1,9 @@
 import type { MajikKey } from "@majikah/majik-key";
 import type { FileLike } from "@majikah/majik-signature";
+import type {
+  PAdESCertificateSigningRequest,
+  PAdESCertificateSigningRequestOptions,
+} from "./core/certificate/certificate-request.js";
 import { MAJIK_PADES_PROTOCOL_VERSION } from "./core/constants.js";
 import { ProtocolHandlerRegistry } from "./protocol/protocol-registry.js";
 import type { PAdESProtocolHandler } from "./protocol/protocol-handler.js";
@@ -13,6 +17,8 @@ import type {
   PAdESHybridSignResult,
   PAdESHybridVerifyOptions,
   PAdESHybridVerificationReport,
+  PAdESHybridSigner,
+  PAdESHybridSignerOptions,
 } from "./protocol/v1/types.js";
 
 /** Default immutable protocol registry. */
@@ -62,12 +68,27 @@ export class MajikPAdES {
   }
 
   /** Create the explicit serial Ed25519 + ML-DSA-65 workflow from one MajikKey account. */
+  static createCertificateSigningRequest(
+    account: MajikKey,
+    options: PAdESCertificateSigningRequestOptions,
+  ): Promise<PAdESCertificateSigningRequest> {
+    return new MajikPAdES().createCertificateSigningRequest(account, options);
+  }
+
+  /** Bind CA-issued component certificates to the account without exporting private-key bytes. */
+  static signerFromKey(
+    account: MajikKey,
+    options: PAdESHybridSignerOptions,
+  ): Promise<PAdESHybridSigner> {
+    return new MajikPAdES().signerFromKey(account, options);
+  }
+
   static signHybrid(
     document: FileLike,
-    account: MajikKey,
+    signerOrAccount: MajikKey | PAdESHybridSigner,
     options: PAdESHybridSignOptions,
   ): Promise<PAdESHybridSignResult> {
-    return new MajikPAdES().signHybrid(document, account, options);
+    return new MajikPAdES().signHybrid(document, signerOrAccount, options);
   }
 
   /** Verify both required component signatures of a MajikPAdES hybrid document. */
@@ -95,10 +116,36 @@ export class MajikPAdES {
     return this.#handler.verify(document, options);
   }
 
-  /** Delegate serial Ed25519 + ML-DSA-65 signing to the selected protocol handler. */
+  createCertificateSigningRequest(
+    account: MajikKey,
+    options: PAdESCertificateSigningRequestOptions,
+  ): Promise<PAdESCertificateSigningRequest> {
+    const createRequest = this.#handler.createCertificateSigningRequest;
+    if (!createRequest) {
+      return Promise.reject(
+        new Error("The selected PAdES protocol handler does not support PKCS#10 requests."),
+      );
+    }
+    return createRequest.call(this.#handler, account, options);
+  }
+
+  signerFromKey(
+    account: MajikKey,
+    options: PAdESHybridSignerOptions,
+  ): Promise<PAdESHybridSigner> {
+    const signerFromKey = this.#handler.signerFromKey;
+    if (!signerFromKey) {
+      return Promise.reject(
+        new Error("The selected PAdES protocol handler does not support hybrid signer creation."),
+      );
+    }
+    return signerFromKey.call(this.#handler, account, options);
+  }
+
+  /** Delegate hybrid signing using an account or a pre-bound signer handle. */
   signHybrid(
     document: FileLike,
-    account: MajikKey,
+    signerOrAccount: MajikKey | PAdESHybridSigner,
     options: PAdESHybridSignOptions,
   ): Promise<PAdESHybridSignResult> {
     const signHybrid = this.#handler.signHybrid;
@@ -107,7 +154,7 @@ export class MajikPAdES {
         new Error("The selected PAdES protocol handler does not support hybrid signing."),
       );
     }
-    return signHybrid.call(this.#handler, document, account, options);
+    return signHybrid.call(this.#handler, document, signerOrAccount, options);
   }
 
   /** Delegate verification of both required hybrid component signatures. */

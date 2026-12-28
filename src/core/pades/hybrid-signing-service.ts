@@ -1,8 +1,7 @@
 import { KeyId, MajikKey } from "@majikah/majik-key";
 import { SIGNATURE_HANDLER_REGISTRY } from "@majikah/majik-signature";
 import type { SignatureHandler } from "@majikah/majik-signature";
-import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
-import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
+import { createPAdESHybridSigner } from "./hybrid-signer.js";
 import type { Asn1Codec } from "../asn1/codec.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
@@ -28,6 +27,7 @@ import type {
   PAdESHybridVerificationReport,
   PAdESBaselineSignOptions,
   PAdESSigner,
+  PAdESHybridSigner,
   PAdESVerificationReport,
 } from "../../protocol/v1/types.js";
 
@@ -73,9 +73,7 @@ function readHybridComponentOptions(input: unknown): PAdESBaselineSignOptions {
   });
 }
 
-async function readHybridCertificates(
-  input: unknown,
-): Promise<Readonly<{ ed25519: Uint8Array; mlDsa65: Uint8Array }>> {
+>> {
   const values = readPlainDataRecord(
     input,
     ["ed25519", "mlDsa65"],
@@ -94,7 +92,7 @@ async function readHybridCertificates(
   if (ed25519.length === 0 || mlDsa65.length === 0) {
     throw new TypeError("Both hybrid signer certificates must be non-empty DER values.");
   }
-  return Object.freeze({ ed25519, mlDsa65 });
+  return Object.freeze({ ed25519, mlDsa65, assertUnlocked });
 }
 
 function createVerificationProvider(keyId: string): SignatureProvider {
@@ -150,6 +148,81 @@ function readHybridOptions(input: unknown): Readonly<Record<string, unknown>> {
     ],
     "Hybrid PAdES options",
   );
+}
+
+
+/** Validate the externally supplied, account-bound hybrid signer capability. */
+function readHybridSigner(input: unknown): PAdESHybridSigner {
+  const values = readPlainDataRecord(
+    input,
+    ["ed25519", "mlDsa65", "assertUnlocked"],
+    "PAdES hybrid signer",
+  );
+
+  function readComponent(
+    inputValue: unknown,
+    expectedKeyId: string,
+  ): PAdESSigner {
+    const value = readPlainDataRecord(
+      inputValue,
+      ["certificate", "provider", "keyReference", "keyProvider"],
+      "PAdES hybrid signer component",
+    );
+    const certificate = value.certificate;
+    const provider = value.provider as PAdESSigner["provider"];
+    const keyProvider = value.keyProvider as PAdESSigner["keyProvider"];
+    const reference = readPlainDataRecord(
+      value.keyReference,
+      ["id", "keyId"],
+      "PAdES hybrid signer key reference",
+    );
+    if (
+      !(certificate instanceof Uint8Array) ||
+      certificate.length === 0 ||
+      !provider ||
+      typeof provider.sign !== "function" ||
+      typeof provider.verify !== "function" ||
+      !provider.algorithm ||
+      typeof provider.algorithm.oid !== "string" ||
+      !keyProvider ||
+      typeof keyProvider.getPublicKey !== "function" ||
+      typeof keyProvider.withPrivateKey !== "function" ||
+      typeof reference.id !== "string" ||
+      reference.id.length === 0 ||
+      reference.keyId !== expectedKeyId
+    ) {
+      throw new TypeError(
+        "PAdES hybrid signer component is malformed or has the wrong Majik Key slot.",
+      );
+    }
+    return Object.freeze({
+      certificate: new Uint8Array(certificate),
+      provider,
+      keyReference: Object.freeze({
+        id: reference.id,
+        keyId: reference.keyId,
+      }),
+      keyProvider,
+    });
+  }
+
+  if (typeof values.assertUnlocked !== "function") {
+    throw new TypeError("PAdES hybrid signer must expose its account lock-state check.");
+  }
+  const assertUnlocked = values.assertUnlocked as () => void;
+  assertUnlocked();
+
+  const ed25519 = readComponent(values.ed25519, KeyId.ED25519);
+  const mlDsa65 = readComponent(values.mlDsa65, KeyId.ML_DSA_65);
+  if (
+    ed25519.keyReference.id !== mlDsa65.keyReference.id ||
+    ed25519.keyProvider !== mlDsa65.keyProvider
+  ) {
+    throw new TypeError(
+      "Both PAdES hybrid signer components must be bound to the same Majik Key account.",
+    );
+  }
+  return Object.freeze({ ed25519, mlDsa65, assertUnlocked });
 }
 
 function combineOverall(
@@ -211,6 +284,7 @@ export interface PAdESHybridSigningServiceOptions {
  */
 export class PAdESHybridSigningService {
   readonly #baseline: PAdESBaselineService;
+  readonly #certificates: CertificateProvider;
 
   /**
    * @param pdf Incremental PDF backend.
@@ -222,6 +296,7 @@ export class PAdESHybridSigningService {
     certificates: CertificateProvider,
     options: PAdESHybridSigningServiceOptions = {},
   ) {
+    this.#certificates = certificates;
     this.#baseline = createHybridPAdESBaselineService(
       pdf,
       certificates,
@@ -243,21 +318,12 @@ export class PAdESHybridSigningService {
    */
   async sign(
     inputDocument: FileLike,
-    account: MajikKey,
+    signerOrAccount: MajikKey | PAdESHybridSigner,
     options: PAdESHybridSignOptions,
   ): Promise<PAdESHybridSignResult> {
-    if (!(account instanceof MajikKey)) {
-      throw new TypeError("PAdES hybrid signing requires a MajikKey account instance.");
-    }
-    if (account.isLocked) {
-      throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
-    }
-
     const safeOptions = readHybridOptions(options);
-    if (!safeOptions.certificates || !safeOptions.ed25519 || !safeOptions.mlDsa65) {
-      throw new TypeError(
-        "PAdES hybrid signing requires two signer certificates and two component option sets.",
-      );
+    if (!safeOptions.ed25519 || !safeOptions.mlDsa65) {
+      throw new TypeError("PAdES hybrid signing requires both component option sets.");
     }
     const edOptions: PAdESBaselineSignOptions =
       readHybridComponentOptions(safeOptions.ed25519);
@@ -281,45 +347,46 @@ export class PAdESHybridSigningService {
       );
     }
 
-    const allowExperimental =
-      edOptions.allowExperimentalAlgorithms === true &&
-      mlOptions.allowExperimentalAlgorithms === true;
-    const keyProvider = new MajikKeyAdapter(account);
-    const references = keyProvider.hybridReferences(allowExperimental);
+    let signer: PAdESHybridSigner;
+    if (signerOrAccount instanceof MajikKey) {
+      if (signerOrAccount.isLocked) {
+        throw new Error("MajikKey is locked. Unlock it before PAdES hybrid signing.");
+      }
+      if (safeOptions.certificates === undefined) {
+        throw new TypeError(
+          "Pass both matching certificates when signing with a MajikKey account.",
+        );
+      }
+      signer = await createPAdESHybridSigner(
+        signerOrAccount,
+        { certificates: safeOptions.certificates as PAdESHybridSignOptions["certificates"] & {} },
+        this.#certificates,
+      );
+    } else {
+      if (safeOptions.certificates !== undefined) {
+        throw new TypeError(
+          "Do not pass certificates again when signing with a PAdESHybridSigner.",
+        );
+      }
+      signer = readHybridSigner(signerOrAccount);
+    }
 
-    const [document, certificates] = await Promise.all([
-      normalizeToBytes(inputDocument, SECURITY_LIMITS.maxPdfDocumentBytes),
-      readHybridCertificates(safeOptions.certificates),
-    ]);
+    const document = await normalizeToBytes(
+      inputDocument,
+      SECURITY_LIMITS.maxPdfDocumentBytes,
+    );
     if (document.length === 0) {
       throw new TypeError("PDF document must be non-empty.");
     }
 
-    const signatures = new MajikSignatureAdapter(
-      keyProvider,
-      ALGORITHM_IDENTIFIER_REGISTRY,
-    );
-    const ed25519Signer: PAdESSigner = Object.freeze({
-      certificate: new Uint8Array(certificates.ed25519),
-      provider: signatures.require(KeyId.ED25519),
-      keyReference: references.ed25519,
-      keyProvider,
-    });
-    const mlDsa65Signer: PAdESSigner = Object.freeze({
-      certificate: new Uint8Array(certificates.mlDsa65),
-      provider: signatures.require(KeyId.ML_DSA_65),
-      keyReference: references.mlDsa65,
-      keyProvider,
-    });
-
     const ed25519Result = await this.#baseline.sign(
       document,
-      ed25519Signer,
+      signer.ed25519,
       edOptions,
     );
     const mlDsa65Result = await this.#baseline.sign(
       ed25519Result.document,
-      mlDsa65Signer,
+      signer.mlDsa65,
       mlOptions,
     );
 

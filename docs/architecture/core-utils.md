@@ -13,7 +13,7 @@ A rule or algorithm has one canonical implementation. Public utilities delegate 
 | PDF signature dictionary, fields, ByteRange and revisions | src/core/pdf |
 | PAdES profiles and baseline conformance | src/core/pades |
 | Algorithm and signer provider resolution | src/core/crypto and adapters |
-| Certificate, trust and revocation evaluation | src/core/certificate |
+| Certificate parsing, PKCS#10 proof-of-possession requests, trust and revocation evaluation | src/core/certificate |
 | Timestamp tokens and timestamp validation | src/core/timestamp |
 | DSS/VRI and archival evidence | src/core/dss |
 | Verification results and integrity analysis | src/core/validation |
@@ -55,7 +55,7 @@ Upgrade planning is available now because the B-B/B-T/B-LT/B-LTA level transitio
 
 ## Purity and effect boundaries
 
-Utilities should be deterministic for equivalent explicit inputs, avoid mutating caller-owned values, and never acquire implicit ambient context. They must not:
+Utilities should be deterministic for equivalent explicit inputs, avoid mutating caller-owned values, and never acquire implicit ambient context. CSR creation is intentionally not part of this pure utility barrel: it is an explicit key-backed certificate service operation that requires an unlocked Majik Key account and signs a PKCS#10 request. They must not:
 
 - retrieve, unlock, persist, or use private keys;
 - sign or verify by reaching into a key store;
