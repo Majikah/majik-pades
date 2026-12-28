@@ -11,6 +11,22 @@ export function createSigningKeyReference(
     throw new TypeError("Signing key identifier must be non-empty.");
   return Object.freeze({ id, keyId });
 }
+/**
+ * Validate an untrusted value as a PDF signature rectangle.
+ *
+ * Array.isArray alone narrows to any[]; this predicate verifies each element
+ * and restores the exact four-number tuple type before it reaches the caller.
+ */
+function isPdfSignatureRect(
+  value: unknown,
+): value is readonly [number, number, number, number] {
+  if (!Array.isArray(value) || value.length !== 4) return false;
+  return value.every(
+    (coordinate: unknown): coordinate is number =>
+      typeof coordinate === "number" && Number.isFinite(coordinate),
+  );
+}
+
 /** Validate and snapshot an immutable visible-signature field specification. */
 export function createPdfSignatureFieldOptions(
   input: PdfSignatureFieldOptions,
@@ -23,16 +39,12 @@ export function createPdfSignatureFieldOptions(
     throw new RangeError(
       "Signature field page must be a non-negative integer.",
     );
-  if (
-    !Array.isArray(input.rect) ||
-    input.rect.length !== 4 ||
-    !input.rect.every(Number.isFinite)
-  )
+  if (!isPdfSignatureRect(input.rect))
     throw new TypeError(
       "Signature field rect must contain four finite coordinates.",
     );
   const [x1, y1, x2, y2] = input.rect;
-  if (x2! <= x1! || y2! <= y1!)
+  if (x2 <= x1 || y2 <= y1)
     throw new RangeError(
       "Signature field rect must have positive width and height.",
     );
@@ -46,11 +58,6 @@ export function createPdfSignatureFieldOptions(
   }
   return Object.freeze({
     ...input,
-    rect: Object.freeze([x1!, y1!, x2!, y2!] as [
-      number,
-      number,
-      number,
-      number,
-    ]),
+    rect: Object.freeze([x1, y1, x2, y2] as const),
   });
 }
