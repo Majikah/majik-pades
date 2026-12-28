@@ -36,6 +36,7 @@ This checklist tracks implementation and conformance. A checked item must have a
 - [x] Implement Majik Key adapter without caching private bytes; temporary operation copies are zeroized (PR #5).
 - [x] Define standards AlgorithmIdentifier/OID and digest registries without duplicating Majik Key's key catalogue (PR #5).
 - [x] Add fail-closed unknown-algorithm and exact unsupported-parameter behavior; experimental keys require explicit opt-in (PR #5).
+- [x] Establish mandatory strong typing: reject explicit/inferred any, enforce noImplicitAny, and typecheck source plus tests (PR #5).
 - [ ] Select PDF backend through an executed incremental-update spike proving byte-for-byte prior-revision preservation.
 - [ ] Select ASN.1 codec through executed canonical-DER and bounded-BER test vectors.
 
@@ -44,10 +45,11 @@ This checklist tracks implementation and conformance. A checked item must have a
 The following checks were authored but have not been executed in the source-authoring environment:
 
 - [ ] Install dependencies and capture the package-manager lockfile.
-- [ ] Run npm run typecheck.
+- [ ] Run npm run type-safety and npm run typecheck; both now cover src/ and test/.
 - [ ] Run npm test, including unit and adapter integration tests.
 - [ ] Run npm run build and inspect generated declarations.
 - [ ] Run npm run package:smoke for root, ./profiles, and ./utils exports.
+- [ ] Run npm run check as the aggregate strong-typing, typecheck, test, and build gate.
 - [ ] Execute the PDF backend spike and record fixture hashes/results.
 - [ ] Execute the ASN.1 codec spike and record vector results/limits.
 

@@ -4,7 +4,7 @@ import type {SignatureHandler,SignatureHandlerRegistry} from "@majikah/majik-sig
 import {createSigningCapabilityResolver,type AlgorithmPolicy} from "../../../src/core/crypto/capability-resolver.js";
 import {ALGORITHM_IDENTIFIER_REGISTRY,AlgorithmIdentifierRegistry,type AlgorithmMapping} from "../../../src/core/crypto/algorithm-registry.js";
 import {PADES_CRYPTOGRAPHIC_POLICY_EDITION,PADES_STANDARD_EDITION} from "../../../src/core/constants.js";
-import type {KeyProvider} from "../../../src/core/crypto/key-provider.js";
+import type {KeyProvider,SigningKeyReference} from "../../../src/core/crypto/key-provider.js";
 import type {CertificateProvider} from "../../../src/core/certificate/certificate-provider.js";
 
 const policy:AlgorithmPolicy={
@@ -24,7 +24,12 @@ function fixture(keyId:string,handlerOverride?:SignatureHandler,mappingOverride?
  const definition=KEY_ALGORITHMS[keyId as keyof typeof KEY_ALGORITHMS]!;
  const selected=handlerOverride??handler(keyId);
  const handlers={get:vi.fn((id:string)=>id===keyId?selected:undefined)} as unknown as SignatureHandlerRegistry;
- const keyProvider:KeyProvider={getPublicKey:vi.fn(async()=>new Uint8Array([1,2,3])),withPrivateKey:vi.fn(async(_r,_use)=>undefined as never)};
+ const keyProvider:KeyProvider={
+  getPublicKey:vi.fn(async()=>new Uint8Array([1,2,3])),
+  withPrivateKey:async <T>(_reference:SigningKeyReference,_use:(privateKey:Uint8Array)=>Promise<T>):Promise<T>=>{
+   throw new Error("Private-key access is not used by capability resolution.");
+  }
+ };
  const certificateProvider:CertificateProvider={
   inspect:vi.fn(async()=>({subject:"CN=Test",issuer:"CN=CA",serialNumber:new Uint8Array([1]),notBefore:new Date(0),notAfter:new Date("2100-01-01"),publicKeyAlgorithm:{oid:mappingOverride?.subjectPublicKeyInfoAlgorithm.oid??"1.3.101.112"},publicKey:new Uint8Array([1,2,3]),keyUsage:["digitalSignature"]})),
   matchesPublicKey:vi.fn(async()=>match)

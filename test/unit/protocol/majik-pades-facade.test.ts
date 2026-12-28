@@ -12,7 +12,7 @@ describe("MajikPAdES facade",()=>{
  it("delegates operations through the selected protocol handler",async()=>{
   const custom:PAdESProtocolHandler={
    version:7,
-   sign:vi.fn(async document=>({document,profile:"B-B",signatureFieldName:"S1"})),
+   sign:vi.fn(async (document:Uint8Array)=>({document,profile:"B-B" as const,signatureFieldName:"S1"})),
    verify:vi.fn(async()=>[])
   };
   const facade=new MajikPAdES(7,new ProtocolHandlerRegistry([custom]));

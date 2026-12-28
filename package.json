@@ -31,11 +31,12 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "package:smoke": "npm run build && node scripts/package-smoke.mjs",
-    "check": "npm run typecheck && npm test && npm run build"
+    "type-safety": "node scripts/type-safety-check.mjs",
+    "check": "npm run type-safety && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@majikah/majik-key": "1.4.0",

@@ -14,6 +14,11 @@
 
 - Package name: @majikah/majik-pades; ESM; Node.js 22.12.0 or later.
 - Use strict TypeScript, explicit .js import suffixes in ESM source, declaration output, and JSDoc for all public exports.
+- Strong typing is mandatory across src/ and test/: prohibit explicit any and inferred/implicit any; keep strict true and noImplicitAny true.
+- Type inference is permitted only when it resolves to a specific non-any type. Use unknown plus validation/narrowing for untrusted values.
+- Type every public parameter/result and callback boundary explicitly or through a declared method contract. Reuse types such as SignatureProvider["sign"] for wrapper functions.
+- Enforce the policy with npm run type-safety (TypeScript compiler-API scan) and typecheck both src/ and test/ via tsconfig.typecheck.json; npm run check runs these before tests/build.
+
 - Majik Key and Majik Signature are peer dependencies and development dependencies for integration tests; use public package exports only.
 - Majik Key owns permanent KeyIds, key custody, and algorithm lifecycle metadata; Majik Signature owns signing and verification handlers.
 - Never duplicate Majik Key's supported-algorithm list, reimplement Majik Signature primitives, cache private-key bytes, or silently fall back.
@@ -42,15 +47,15 @@
 
 **Files**
 
-- Create: package.json, tsconfig.json, vitest.config.ts, .gitignore
+- Create: package.json, tsconfig.json, tsconfig.typecheck.json, vitest.config.ts, .gitignore
 - Create: src/index.ts, src/majik-pades.ts
 - Create: test/package/root-exports.test.ts
-- Create: scripts/package-smoke.mjs
+- Create: scripts/package-smoke.mjs and scripts/type-safety-check.mjs
 
 **Interfaces**
 
 - Produces the ESM package root, TypeScript build, declaration output, and test commands consumed by later tasks.
-- Package scripts: build, typecheck, test, test:watch, and package:smoke.
+- Package scripts: build, typecheck, type-safety, check, test, test:watch, and package:smoke.
 - Peer dependencies: @majikah/majik-key (minimum public API 1.4.0) and @majikah/majik-signature (minimum public API 2.3.0); install compatible pinned versions as dev dependencies.
 
 - [ ] Step 1: Write the failing package smoke test. Assert that the built root ESM module imports successfully and exports the MajikPAdES facade shell.
@@ -244,6 +249,7 @@
 Stage 1 is complete only when:
 
 - The package builds as strict ESM for Node.js 22.12.0+ and exports declarations.
+- Explicit and inferred any are rejected across src/ and test/; noImplicitAny remains enabled.
 - The public facade delegates through an immutable protocol registry.
 - The V1 protocol handler is registered and fails explicitly for not-yet-implemented operations.
 - Majik Key and Majik Signature adapters use public exports only and do not retain raw private-key bytes.

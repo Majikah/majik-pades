@@ -10,8 +10,14 @@ export class ProtocolHandlerRegistry {
   for(const handler of handlers){
    if(!handler||!Number.isSafeInteger(handler.version)||handler.version<1)throw new MajikPAdESError("ERR_INVALID_ARGUMENT","Protocol versions must be positive safe integers.");
    if(map.has(handler.version))throw new MajikPAdESError("ERR_DUPLICATE_PROTOCOL","Duplicate PAdES protocol version: "+handler.version);
-   const sign=handler.sign.bind(handler);const verify=handler.verify.bind(handler);
-   map.set(handler.version,Object.freeze({version:handler.version,sign:(document,signer,options)=>sign(document,signer,options),verify:(document,options)=>verify(document,options)}));
+   const sign:PAdESProtocolHandler["sign"]=handler.sign.bind(handler);
+   const verify:PAdESProtocolHandler["verify"]=handler.verify.bind(handler);
+   const snapshot:PAdESProtocolHandler=Object.freeze({
+    version:handler.version,
+    sign,
+    verify
+   });
+   map.set(handler.version,snapshot);
   }
   this.#handlers=map;Object.freeze(this);
  }
