@@ -11,6 +11,7 @@ import {
 } from "../crypto/algorithm-registry.js";
 import {
   algorithmIdentifierMatches,
+  copyAlgorithmIdentifier,
   type AlgorithmIdentifier,
 } from "../crypto/algorithm-identifiers.js";
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
@@ -107,8 +108,8 @@ export class PAdESBaselineService {
     certificates: CertificateProvider,
     options: PAdESBaselineServiceOptions = {},
   ) {
-    this.#pdf = pdf;
-    this.#certificates = certificates;
+    this.#pdf = snapshotPdfBackend(pdf);
+    this.#certificates = snapshotCertificateProvider(certificates);
     this.#codec = options.codec ?? strictAsn1Codec;
     this.#now = options.now ?? (() => new Date());
     this.#algorithmIdentifiers =
@@ -140,7 +141,9 @@ export class PAdESBaselineService {
       );
     }
     const certificate = new Uint8Array(signer.certificate);
-    const metadata = await this.#certificates.inspect(certificate);
+    const metadata = snapshotCertificateMetadata(
+      await this.#certificates.inspect(certificate),
+    );
     this.#assertCertificateTime(metadata, this.#now());
     if (metadata.isCa === true) {
       throw new TypeError(
@@ -931,7 +934,9 @@ export class PAdESBaselineService {
       }
       const der = this.#codec.encodeDer(value);
       if (!equalBytes(hashSha256(der), expectedHash)) continue;
-      const metadata = await this.#certificates.inspect(der);
+      const metadata = snapshotCertificateMetadata(
+      await this.#certificates.inspect(der),
+    );
       matches.push({ der, metadata });
     }
     return matches.length === 1 ? matches[0] : undefined;
@@ -1184,6 +1189,133 @@ function readDenseDataArray(
   return Object.freeze(values);
 }
 
+function readStableDataProperty(input: object, key: string, label: string): unknown {
+  let current: object | null = input;
+  let depth = 0;
+  try {
+    while (current !== null && depth < 16) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, key);
+      if (descriptor) {
+        if (!("value" in descriptor)) {
+          throw new TypeError(label + " must not be an accessor property.");
+        }
+        return descriptor.value;
+      }
+      current = Object.getPrototypeOf(current) as object | null;
+      depth += 1;
+    }
+  } catch (error: unknown) {
+    if (error instanceof TypeError && error.message.includes("accessor")) throw error;
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  throw new TypeError(label + " is missing a required property.");
+}
+
+function readBoundMethod<T extends (...args: never[]) => unknown>(
+  input: object,
+  key: string,
+  label: string,
+): T {
+  const value = readStableDataProperty(input, key, label);
+  if (typeof value !== "function") {
+    throw new TypeError(label + " must be a function.");
+  }
+  return (value as T).bind(input) as T;
+}
+
+function snapshotPdfBackend(input: PdfBackend): PdfBackend {
+  if (typeof input !== "object" || input === null) {
+    throw new TypeError("A PdfBackend instance is required.");
+  }
+  const inspect = readBoundMethod<PdfBackend["inspect"]>(input, "inspect", "PdfBackend.inspect");
+  const prepare = readBoundMethod<PdfBackend["prepareIncrementalSignature"]>(input, "prepareIncrementalSignature", "PdfBackend.prepareIncrementalSignature");
+  const embed = readBoundMethod<PdfBackend["embedSignature"]>(input, "embedSignature", "PdfBackend.embedSignature");
+  return Object.freeze({ inspect, prepareIncrementalSignature: prepare, embedSignature: embed });
+}
+
+function snapshotCertificateProvider(input: CertificateProvider): CertificateProvider {
+  if (typeof input !== "object" || input === null) {
+    throw new TypeError("A CertificateProvider instance is required.");
+  }
+  const inspect = readBoundMethod<CertificateProvider["inspect"]>(input, "inspect", "CertificateProvider.inspect");
+  const matches = readBoundMethod<CertificateProvider["matchesPublicKey"]>(input, "matchesPublicKey", "CertificateProvider.matchesPublicKey");
+  return Object.freeze({ inspect, matchesPublicKey: matches });
+}
+
+function snapshotCertificateMetadata(input: CertificateMetadata): CertificateMetadata {
+  const value = readPlainDataProperties(
+    input,
+    [
+      "subject", "issuer", "serialNumber", "notBefore", "notAfter",
+      "publicKeyAlgorithm", "publicKey", "keyUsage", "isCa",
+      "issuerNameDer", "subjectKeyIdentifier", "subjectNameDer",
+      "extendedKeyUsage", "extendedKeyUsageCritical",
+    ],
+    "CertificateMetadata",
+  );
+  const boundedText = (candidate: unknown, label: string, maximum: number): string => {
+    if (typeof candidate !== "string" || candidate.length === 0 || candidate.length > maximum || /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/.test(candidate)) {
+      throw new TypeError(label + " must be a bounded string without unsafe control characters.");
+    }
+    return candidate;
+  };
+  const copyBytes = (candidate: unknown, label: string, maximum: number, required: boolean): Uint8Array | undefined => {
+    if (candidate === undefined && !required) return undefined;
+    if (!(candidate instanceof Uint8Array) || candidate.length === 0 || candidate.length > maximum) {
+      throw new RangeError(label + " must be non-empty byte data within its size limit.");
+    }
+    return new Uint8Array(candidate);
+  };
+  const date = (candidate: unknown, label: string): Date => {
+    if (!(candidate instanceof Date) || !Number.isFinite(candidate.getTime())) {
+      throw new TypeError(label + " must be a valid Date.");
+    }
+    return new Date(candidate.getTime());
+  };
+  const notBefore = date(value.notBefore, "Certificate notBefore");
+  const notAfter = date(value.notAfter, "Certificate notAfter");
+  if (notAfter.getTime() <= notBefore.getTime()) {
+    throw new RangeError("Certificate validity interval is empty or inverted.");
+  }
+  const serialNumber = copyBytes(value.serialNumber, "Certificate serialNumber", 128, true)!;
+  const publicKey = copyBytes(value.publicKey, "Certificate publicKey", SECURITY_LIMITS.maxAsn1Bytes, true)!;
+  const publicKeyAlgorithmRecord = readPlainDataProperties(value.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo AlgorithmIdentifier");
+  if (typeof publicKeyAlgorithmRecord.oid !== "string" || (publicKeyAlgorithmRecord.parameters !== undefined && !(publicKeyAlgorithmRecord.parameters instanceof Uint8Array))) {
+    throw new TypeError("Certificate publicKeyAlgorithm is malformed.");
+  }
+  const publicKeyAlgorithm = copyAlgorithmIdentifier({
+    oid: publicKeyAlgorithmRecord.oid,
+    ...(publicKeyAlgorithmRecord.parameters === undefined ? {} : { parameters: new Uint8Array(publicKeyAlgorithmRecord.parameters as Uint8Array) }),
+  });
+  const usages = readDenseDataArray(value.keyUsage, "Certificate keyUsage", 32, true)!;
+  const keyUsage = Object.freeze(usages.map((candidate: unknown) => boundedText(candidate, "Certificate keyUsage entry", 64)));
+  const extended = readDenseDataArray(value.extendedKeyUsage, "Certificate extendedKeyUsage", 64, false);
+  const extendedKeyUsage = extended === undefined
+    ? undefined
+    : Object.freeze(extended.map((candidate: unknown) => boundedText(candidate, "Certificate extendedKeyUsage OID", 256)));
+  if (value.isCa !== undefined && typeof value.isCa !== "boolean") {
+    throw new TypeError("Certificate isCa must be a boolean when present.");
+  }
+  if (value.extendedKeyUsageCritical !== undefined && typeof value.extendedKeyUsageCritical !== "boolean") {
+    throw new TypeError("Certificate extendedKeyUsageCritical must be a boolean when present.");
+  }
+  return Object.freeze({
+    subject: boundedText(value.subject, "Certificate subject", 4096),
+    issuer: boundedText(value.issuer, "Certificate issuer", 4096),
+    serialNumber,
+    notBefore,
+    notAfter,
+    publicKeyAlgorithm,
+    publicKey,
+    keyUsage,
+    ...(value.isCa === undefined ? {} : { isCa: value.isCa }),
+    ...(value.issuerNameDer === undefined ? {} : { issuerNameDer: copyBytes(value.issuerNameDer, "Certificate issuerNameDer", 1024 * 1024, true)! }),
+    ...(value.subjectKeyIdentifier === undefined ? {} : { subjectKeyIdentifier: copyBytes(value.subjectKeyIdentifier, "Certificate subjectKeyIdentifier", 1024, true)! }),
+    ...(value.subjectNameDer === undefined ? {} : { subjectNameDer: copyBytes(value.subjectNameDer, "Certificate subjectNameDer", 1024 * 1024, true)! }),
+    ...(extendedKeyUsage === undefined ? {} : { extendedKeyUsage }),
+    ...(value.extendedKeyUsageCritical === undefined ? {} : { extendedKeyUsageCritical: value.extendedKeyUsageCritical }),
+  });
+}
 function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
   const value = readPlainDataProperties(
     input,
