@@ -306,6 +306,24 @@ A release must not claim a PAdES level unless every applicable normative require
 - [x] Author purity, non-mutation, malformed-input and export-resolution regression tests (PR #5; execution pending).
 - [x] Export ./profiles from dist/core/pades/profiles and ./utils from dist/core/utils/index with matching declaration targets (PR #5; package smoke pending).
 
+## Public API, FileLike, and DRY consolidation
+
+**Source status:** Implemented in the API simplification branch for review. This does not close the independent runtime, security, or interoperability gates.
+
+- [x] Expose static and instance MajikPAdES.sign() / verify() facade methods.
+- [x] Accept the exact Majik Signature FileLike input type and normalize inputs into bounded, detached bytes.
+- [x] Accept an unlocked MajikKey account directly for high-level signing; keep low-level PAdESSigner injection at the service boundary.
+- [x] Resolve standard signing keys through Majik Key lifecycle status, Majik Signature handler registry, CMS/X.509 mapping, certificate/public-key binding, PAdES profile, and ETSI policy.
+- [x] Reject locked accounts, unavailable/unsupported algorithms, invalid key/certificate pairing, and unsupported profile requests without fallback.
+- [x] Accept MajikKey directly for the paired Ed25519 + ML-DSA-65 workflow; require both key slots and matching certificates.
+- [x] Move repeated security-sensitive record/array readers, byte comparison, PDF Contents padding, and diagnostic formatting into shared src/core helpers.
+- [x] Expand src/core/utils/index.ts with FileLike normalization, public option constructors, CMS/PDF payload delegates, CMS parsing/validation aliases, snapshot inspection, and pure upgrade planning.
+- [x] Keep utility helpers delegating to canonical core-domain implementations; do not duplicate ASN.1/CMS/PDF/profile logic.
+- [x] Add regression tests for FileLike inputs, option validation, direct MajikKey signing, locked-account rejection, and missing hybrid keys.
+- [ ] Run npm run type-safety, npm run typecheck, npm test, npm run build, npm run package:smoke, and npm run check on the branch.
+- [ ] Resolve every local execution failure and record exact command output.
+- [ ] Run real-PDF incremental-signature tests and independent PAdES/PKI interoperability validation.
+
 ## Cross-platform interoperability — required across Stages 2–8
 
 - [ ] Execute the version-pinned compatibility matrix against Adobe Acrobat / Reader desktop.

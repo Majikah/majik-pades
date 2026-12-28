@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Phases 0–5 source implementations merged; Phase 6 B-LTA source implementation submitted for review; clean runtime, real PKI/PDF, parser-security, and independent-validator evidence remain pending  
+**Project stage:** Phases 0–7 source implementations merged; runtime, real PKI/PDF, parser-security, and independent-validator evidence remain pending. The pre-release account-first API and DRY utility consolidation is under review.  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -19,7 +19,9 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 | Profile evaluation | One shared edition-aware conformance engine for signing preflight, verification, inspection, and upgrade planning |
 | Utility facade | Pure convenience functions in src/core/utils/index.ts, delegating to canonical src/core domain implementations |
 | Platform interoperability | Bidirectional, version-pinned testing with Adobe Acrobat/Reader, LibreOffice, and an independent ETSI-focused validator; separately measure container, algorithm, and profile compatibility |
-| Key custody | Reuse @majikah/majik-key |
+| Key custody | Reuse @majikah/majik-key; high-level facade accepts the unlocked MajikKey account directly |
+| High-level facade | MajikPAdES.sign(FileLike, MajikKey, options) and verify(FileLike, options); low-level service contracts remain available for custom providers |
+| File inputs | Reuse Majik Signature's exact FileLike type and normalize to bounded detached bytes before PDF/PKI work |
 | Signing payload | PDF ByteRange digest placed into CMS signed attributes; sign the DER signed-attributes SET |
 | Native Majik payload | Never use it as the PAdES signing input |
 | PDF signature encoding | ISO 32000 signature dictionary with DER CMS/CAdES SignedData |
@@ -296,6 +298,16 @@ Majik Key owns the permanent key/algorithm namespace and lifecycle status. Majik
 
 The src/core/utils/index.ts barrel is a pure convenience layer over canonical domain modules. It does not own PDF/CMS/ASN.1 logic and cannot perform filesystem, network, key-store, signing, or TSA/OCSP/CRL operations. The package subpaths are ./profiles to dist/core/pades/profiles.js with declarations at dist/core/pades/profiles.d.ts, and ./utils to dist/core/utils/index.js with declarations at dist/core/utils/index.d.ts. The earlier planned top-level src/utils/ directory is superseded by the canonical src/core/utils/ tree.
 
+
+## Public API and shared utility boundary
+
+The common application entry point follows Majik Signature's static and instance facade convention. Standard signing accepts a FileLike input, an unlocked MajikKey account, and a request containing the end-entity certificate and PDF signature-field options. MajikPAdES chooses only a key that passes the Majik Key lifecycle registry, a matching Majik Signature handler, the CMS/X.509 mapping, certificate binding, the selected PAdES profile, and the applicable ETSI policy. No unsupported algorithm fallback is permitted.
+
+The optional paired Ed25519 + ML-DSA-65 orchestration also accepts the MajikKey account directly. It requires both standalone slots and two matching certificates, and preserves the one-CMS-SignerInfo-per-PDF-signature model by appending two ordinary PAdES signatures in separate incremental revisions. It is not an RFC 10073 composite algorithm.
+
+src/core/utils/index.ts is the only public utility barrel. Shared option constructors, byte/file normalization, parsers, payload delegates, inspection summaries, and upgrade planning call or re-export their canonical core-domain implementations. Shared untrusted-record readers and repeated validation primitives are owned under src/core/security, src/core/pdf, and src/core/utils. The utility layer does not perform key-store access, signing, trust discovery, network requests, or PDF revision mutation.
+
+Migration helpers are introduced only when a concrete versioned configuration or unsigned request schema exists. They must never rewrite historical signed PDF bytes.
 
 ## Phase 8 — Security hardening and release closure
 

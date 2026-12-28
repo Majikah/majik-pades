@@ -8,7 +8,9 @@ The library reuses the public low-level signing and verification primitives from
 
 ## Project status
 
-**Phases 0–6 source implementations are merged, including B-LTA in [PR #10](https://github.com/Majikah/majik-pades/pull/10). Phase 7's MajikPAdES-only hybrid implementation is merged in [PR #12](https://github.com/Majikah/majik-pades/pull/12), with post-merge hybrid integration coverage and verification hardening in [PR #13](https://github.com/Majikah/majik-pades/pull/13). It uses one unlocked Majik Key account containing both `KeyId.ED25519` and `KeyId.ML_DSA_65`, and creates two ordinary PAdES signatures in separate incremental revisions (Ed25519 first, ML-DSA-65 second), each with one CMS SignerInfo and its own matching X.509 certificate. This is an orchestration profile over standalone algorithms, not an RFC 10073 composite algorithm or a new ETSI baseline level. No changes or unpublished dependencies are required in Majik Key or Majik Signature. Phase 8 security-hardening source and adversarial tests are being consolidated; runtime checks, clean package smoke, fuzzing, real PDFs/credentials, RFC 9882 vectors, live TSA/OCSP/CRL validation, and independent validator evidence remain release gates.**
+**Phases 0–7 have source implementations merged.** The B-B, B-T, B-LT, and B-LTA workflows and the paired Ed25519 + ML-DSA-65 workflow are present in source. The paired workflow uses one unlocked Majik Key account with both KeyId.ED25519 and KeyId.ML_DSA_65, and appends two ordinary PAdES signatures in separate incremental revisions, each with one CMS SignerInfo and its own matching X.509 certificate. This is not an RFC 10073 composite algorithm or a new ETSI baseline level.
+
+The current API-consolidation work adds a Majik Signature-style MajikPAdES.sign() entry point, direct MajikKey account inputs, FileLike normalization, and a single DRY utility barrel. It does not change the underlying CMS/PDF signing rules or relax key/certificate/trust checks. Source and regression tests are being submitted for review; the branch's full test/build/package-smoke suite has not been executed. Phase 8 parser isolation, fuzzing, real PDFs/credentials, RFC 9882 vectors, live TSA/OCSP/CRL validation, and independent validator evidence remain release gates.
 
 The repository contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver and pure utility exports. Phase 2 adds a bounded first-party ASN.1 codec, typed first-party CMS structures and attributes, strict ByteRange utilities, and a LibPDF parser/writer adapter that is installed as a direct dependency and loaded lazily when used.
 
@@ -47,6 +49,7 @@ See:
 - [Interoperability matrix](docs/architecture/interoperability-matrix.md)
 - [PAdES profiles and algorithm capability policy](docs/architecture/profile-model-and-algorithm-policy.md)
 - [Core utilities architecture](docs/architecture/core-utils.md)
+- [API simplification and DRY refactor status](docs/architecture/api-simplification-status.md)
 - [Platform interoperability strategy](docs/architecture/platform-interoperability.md)
 - [Profiles and utilities design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
 
@@ -60,6 +63,43 @@ See:
 6. **Keep PAdES profiles normative.** Expose ETSI-defined document-conformance levels separately from algorithm presets; use one shared conformance engine for signing, verification, inspection, and upgrade planning.
 7. **Separate integrity from trust.** A valid cryptographic signature is not, by itself, proof that the certificate chains to a trusted authority or that the signer was authorized.
 8. **Preserve PDF revisions.** Signing and later validation must respect incremental updates, ByteRange coverage, signature fields, and document permissions.
+
+## High-level API
+
+The high-level facade follows the static-and-instance convention used by Majik Signature. Pass a PDF as the Majik Signature FileLike type (Blob, File, Uint8Array, or ArrayBuffer) and pass the unlocked MajikKey account directly. Supply the matching end-entity X.509 certificate as a FileLike value:
+
+    import { MajikKey, KeyId } from "@majikah/majik-key";
+    import { MajikPAdES } from "@majikah/majik-pades";
+
+    const result = await MajikPAdES.sign(pdfFile, unlockedKey, {
+      profile: "B-B",
+      keyId: KeyId.ED25519,
+      certificate: signerCertificate,
+      field: {
+        name: "Signature-1",
+        page: 0,
+        rect: [0, 0, 180, 48],
+      },
+    });
+
+The keyId is optional. When omitted, MajikPAdES selects an eligible key/certificate pair from the account. Selection is fail-closed and intersects Majik Key lifecycle metadata, a registered Majik Signature handler, the implemented CMS/X.509 mapping, certificate/public-key binding, and the selected PAdES profile and ETSI policy. Experimental algorithms require explicit opt-in; quantumResistanceRequired forbids a classical fallback. The account must be unlocked before signing begins.
+
+The exact FileLike type is re-exported from Majik Signature. PAdES copies and normalizes inputs into bounded byte arrays before passing them to PDF, certificate, or cryptographic code. The result document remains a Uint8Array because the incremental PDF workflow produces a new PDF revision.
+
+The paired standalone-key workflow takes the same account directly and keeps the two certificates explicit:
+
+    const result = await MajikPAdES.signHybrid(pdfFile, unlockedKey, {
+      certificates: {
+        ed25519: ed25519Certificate,
+        mlDsa65: mlDsa65Certificate,
+      },
+      ed25519: { profile: "B-B", field: ed25519Field },
+      mlDsa65: { profile: "B-B", field: mlDsa65Field },
+    });
+
+Each certificate must match its corresponding key. Both keys and both operations are mandatory; there is no single-component fallback. Each signature is an ordinary PAdES signature in its own incremental revision.
+
+The lower-level PAdESBaselineService remains available for applications that intentionally supply their own PAdESSigner provider contract. Most applications should use the account-first facade.
 
 ## Planned package
 
