@@ -56,3 +56,7 @@ export class ProtocolHandlerRegistry {
     );
   }
 }
+
+
+Object.freeze(ProtocolHandlerRegistry.prototype);
+Object.freeze(ProtocolHandlerRegistry);
