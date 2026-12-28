@@ -327,6 +327,26 @@ describe("Phase 8 adversarial resource boundaries", () => {
     expect(invoked).toBe(false);
   });
 
+  it("rejects baseline constructor option accessors without invoking them", () => {
+    let invoked = false;
+    const options = Object.defineProperty({}, "now", {
+      enumerable: true,
+      get(): () => Date {
+        invoked = true;
+        return () => new Date();
+      },
+    }) as NonNullable<ConstructorParameters<typeof PAdESBaselineService>[2]>;
+
+    expect(() =>
+      new PAdESBaselineService(
+        {} as unknown as PdfBackend,
+        {} as unknown as CertificateProvider,
+        options,
+      ),
+    ).toThrow(/accessor/);
+    expect(invoked).toBe(false);
+  });
+
   it("rejects PDF backend method accessors when snapshotting dependencies", () => {
     let invoked = false;
     const pdf = Object.defineProperty({}, "inspect", {
