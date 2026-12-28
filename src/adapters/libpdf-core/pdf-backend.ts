@@ -163,6 +163,7 @@ const BYTE_RANGE_MARKER = "[0 " +
   "0".repeat(BYTE_RANGE_DIGITS) + " " +
   "0".repeat(BYTE_RANGE_DIGITS) + "]";
 const CONTENTS_MARKER_OCTET = 0xa5;
+const MAX_DSS_VALIDATION_TOTAL_BYTES = 64 * 1024 * 1024;
 const PDF_WHITESPACE = new Set([0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20]);
 
 /**
@@ -410,7 +411,7 @@ export class LibPdfBackend implements PdfBackend {
     data: PdfDssValidationData,
   ): Promise<Uint8Array> {
     this.assertDocumentSize(document);
-    validateDssInput(data, this.limits.maxContentsBytes, this.limits.maxDocumentBytes);
+    validateDssInput(data, this.limits.maxContentsBytes, MAX_DSS_VALIDATION_TOTAL_BYTES);
     const pdf = await this.load(document);
     if (pdf.isEncrypted) {
       throw new Error("DSS updates for encrypted PDFs require an explicit decryption workflow.");
@@ -503,9 +504,9 @@ export class LibPdfBackend implements PdfBackend {
         entry.set("Type", this.library.PdfName.of("VRI"));
         vri.set(key, entry);
       }
-      appendUniqueReferences(entry, "Cert", certRefs, this.library);
-      appendUniqueReferences(entry, "OCSP", ocspRefs, this.library);
-      appendUniqueReferences(entry, "CRL", crlRefs, this.library);
+      appendUniqueReferences(entry, "Cert", certRefs, this.library, resolve);
+      appendUniqueReferences(entry, "OCSP", ocspRefs, this.library, resolve);
+      appendUniqueReferences(entry, "CRL", crlRefs, this.library, resolve);
     }
 
     const updated = await pdf.save({ incremental: true });
@@ -551,11 +552,13 @@ export class LibPdfBackend implements PdfBackend {
     const vri = dss.getDict("VRI", resolve);
     const entry = vri?.getDict(signatureVriKey(document, signature), resolve);
     if (!entry) {
-      return Object.freeze({
+      const result = Object.freeze({
         certificates: Object.freeze(globalCertificates),
         ocspResponses: Object.freeze(globalOcsp),
         crls: Object.freeze(globalCrls),
       });
+      validateDssInput(result, this.limits.maxContentsBytes, MAX_DSS_VALIDATION_TOTAL_BYTES);
+      return result;
     }
     const vriType = entry.getName("Type", resolve)?.value;
     if (vriType !== undefined && vriType !== "VRI") {
@@ -567,11 +570,13 @@ export class LibPdfBackend implements PdfBackend {
     assertDssSubset(certificates, globalCertificates, "VRI Cert");
     assertDssSubset(ocspResponses, globalOcsp, "VRI OCSP");
     assertDssSubset(crls, globalCrls, "VRI CRL");
-    return Object.freeze({
+    const result = Object.freeze({
       certificates: Object.freeze(certificates),
       ocspResponses: Object.freeze(ocspResponses),
       crls: Object.freeze(crls),
     });
+    validateDssInput(result, this.limits.maxContentsBytes, MAX_DSS_VALIDATION_TOTAL_BYTES);
+    return result;
   }
 
   private async load(document: Uint8Array): Promise<LibPdfDocument> {
@@ -940,9 +945,10 @@ function appendUniqueReferences(
   key: "Cert" | "OCSP" | "CRL",
   references: readonly LibPdfReference[],
   library: LibPdfLibrary,
+  resolve: LibPdfResolver,
 ): void {
   if (references.length === 0) return;
-  let array = dictionary.getArray(key);
+  let array = dictionary.getArray(key, resolve);
   if (!array) {
     array = new library.PdfArray();
     dictionary.set(key, array);

@@ -249,6 +249,7 @@ export class PAdESLongTermValidationService {
       const base = reportByField.get(signature.fieldName);
       const targets = this.#extractTargets(signature);
       const data = dssByField.get(signature.fieldName)!;
+      validateMaterial(data);
       // The signer and TSA leaf certificates are already embedded in CMS and
       // the RFC 3161 token respectively; they need not be duplicated in DSS.
       const signerEmbedded = true;
