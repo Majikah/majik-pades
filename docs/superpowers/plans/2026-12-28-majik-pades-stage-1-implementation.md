@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, ESM, Node.js 22.12.0+, Vitest, @majikah/majik-key 1.4.x, and @majikah/majik-signature 2.3.x. Exact patch versions are pinned when the package is scaffolded.
 
-**Spec:** Architecture design, profiles and utilities design addendum, profile policy, and core utilities architecture under docs/.
+**Spec:** [Architecture design](../specs/2026-12-28-majik-pades-design.md), [profiles and utilities addendum](../specs/2026-12-28-majik-pades-profiles-and-utils-design.md), [profile policy](../../architecture/profile-model-and-algorithm-policy.md), and [core utilities architecture](../../architecture/core-utils.md).
 
 ## Global Constraints
 
@@ -54,8 +54,8 @@
 - Peer dependencies: @majikah/majik-key (minimum public API 1.4.0) and @majikah/majik-signature (minimum public API 2.3.0); install compatible pinned versions as dev dependencies.
 
 - [ ] Step 1: Write the failing package smoke test. Assert that the built root ESM module imports successfully and exports the MajikPAdES facade shell.
-- [ ] Step 2: Run npm test -- --run test/package/root-exports.test.ts. Expected: FAIL because the package entry point does not exist.
-- [ ] Step 3: Create the package and TypeScript/Vitest configuration. Set type=module, engines.node >=22.12.0, src/index.ts as the build entry, dist as output, strict checking, declarations, and Node/Vitest test configuration.
+- [ ] Step 2: Create the package and TypeScript/Vitest test configuration, but do not create the production src files yet. Set type=module, engines.node >=22.12.0, src/index.ts build entry, dist output, strict checking, and declarations.
+- [ ] Step 3: Run npm test -- --run test/package/root-exports.test.ts. Expected: FAIL because the package root facade module does not exist.
 - [ ] Step 4: Create explicit root exports and a minimal MajikPAdES class shell. Protocol delegation and version/error exports are implemented in Task 4.
 - [ ] Step 5: Run npm run typecheck, npm test, npm run build, and npm run package:smoke. Expected: PASS; root ESM imports and declarations resolve.
 - [ ] Step 6: Commit the package scaffold.
@@ -92,9 +92,11 @@
 **Files**
 
 - Create: src/core/crypto/signer-provider.ts and provider-registry.ts
-- Create: src/core/certificate/certificate-provider.ts and trust-provider.ts
-- Create: src/core/timestamp/tsa-provider.ts
-- Create: src/core/pdf/pdf-backend.ts and src/core/asn1/codec.ts
+- Create: src/core/certificate/types.ts, certificate-provider.ts, and trust-provider.ts
+- Create: src/core/timestamp/types.ts and tsa-provider.ts
+- Create: src/core/crypto/key-provider.ts
+- Create: src/core/pdf/types.ts and pdf-backend.ts
+- Create: src/core/asn1/types.ts and codec.ts
 - Create: src/adapters/majik-signature/index.ts, signer-provider.ts, and algorithm-map.ts
 - Create: src/adapters/majik-key/index.ts and key-provider.ts
 - Test: test/integration/majik-signature/handler-adapter.test.ts
@@ -105,16 +107,24 @@
 - AlgorithmIdentifier is { oid: string; parameters?: Uint8Array }.
 - SigningKeyReference is an opaque immutable reference { id: string; keyId?: string }; it contains no private-key material.
 - SignatureProvider exposes algorithm: AlgorithmIdentifier; sign(message: Uint8Array, keyReference: SigningKeyReference): Promise<Uint8Array>; verify(message: Uint8Array, signature: Uint8Array, publicKey: Uint8Array): Promise<boolean>.
+- CertificateMetadata is { subject: string; issuer: string; serialNumber: Uint8Array; notBefore: Date; notAfter: Date; algorithm: AlgorithmIdentifier; publicKey: Uint8Array; keyUsage: readonly string[] }.
 - CertificateProvider exposes inspect(certificate: Uint8Array): Promise<CertificateMetadata> and matchesPublicKey(certificate: Uint8Array, publicKey: Uint8Array): Promise<boolean>; it does not issue certificates.
+- TrustValidationInput is { certificate: Uint8Array; intermediates: readonly Uint8Array[]; trustAnchors: readonly Uint8Array[]; validationTime: Date; revocationEvidence?: readonly Uint8Array[] }.
+- TrustValidationResult is { status: VerificationStatus; chain: readonly Uint8Array[]; diagnostics: readonly PAdESDiagnostic[] }.
 - TrustProvider exposes validate(input: TrustValidationInput): Promise<TrustValidationResult> against explicit caller trust inputs and policy; it does not discover implicit system roots.
-- TsaProvider exposes timestamp(messageImprint: Uint8Array, options: TimestampOptions): Promise<Uint8Array>; networking stays outside core.
+- TimestampOptions is { policyOid?: string; nonce?: Uint8Array; timeoutMs: number } and TsaProvider exposes timestamp(messageImprint: Uint8Array, options: TimestampOptions): Promise<Uint8Array>; networking stays outside core.
+- PdfDocumentSnapshot is { pdfVersion: string; byteLength: number; revisionCount: number; encrypted: boolean; signatures: readonly PdfSignatureSnapshot[]; fields: readonly PdfSignatureFieldOptions[] }.
+- PdfSignatureFieldOptions is { name: string; page: number; rect: readonly [number, number, number, number]; reason?: string; location?: string; contactInfo?: string }.
+- PreparedPdfSignature is { document: Uint8Array; byteRange: readonly [number, number, number, number]; contentsOffset: number; contentsCapacity: number; fieldName: string; revision: number }.
 - PdfBackend exposes inspect(document: Uint8Array): Promise<PdfDocumentSnapshot>, prepareIncrementalSignature(document: Uint8Array, field: PdfSignatureFieldOptions, contentsCapacity: number): Promise<PreparedPdfSignature>, and embedSignature(prepared: PreparedPdfSignature, cmsSignedData: Uint8Array): Promise<Uint8Array>; PDF library types do not leak into core.
-- Asn1Codec exposes encodeDer(value: Asn1Value): Uint8Array, decodeDer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value, and decodeBer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value. Asn1Value and Asn1Limits are library-neutral core types.
+- Asn1Value is { tagClass: 0 | 1 | 2 | 3; tagNumber: number; constructed: boolean; value: Uint8Array | readonly Asn1Value[] }.
+- Asn1Limits is { maxBytes: number; maxDepth: number; maxNodes: number; maxValueLength: number }.
+- Asn1Codec exposes encodeDer(value: Asn1Value): Uint8Array, decodeDer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value, and decodeBer(bytes: Uint8Array, limits: Asn1Limits): Asn1Value.
 - KeyProvider exposes getPublicKey(reference: SigningKeyReference): Promise<Uint8Array> and withPrivateKey<T>(reference: SigningKeyReference, use: (privateKey: Uint8Array) => Promise<T>): Promise<T>; private bytes exist only inside the operation callback and are not returned or cached.
 - MajikSignatureAdapter consumes only public SignatureHandler and SIGNATURE_HANDLER_REGISTRY exports.
 - MajikKeyAdapter consumes only public MajikKey, KeyId, and KEY_ALGORITHMS exports.
 
-- [ ] Step 1: Write tests for duplicate provider identifiers, missing provider errors, immutable registry snapshots, exact message-byte pass-through, and injected providers.
+- [ ] Step 1: Write tests for duplicate provider identifiers, missing provider errors, immutable registry snapshots, exact message-byte pass-through, callback-scoped private-key access, certificate/public-key matching, and injected providers.
 - [ ] Step 2: Run targeted provider and adapter tests. Expected: FAIL because contracts/adapters do not exist.
 - [ ] Step 3: Implement focused provider interfaces and registries. Do not implement PDF parsing, CMS encoding, TSA HTTP, a certificate authority, or a PKI.
 - [ ] Step 4: Implement the Majik Signature adapter. Resolve public handlers and pass the exact caller-supplied bytes. Never invoke the high-level native payload-signing API.
@@ -128,7 +138,7 @@
 
 - Create: src/protocol/protocol-handler.ts and src/protocol/protocol-registry.ts
 - Create: src/protocol/v1/index.ts, handler.ts, types.ts, and constants.ts
-- Create: src/core/errors.ts and src/core/constants.ts
+- Create: src/core/errors.ts, src/core/constants.ts, and src/protocol/v1/types.ts
 - Modify: src/majik-pades.ts and src/index.ts
 - Test: test/unit/protocol/protocol-registry.test.ts and test/unit/protocol/majik-pades-facade.test.ts
 
@@ -137,8 +147,10 @@
 - PAdESSigner is { certificate: Uint8Array; provider: SignatureProvider; keyReference: SigningKeyReference }.
 - PAdESSignOptions is { profile: PAdESProfileId; field?: PdfSignatureFieldOptions; allowExperimentalAlgorithms?: boolean }.
 - PAdESSignResult is { document: Uint8Array; profile: PAdESProfileId; signatureFieldName: string }.
-- PAdESVerifyOptions contains optional explicit TrustProvider, algorithm policy, and validation time.
-- PAdESVerificationReport is { signatureFieldName?: string; pdfIntegrity: VerificationStatus; cryptographicSignature: VerificationStatus; certificatePath: VerificationStatus; revocation: VerificationStatus; timestamp: VerificationStatus; profileId?: PAdESProfileId; profileEdition: string; profileConformance: VerificationStatus; documentModifications: VerificationStatus; overall: VerificationStatus; diagnostics: readonly PAdESDiagnostic[] }. VerificationStatus is valid | invalid | indeterminate | unsupported.
+- PAdESVerifyOptions is { trustProvider?: TrustProvider; trustAnchors: readonly Uint8Array[]; validationTime: Date; allowExperimentalAlgorithms?: boolean }.
+- VerificationStatus is valid | invalid | indeterminate | unsupported.
+- PAdESDiagnostic is { code: string; severity: "info" | "warning" | "error"; message: string }.
+- PAdESVerificationReport is { signatureFieldName?: string; pdfIntegrity: VerificationStatus; cryptographicSignature: VerificationStatus; certificatePath: VerificationStatus; revocation: VerificationStatus; timestamp: VerificationStatus; profileId?: PAdESProfileId; profileEdition: string; profileConformance: VerificationStatus; documentModifications: VerificationStatus; overall: VerificationStatus; diagnostics: readonly PAdESDiagnostic[] }.
 - PAdESProtocolHandler exposes version, sign(document: Uint8Array, signer: PAdESSigner, options: PAdESSignOptions): Promise<PAdESSignResult>, and verify(document: Uint8Array, options?: PAdESVerifyOptions): Promise<readonly PAdESVerificationReport[]>.
 - ProtocolHandlerRegistry accepts a non-empty readonly handler list and exposes get(version: number), require(version: number), and list(): readonly PAdESProtocolHandler[].
 - MajikPAdES exposes static readonly currentProtocolVersion = MAJIK_PADES_PROTOCOL_VERSION, sign(document: Uint8Array, signer: PAdESSigner, options: PAdESSignOptions): Promise<PAdESSignResult>, and verify(document: Uint8Array, options?: PAdESVerifyOptions): Promise<readonly PAdESVerificationReport[]>; methods delegate through the selected protocol handler.
@@ -165,12 +177,14 @@
 - AlgorithmIdentifierRegistry resolves standards OIDs and parameters; it is not a supported-KeyId allowlist.
 - resolveSigningCapabilities(options) derives capabilities from Majik Key entries, Majik Signature handlers, standards mappings, certificate/provider support, and the pinned ETSI policy.
 - SigningCapability records keyId, standard, lifecycle status, supported operations, AlgorithmIdentifier, digest requirements, and policy/evidence state.
+- CapabilityResolutionInput is { candidates: readonly { keyReference: SigningKeyReference; certificate: Uint8Array }[]; allowExperimental?: boolean; algorithmPolicy: AlgorithmPolicy }.
+- resolveSigningCapabilities(input: CapabilityResolutionInput): Promise<readonly SigningCapability[]> is asynchronous because it validates certificate/key binding through injected providers.
 - The resolver accepts allowExperimental, default false.
 
 - [ ] Step 1: Write positive/negative tests for stable implemented entries, experimental opt-in, reserved, unsupported, unimplemented, non-signature KEM/key-agreement, missing handlers, metadata mismatch, missing OIDs, certificate/key mismatch, and ETSI-disallowed algorithms.
 - [ ] Step 2: Run npm test -- --run test/unit/crypto/capability-resolver.test.ts. Expected: FAIL because the resolver does not exist.
 - [ ] Step 3: Implement standards mapping registries for OIDs, parameters, digests, and certificate mappings required by the initial design. Do not copy Majik Key's key catalogue into a parallel local list.
-- [ ] Step 4: Implement the dynamic capability intersection from KEY_ALGORITHMS and SIGNATURE_HANDLER_REGISTRY. Reject missing or inconsistent gates. Apply ETSI TS 119 312 V2.2.1 and profile policy; never add a silent fallback.
+- [ ] Step 4: Implement the async capability intersection from KEY_ALGORITHMS and SIGNATURE_HANDLER_REGISTRY. For each caller-supplied candidate, reject missing/inconsistent handler metadata, standards mapping, certificate/key match, or ETSI TS 119 312 V2.2.1 policy. Never add a silent fallback.
 - [ ] Step 5: Verify certificate public-key material matches the selected Majik Key material. A matching KeyId alone is insufficient.
 - [ ] Step 6: Run all crypto registry tests and typecheck. Expected: PASS.
 - [ ] Step 7: Commit the registry-derived resolver.
