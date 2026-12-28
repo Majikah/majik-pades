@@ -32,7 +32,20 @@ export function createSigningKeyReference(
 function readPdfSignatureRect(
   value: unknown,
 ): readonly [number, number, number, number] {
-  const values = readDenseDataArray(value, "Signature field rect", 4, true);
+  let values: readonly unknown[] | undefined;
+  try {
+    values = readDenseDataArray(value, "Signature field rect", 4, true);
+  } catch (error: unknown) {
+    // Keep the field-specific contract clear when an oversized array has more
+    // than the four permitted coordinates, without relaxing the allocation cap.
+    if (error instanceof RangeError) {
+      throw new TypeError(
+        "Signature field rect must contain exactly four finite coordinates.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
   if (!values || values.length !== 4) {
     throw new TypeError("Signature field rect must contain exactly four finite coordinates.");
   }
