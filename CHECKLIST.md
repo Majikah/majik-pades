@@ -223,18 +223,22 @@ No CI workflow is added in Phase 6. Authored unit tests are not represented as e
 
 ## Stage 7 — Composite hybrid signatures
 
-- [ ] Add dedicated composite key IDs and generation/storage to Majik Key.
-- [ ] Ensure composite component keys are freshly generated and never reused as standalone keys.
-- [ ] Add standardized Composite ML-DSA handlers to Majik Signature.
-- [ ] Implement RFC 10073 X.509 algorithm identifiers.
-- [ ] Implement RFC 10082 CMS algorithm identifiers and signature semantics.
-- [ ] Add the exact composite OID/parameter mapping.
-- [ ] Confirm composite algorithm eligibility under the applicable ETSI TS 119 312 suite and PAdES profile.
-- [ ] Add test vectors for each supported composite profile.
-- [ ] Ensure each PAdES signature still contains exactly one SignerInfo.
-- [ ] Verify with independent CMS and PDF validators.
-- [ ] Mark validator-specific limitations explicitly.
-- [ ] Reject arbitrary combinations and prohibit silent single-algorithm downgrade.
+- [ ] Merge and publish dedicated composite key IDs, generation/storage, and non-reuse safeguards from [Majik Key PR #11](https://github.com/Majikah/majik-key/pull/11).
+- [ ] Merge and publish the standardized composite handlers from [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31).
+- [ ] Update MajikPAdES package and lockfile to the released upstream versions; ensure the composite capability is available in the normal registries.
+- [x] Implement RFC 10073 P-256 composite OID mapping (1.3.6.1.5.5.7.6.45) for signature and SubjectPublicKeyInfo with absent parameters.
+- [x] Register the Ed25519 composite OID (1.3.6.1.5.5.7.6.48) for recognition only; keep it ineligible for PAdES signing.
+- [x] Apply RFC 10082 CMS digest semantics for the PAdES composite: SHA-512 in SignedData.digestAlgorithms and SignerInfo.digestAlgorithm.
+- [x] Confirm ETSI TS 119 312 V2.2.1 Table 3.3 eligibility: ML-DSA-65 + ECDSA P-256 is the PAdES-recommended profile; Ed25519 + ML-DSA-65 is general-purpose only.
+- [ ] Validate each supported composite profile against the published RFC 10073/10082 test vectors and independent reference implementations.
+- [x] Add CMS structural coverage for the exact .45 AlgorithmIdentifier, absent parameters, matching SHA-512 digest set, and exactly one SignerInfo.
+- [x] Add capability-gated end-to-end PAdES B-B signing/verification coverage through the normal Majik Key and Majik Signature registries.
+- [ ] Run the end-to-end composite test after the companion packages are published; run clean checks in all three repositories.
+- [ ] Verify generated and third-party composite-signed PDFs with independent CMS and PDF validators.
+- [x] Record the validator adoption limitation: no Adobe, LibreOffice, or independent-validator result is currently claimed.
+- [x] Reject arbitrary component combinations and do not silently downgrade to one component or a standalone key.
+
+**Closeout rule:** Stage 7 is not release-complete until the unchecked upstream release, clean-check, vector, and independent-validator gates above are satisfied.
 
 ## Stage 8 — Security and release
 
