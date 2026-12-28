@@ -4,6 +4,7 @@ export type { MajikPAdESV1Dependencies } from "./handler.js";
 export type {
   PAdESSigner,
   PAdESSignOptions,
+  PAdESTimestampOptions,
   PAdESSignResult,
   PAdESVerifyOptions,
   PAdESVerificationReport,
