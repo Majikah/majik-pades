@@ -1152,6 +1152,38 @@ function readPlainDataProperties(
   return Object.freeze(result);
 }
 
+function readDenseDataArray(
+  input: unknown,
+  label: string,
+  maximum: number,
+  required: boolean,
+): readonly unknown[] | undefined {
+  if (input === undefined && !required) return undefined;
+  if (!Array.isArray(input) || input.length > maximum || (required && input.length === 0)) {
+    throw new RangeError(label + " must be a dense array within the configured item limit.");
+  }
+  let descriptors: PropertyDescriptorMap;
+  let keys: readonly PropertyKey[];
+  try {
+    descriptors = Object.getOwnPropertyDescriptors(input);
+    keys = Reflect.ownKeys(input);
+  } catch (error: unknown) {
+    throw new TypeError(label + " could not be inspected safely.", { cause: error });
+  }
+  if (keys.length !== input.length + 1 || !keys.includes("length")) {
+    throw new TypeError(label + " must not contain symbol or custom properties.");
+  }
+  const values: unknown[] = [];
+  for (let index = 0; index < input.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !("value" in descriptor)) {
+      throw new TypeError(label + " must not contain holes or accessor elements.");
+    }
+    values.push(descriptor.value);
+  }
+  return Object.freeze(values);
+}
+
 function snapshotSignOptions(input: PAdESSignOptions): PAdESSignOptions {
   const value = readPlainDataProperties(
     input,
@@ -1215,26 +1247,28 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
   ) {
     throw new TypeError("PAdES B-T options require valid TSA and trust providers.");
   }
-  const signatureProviders = value.signatureProviders;
-  const trustAnchors = value.trustAnchors;
-  const intermediates = value.intermediates;
-  if (
-    !Array.isArray(signatureProviders) ||
-    signatureProviders.length === 0 ||
-    signatureProviders.length > SECURITY_LIMITS.maxCollectionItems ||
-    !Array.isArray(trustAnchors) ||
-    trustAnchors.length === 0 ||
-    trustAnchors.length > SECURITY_LIMITS.maxCollectionItems ||
-    (intermediates !== undefined &&
-      (!Array.isArray(intermediates) ||
-        intermediates.length > SECURITY_LIMITS.maxCollectionItems))
-  ) {
-    throw new RangeError("PAdES B-T provider and certificate collections exceed supported bounds.");
-  }
+  const signatureProviders = readDenseDataArray(
+    value.signatureProviders,
+    "PAdES B-T signatureProviders",
+    SECURITY_LIMITS.maxCollectionItems,
+    true,
+  )!;
+  const trustAnchors = readDenseDataArray(
+    value.trustAnchors,
+    "PAdES B-T trustAnchors",
+    SECURITY_LIMITS.maxCollectionItems,
+    true,
+  )!;
+  const intermediates = readDenseDataArray(
+    value.intermediates,
+    "PAdES B-T intermediates",
+    SECURITY_LIMITS.maxCollectionItems,
+    false,
+  );
   const copyCertificates = (
-    values: readonly Uint8Array[],
+    values: readonly unknown[],
     label: string,
-  ): readonly Uint8Array[] => Object.freeze(values.map((item) => {
+  ): readonly Uint8Array[] => Object.freeze(values.map((item: unknown) => {
     if (
       !(item instanceof Uint8Array) ||
       item.length === 0 ||
@@ -1285,10 +1319,10 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
     tsaProvider: value.tsaProvider as PAdESTimestampOptions["tsaProvider"],
     signatureProviders: providers,
     trustProvider: value.trustProvider as PAdESTimestampOptions["trustProvider"],
-    trustAnchors: copyCertificates(trustAnchors as readonly Uint8Array[], "Trust anchors"),
+    trustAnchors: copyCertificates(trustAnchors, "Trust anchors"),
     ...(intermediates === undefined
       ? {}
-      : { intermediates: copyCertificates(intermediates as readonly Uint8Array[], "Intermediates") }),
+      : { intermediates: copyCertificates(intermediates, "Intermediates") }),
     ...(value.policyOid === undefined ? {} : { policyOid: value.policyOid as string }),
     ...(value.nonce === undefined ? {} : { nonce: new Uint8Array(value.nonce as Uint8Array) }),
     timeoutMs: timeoutMs as number,
@@ -1321,15 +1355,14 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
     label: string,
     required: boolean,
   ): readonly Uint8Array[] | undefined => {
-    if (candidate === undefined && !required) return undefined;
-    if (
-      !Array.isArray(candidate) ||
-      candidate.length > SECURITY_LIMITS.maxCollectionItems ||
-      (required && candidate.length === 0)
-    ) {
-      throw new RangeError(label + " must be an array within the configured item limit.");
-    }
-    return Object.freeze(candidate.map((item: unknown) => {
+    const values = readDenseDataArray(
+      candidate,
+      label,
+      SECURITY_LIMITS.maxCollectionItems,
+      required,
+    );
+    if (values === undefined) return undefined;
+    return Object.freeze(values.map((item: unknown) => {
       if (
         !(item instanceof Uint8Array) ||
         item.length === 0 ||
@@ -1345,13 +1378,14 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
     label: string,
   ): readonly SignatureProvider[] | undefined => {
     if (candidate === undefined) return undefined;
-    if (
-      !Array.isArray(candidate) ||
-      candidate.length > SECURITY_LIMITS.maxCollectionItems
-    ) {
-      throw new RangeError(label + " exceeds the provider count limit.");
-    }
-    return Object.freeze(candidate.map((provider: unknown) => {
+    const values = readDenseDataArray(
+      candidate,
+      label,
+      SECURITY_LIMITS.maxCollectionItems,
+      false,
+    );
+    if (values === undefined) return undefined;
+    return Object.freeze(values.map((provider: unknown) => {
       if (
         typeof provider !== "object" ||
         provider === null ||
@@ -1391,13 +1425,12 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
   ) {
     throw new TypeError("allowExperimentalAlgorithms must be a boolean.");
   }
-  const additional = value.additionalPermittedAlgorithms;
-  if (additional !== undefined && (
-    !Array.isArray(additional) ||
-    additional.length > 256
-  )) {
-    throw new RangeError("additionalPermittedAlgorithms exceeds the supported item limit.");
-  }
+  const additional = readDenseDataArray(
+    value.additionalPermittedAlgorithms,
+    "additionalPermittedAlgorithms",
+    256,
+    false,
+  );
 
   return Object.freeze({
     ...(value.trustProvider === undefined
@@ -1419,7 +1452,26 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
       ? {}
       : {
           additionalPermittedAlgorithms: Object.freeze(
-            (additional as readonly AlgorithmIdentifier[]).map(copyIdentifier),
+            additional.map((item: unknown) => {
+              const identifier = readPlainDataProperties(
+                item,
+                ["oid", "parameters"],
+                "Additional AlgorithmIdentifier",
+              );
+              if (
+                typeof identifier.oid !== "string" ||
+                (identifier.parameters !== undefined &&
+                  !(identifier.parameters instanceof Uint8Array))
+              ) {
+                throw new TypeError("Additional AlgorithmIdentifier is malformed.");
+              }
+              return copyIdentifier({
+                oid: identifier.oid,
+                ...(identifier.parameters === undefined
+                  ? {}
+                  : { parameters: new Uint8Array(identifier.parameters as Uint8Array) }),
+              });
+            }),
           ),
         }),
     ...(value.allowExperimentalAlgorithms === undefined
