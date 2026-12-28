@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { KeyId, MajikKey } from "@majikah/majik-key";
+import { KeyId, type MajikKey } from "@majikah/majik-key";
 import { ProtocolHandlerRegistry } from "../../../src/protocol/protocol-registry.js";
 import type { PAdESProtocolHandler } from "../../../src/protocol/protocol-handler.js";
 import type { PAdESCertificateSigningRequestOptions } from "../../../src/core/certificate/certificate-request.js";
