@@ -1,4 +1,5 @@
 import type { PreparedPdfSignature } from "./types.js";
+import { SECURITY_LIMITS } from "../security/limits.js";
 
 /** A PDF signature ByteRange represented as two covered byte intervals. */
 export type PdfByteRange = readonly [number, number, number, number];
@@ -15,6 +16,9 @@ export function createPdfByteRange(
   contentsGap: PdfContentsGap,
 ): PdfByteRange {
   assertSafeOffset(revisionLength, "revisionLength");
+  if (revisionLength > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF revision exceeds the hard document byte ceiling.");
+  }
   assertSafeOffset(contentsGap.start, "contentsGap.start");
   assertSafeOffset(contentsGap.end, "contentsGap.end");
   if (contentsGap.start <= 0 || contentsGap.end <= contentsGap.start ||
@@ -39,7 +43,10 @@ export function validatePdfByteRange(
   expectedGap?: PdfContentsGap,
 ): void {
   assertSafeOffset(revisionLength, "revisionLength");
-  if (byteRange.length !== 4 || byteRange.some((value) => !Number.isSafeInteger(value) || value < 0)) {
+  if (revisionLength > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF revision exceeds the hard document byte ceiling.");
+  }
+  if (!(byteRange instanceof Array) || byteRange.length !== 4 || byteRange.some((value) => !Number.isSafeInteger(value) || value < 0)) {
     throw new TypeError("PDF ByteRange must contain four non-negative safe integers.");
   }
   const [firstOffset, firstLength, secondOffset, secondLength] = byteRange;
@@ -71,6 +78,9 @@ export function extractPdfSignedBytes(
   revisionLength: number,
   expectedGap?: PdfContentsGap,
 ): Uint8Array {
+  if (!(document instanceof Uint8Array) || document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF document must be a Uint8Array within the hard document byte ceiling.");
+  }
   validatePdfByteRange(byteRange, revisionLength, expectedGap);
   if (revisionLength > document.length) {
     throw new RangeError("Signed PDF revision extends beyond the supplied document.");
@@ -88,6 +98,14 @@ export function embedPdfContents(
   gap: PdfContentsGap,
   encodedSignature: Uint8Array,
 ): Uint8Array {
+  if (!(document instanceof Uint8Array) || document.length > SECURITY_LIMITS.maxPdfDocumentBytes) {
+    throw new RangeError("PDF document must be a Uint8Array within the hard document byte ceiling.");
+  }
+  if (!(encodedSignature instanceof Uint8Array) ||
+      encodedSignature.length === 0 ||
+      encodedSignature.length > SECURITY_LIMITS.maxPdfContentsBytes) {
+    throw new RangeError("Encoded signature must be non-empty Uint8Array data within the Contents limit.");
+  }
   assertSafeOffset(gap.start, "gap.start");
   assertSafeOffset(gap.end, "gap.end");
   if (gap.start < 1 || gap.end > document.length || gap.end <= gap.start) {
