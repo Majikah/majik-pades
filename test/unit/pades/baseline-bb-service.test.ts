@@ -478,4 +478,34 @@ describe("PAdES Baseline B-B service", () => {
     expect(reports[0]?.overall).toBe("valid");
   });
 
+  it("fails B-T closed when the TSA exceeds its configured timeout", async () => {
+    const neverResponds: TsaProvider = Object.freeze({
+      async timestamp(_requestDer: Uint8Array): Promise<Uint8Array> {
+        return new Promise<Uint8Array>(() => {});
+      },
+    });
+    const service = new PAdESBaselineService(
+      new MemoryPdfBackend(),
+      new MemoryCertificateProvider(),
+      { now: () => new Date("2026-12-28T00:00:00.000Z") },
+    );
+    const options: PAdESSignOptions = Object.freeze({
+      ...signOptions,
+      profile: "B-T",
+      timestamp: Object.freeze({
+        tsaProvider: neverResponds,
+        signatureProviders: Object.freeze([signatureProvider]),
+        trustProvider: timestampTrustProvider,
+        trustAnchors: Object.freeze([new Uint8Array(CERTIFICATE)]),
+        timeoutMs: 100,
+        maxAttempts: 1,
+      }),
+    });
+    await expect(service.sign(
+      new TextEncoder().encode("%PDF-1.7\\n"),
+      signer,
+      options,
+    )).rejects.toThrow(/timed out/);
+  });
+
 });
