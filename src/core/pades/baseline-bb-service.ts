@@ -74,6 +74,10 @@ import type {
   VerificationStatus,
 } from "../validation/types.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
+import { readPlainDataRecord, readDenseDataArray } from "../security/untrusted-input.js";
+import { equalBytes } from "../utils/bytes.js";
+import { errorToMessage } from "../utils/errors.js";
+import { assertPdfContentsZeroPadding } from "../pdf/contents.js";
 import { createPdfSignatureFieldOptions } from "../utils/constructors.js";
 const UNSAFE_CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
@@ -448,7 +452,7 @@ export class PAdESBaselineService {
             "RFC 3161 TSA transport failed after " +
               attempt +
               " attempt(s): " +
-              errorMessage(error),
+              errorToMessage(error),
           );
         }
       }
@@ -546,7 +550,7 @@ export class PAdESBaselineService {
         gap,
       );
       const derLength = getDerElementLength(signature.contents);
-      assertZeroPadding(signature.contents, derLength);
+      assertPdfContentsZeroPadding(signature.contents, derLength);
       const signedData = decodeCmsSignedData(
         signature.contents.subarray(0, derLength),
         this.#codec,
@@ -750,7 +754,7 @@ export class PAdESBaselineService {
             cryptographicSignature = "indeterminate";
             addDiagnostic(
               "SIGNATURE_PROVIDER_ERROR",
-              errorMessage(error),
+              errorToMessage(error),
               "warning",
             );
           }
@@ -816,7 +820,7 @@ export class PAdESBaselineService {
             timestampStatus = "invalid";
             addDiagnostic(
               "SIGNATURE_TIMESTAMP_VALIDATION_ERROR",
-              errorMessage(error),
+              errorToMessage(error),
               "error",
             );
           }
@@ -849,7 +853,7 @@ export class PAdESBaselineService {
       profileConformance = "invalid";
       addDiagnostic(
         "PADES_SIGNATURE_PARSE_ERROR",
-        errorMessage(error),
+        errorToMessage(error),
         "error",
       );
     }
@@ -988,7 +992,7 @@ export class PAdESBaselineService {
       });
       return result.status;
     } catch (error: unknown) {
-      addDiagnostic("TRUST_PROVIDER_ERROR", errorMessage(error));
+      addDiagnostic("TRUST_PROVIDER_ERROR", errorToMessage(error));
       return "indeterminate";
     }
   }
@@ -1104,90 +1108,6 @@ function normalizeSerial(value: Uint8Array): Uint8Array {
   return new Uint8Array(value.subarray(offset));
 }
 
-function assertZeroPadding(contents: Uint8Array, derLength: number): void {
-  for (let index = derLength; index < contents.length; index += 1) {
-    if (contents[index] !== 0) {
-      throw new TypeError(
-        "PDF Contents padding must contain only zero octets.",
-      );
-    }
-  }
-}
-
-function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index]! ^ right[index]!;
-  }
-  return difference === 0;
-}
-
-function readPlainDataProperties(
-  input: unknown,
-  allowed: readonly string[],
-  label: string,
-): Readonly<Record<string, unknown>> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new TypeError(label + " must be a plain object.");
-  }
-  let prototype: object | null;
-  let descriptors: PropertyDescriptorMap;
-  try {
-    prototype = Object.getPrototypeOf(input) as object | null;
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError(label + " could not be inspected safely.", { cause: error });
-  }
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError(label + " must be a plain object.");
-  }
-  const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (typeof key !== "string" || !allowed.includes(key)) {
-      throw new TypeError(label + " contains an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError(label + " must not contain accessor properties.");
-    }
-    result[key] = descriptor.value;
-  }
-  return Object.freeze(result);
-}
-
-function readDenseDataArray(
-  input: unknown,
-  label: string,
-  maximum: number,
-  required: boolean,
-): readonly unknown[] | undefined {
-  if (input === undefined && !required) return undefined;
-  if (!Array.isArray(input) || input.length > maximum || (required && input.length === 0)) {
-    throw new RangeError(label + " must be a dense array within the configured item limit.");
-  }
-  let descriptors: Record<string, PropertyDescriptor>;
-  let keys: readonly PropertyKey[];
-  try {
-    descriptors = Object.getOwnPropertyDescriptors(input);
-    keys = Reflect.ownKeys(input);
-  } catch (error: unknown) {
-    throw new TypeError(label + " could not be inspected safely.", { cause: error });
-  }
-  if (keys.length !== input.length + 1 || !keys.includes("length")) {
-    throw new TypeError(label + " must not contain symbol or custom properties.");
-  }
-  const values: unknown[] = [];
-  for (let index = 0; index < input.length; index += 1) {
-    const descriptor = descriptors[String(index)];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError(label + " must not contain holes or accessor elements.");
-    }
-    values.push(descriptor.value);
-  }
-  return Object.freeze(values);
-}
-
 function readStableDataProperty(input: object, key: string, label: string): unknown {
   let current: object | null = input;
   let depth = 0;
@@ -1253,7 +1173,7 @@ function readBoundMethod<T extends (...args: never[]) => unknown>(
 }
 
 function snapshotAsn1Limits(input: Asn1Limits): Asn1Limits {
-  const value = readPlainDataProperties(input, ["maxBytes", "maxDepth", "maxNodes", "maxValueLength"], "ASN.1 codec limits");
+  const value = readPlainDataRecord(input, ["maxBytes", "maxDepth", "maxNodes", "maxValueLength"], "ASN.1 codec limits");
   const limits: Asn1Limits = {
     maxBytes: value.maxBytes as number,
     maxDepth: value.maxDepth as number,
@@ -1372,7 +1292,7 @@ function snapshotPdfByteRange(input: unknown, expectedByteLength: number, label:
   return Object.freeze([start, firstLength, secondOffset, secondLength]) as PdfSignatureSnapshot["byteRange"];
 }
 function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLength: number): PdfDocumentSnapshot {
-  const value = readPlainDataProperties(
+  const value = readPlainDataRecord(
     input,
     ["pdfVersion", "byteLength", "revisionCount", "encrypted", "signatures", "documentTimeStamps", "fields"],
     "PdfDocumentSnapshot",
@@ -1390,7 +1310,7 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
   }
   const signatureValues = readDenseDataArray(value.signatures, "PDF signatures", SECURITY_LIMITS.maxPdfSignatures, false)!;
   const signatures: PdfSignatureSnapshot[] = signatureValues.map((item: unknown) => {
-    const signature = readPlainDataProperties(
+    const signature = readPlainDataRecord(
       item,
       ["fieldName", "subFilter", "byteRange", "contents", "signerInfoCount", "revision", "fieldLock", "docMdpPermission"],
       "PDF signature snapshot",
@@ -1407,7 +1327,7 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
     const byteRange = snapshotPdfByteRange(signature.byteRange, expectedByteLength, "PDF signature ByteRange");
     let fieldLock: PdfSignatureSnapshot["fieldLock"];
     if (signature.fieldLock !== undefined) {
-      const lock = readPlainDataProperties(signature.fieldLock, ["action", "fields"], "PDF FieldMDP lock");
+      const lock = readPlainDataRecord(signature.fieldLock, ["action", "fields"], "PDF FieldMDP lock");
       if (lock.action !== "All" && lock.action !== "Include" && lock.action !== "Exclude") {
         throw new TypeError("PDF FieldMDP action is invalid.");
       }
@@ -1440,7 +1360,7 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
   });
   const timestampValues = readDenseDataArray(value.documentTimeStamps, "PDF document timestamps", SECURITY_LIMITS.maxPdfSignatures, false);
   const documentTimeStamps = timestampValues === undefined ? undefined : Object.freeze(timestampValues.map((item: unknown) => {
-    const timestamp = readPlainDataProperties(item, ["fieldName", "subFilter", "byteRange", "contents", "revision"], "PDF document timestamp snapshot");
+    const timestamp = readPlainDataRecord(item, ["fieldName", "subFilter", "byteRange", "contents", "revision"], "PDF document timestamp snapshot");
     if (
       typeof timestamp.fieldName !== "string" || timestamp.fieldName.length === 0 || timestamp.fieldName.length > SECURITY_LIMITS.maxPdfFieldNameLength || UNSAFE_CONTROL_CHARACTERS.test(timestamp.fieldName) ||
       timestamp.subFilter !== "ETSI.RFC3161" ||
@@ -1561,7 +1481,7 @@ function snapshotCertificateProvider(input: CertificateProvider): CertificatePro
 }
 
 function snapshotCertificateMetadata(input: CertificateMetadata): CertificateMetadata {
-  const value = readPlainDataProperties(
+  const value = readPlainDataRecord(
     input,
     [
       "subject", "issuer", "serialNumber", "notBefore", "notAfter",
@@ -1597,7 +1517,7 @@ function snapshotCertificateMetadata(input: CertificateMetadata): CertificateMet
   }
   const serialNumber = copyBytes(value.serialNumber, "Certificate serialNumber", 128, true)!;
   const publicKey = copyBytes(value.publicKey, "Certificate publicKey", SECURITY_LIMITS.maxAsn1Bytes, true)!;
-  const publicKeyAlgorithmRecord = readPlainDataProperties(value.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo AlgorithmIdentifier");
+  const publicKeyAlgorithmRecord = readPlainDataRecord(value.publicKeyAlgorithm, ["oid", "parameters"], "Certificate SubjectPublicKeyInfo AlgorithmIdentifier");
   if (typeof publicKeyAlgorithmRecord.oid !== "string" || (publicKeyAlgorithmRecord.parameters !== undefined && !(publicKeyAlgorithmRecord.parameters instanceof Uint8Array))) {
     throw new TypeError("Certificate publicKeyAlgorithm is malformed.");
   }
@@ -1635,7 +1555,7 @@ function snapshotCertificateMetadata(input: CertificateMetadata): CertificateMet
   });
 }
 function snapshotSignOptions(input: PAdESBaselineSignOptions): PAdESBaselineSignOptions {
-  const value = readPlainDataProperties(
+  const value = readPlainDataRecord(
     input,
     ["profile", "field", "contentsCapacity", "allowExperimentalAlgorithms", "timestamp"],
     "PAdES signing options",
@@ -1674,7 +1594,7 @@ function snapshotSignOptions(input: PAdESBaselineSignOptions): PAdESBaselineSign
 }
 
 function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampOptions {
-  const value = readPlainDataProperties(
+  const value = readPlainDataRecord(
     input,
     ["tsaProvider", "signatureProviders", "trustProvider", "trustAnchors", "intermediates", "policyOid", "nonce", "timeoutMs", "maxAttempts"],
     "PAdES timestamp options",
@@ -1718,7 +1638,7 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
     if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
       throw new TypeError("TSA signature provider has an invalid contract.");
     }
-    const identifier = readPlainDataProperties(algorithm, ["oid", "parameters"], "TSA SignatureProvider AlgorithmIdentifier");
+    const identifier = readPlainDataRecord(algorithm, ["oid", "parameters"], "TSA SignatureProvider AlgorithmIdentifier");
     if (typeof identifier.oid !== "string" || (identifier.parameters !== undefined && !(identifier.parameters instanceof Uint8Array))) {
       throw new TypeError("TSA SignatureProvider AlgorithmIdentifier is malformed.");
     }
@@ -1748,7 +1668,7 @@ function snapshotTimestampOptions(input: PAdESTimestampOptions): PAdESTimestampO
   });
 }
 function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
-  const value = readPlainDataProperties(
+  const value = readPlainDataRecord(
     input,
     [
       "trustProvider",
@@ -1808,7 +1728,7 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
       if (typeof id !== "string" || id.trim().length === 0 || id.length > 256 || typeof algorithm !== "object" || algorithm === null) {
         throw new TypeError(label + " contains an invalid SignatureProvider.");
       }
-      const identifier = readPlainDataProperties(algorithm, ["oid", "parameters"], label + " AlgorithmIdentifier");
+      const identifier = readPlainDataRecord(algorithm, ["oid", "parameters"], label + " AlgorithmIdentifier");
       if (typeof identifier.oid !== "string" || (identifier.parameters !== undefined && !(identifier.parameters instanceof Uint8Array))) {
         throw new TypeError(label + " contains a malformed AlgorithmIdentifier.");
       }
@@ -1873,7 +1793,7 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
       : {
           additionalPermittedAlgorithms: Object.freeze(
             additional.map((item: unknown) => {
-              const identifier = readPlainDataProperties(
+              const identifier = readPlainDataRecord(
                 item,
                 ["oid", "parameters"],
                 "Additional AlgorithmIdentifier",
@@ -1935,7 +1855,7 @@ function snapshotVerifyOptions(input: PAdESVerifyOptions): PAdESVerifyOptions {
 }
 
 function snapshotSigner(input: PAdESSigner): PAdESSigner {
-  const value = readPlainDataProperties(
+  const value = readPlainDataRecord(
     input,
     ["certificate", "provider", "keyReference", "keyProvider"],
     "PAdES signer",
@@ -1954,7 +1874,7 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
   if (typeof algorithmValue !== "object" || algorithmValue === null) {
     throw new TypeError("SignatureProvider.algorithm must be an AlgorithmIdentifier object.");
   }
-  const algorithmRecord = readPlainDataProperties(algorithmValue, ["oid", "parameters"], "SignatureProvider AlgorithmIdentifier");
+  const algorithmRecord = readPlainDataRecord(algorithmValue, ["oid", "parameters"], "SignatureProvider AlgorithmIdentifier");
   if (typeof algorithmRecord.oid !== "string" || (algorithmRecord.parameters !== undefined && !(algorithmRecord.parameters instanceof Uint8Array))) {
     throw new TypeError("SignatureProvider AlgorithmIdentifier is malformed.");
   }
@@ -1969,7 +1889,7 @@ function snapshotSigner(input: PAdESSigner): PAdESSigner {
   const verify = readBoundMethod<SignatureProvider["verify"]>(providerValue, "verify", "SignatureProvider.verify");
   const getPublicKey = readBoundMethod<PAdESSigner["keyProvider"]["getPublicKey"]>(keyProviderValue, "getPublicKey", "KeyProvider.getPublicKey");
   const withPrivateKey = readBoundMethod<PAdESSigner["keyProvider"]["withPrivateKey"]>(keyProviderValue, "withPrivateKey", "KeyProvider.withPrivateKey");
-  const keyReferenceValue = readPlainDataProperties(value.keyReference, ["id", "keyId"], "Signing key reference");
+  const keyReferenceValue = readPlainDataRecord(value.keyReference, ["id", "keyId"], "Signing key reference");
   if (
     !(certificate instanceof Uint8Array) || certificate.length === 0 || certificate.length > 1024 * 1024 ||
     typeof keyReferenceValue.id !== "string" || keyReferenceValue.id.length === 0 || keyReferenceValue.id.length > 256 || UNSAFE_CONTROL_CHARACTERS.test(keyReferenceValue.id) ||
@@ -2050,11 +1970,6 @@ function assertPdfDocument(document: unknown): asserts document is Uint8Array {
   }
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Unknown provider or parsing error.";
-}
 /** Enforce a hard transport timeout while propagating an AbortSignal to the TSA adapter. */
 async function requestTsaWithTimeout(
   provider: PAdESTimestampOptions["tsaProvider"],

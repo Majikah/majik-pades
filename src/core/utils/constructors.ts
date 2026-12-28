@@ -1,6 +1,7 @@
 import type { SigningKeyReference } from "../crypto/key-provider.js";
 import type { PdfSignatureFieldOptions } from "../pdf/types.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
+import { readPlainDataRecord, readDenseDataArray } from "../security/untrusted-input.js";
 
 /** Validate and create an immutable non-secret key reference. */
 export function createSigningKeyReference(
@@ -27,80 +28,30 @@ export function createSigningKeyReference(
 }
 
 /** Read only own data properties from a plain input record; never invoke getters. */
-function readPlainDataRecord(
-  input: unknown,
-  allowedKeys: readonly string[],
-): Readonly<Record<string, unknown>> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new TypeError("A plain options object is required.");
-  }
-  let prototype: object | null;
-  let keys: readonly PropertyKey[];
-  let descriptors: PropertyDescriptorMap;
-  try {
-    prototype = Object.getPrototypeOf(input) as object | null;
-    keys = Reflect.ownKeys(input);
-    descriptors = Object.getOwnPropertyDescriptors(input);
-  } catch (error: unknown) {
-    throw new TypeError("Options object could not be inspected safely.", { cause: error });
-  }
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError("Options must be a plain object.");
-  }
-  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const key of keys) {
-    if (typeof key !== "string" || !allowedKeys.includes(key)) {
-      throw new TypeError("Options contain an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Options must not contain accessor properties.");
-    }
-    values[key] = descriptor.value;
-  }
-  return values;
-}
-
 /** Validate a dense four-number rectangle without invoking array accessors. */
 function readPdfSignatureRect(
   value: unknown,
 ): readonly [number, number, number, number] {
-  if (!Array.isArray(value) || value.length !== 4) {
+  const values = readDenseDataArray(value, "Signature field rect", 4, true);
+  if (!values || values.length !== 4) {
     throw new TypeError("Signature field rect must contain exactly four finite coordinates.");
   }
-  let descriptors: Record<string, PropertyDescriptor>;
-  let keys: readonly PropertyKey[];
-  try {
-    descriptors = Object.getOwnPropertyDescriptors(value);
-    keys = Reflect.ownKeys(value);
-  } catch (error: unknown) {
-    throw new TypeError("Signature field rect could not be inspected safely.", { cause: error });
-  }
-  for (const key of keys) {
-    if (key === "length") continue;
-    if (typeof key !== "string" || !/^[0-3]$/.test(key)) {
-      throw new TypeError("Signature field rect contains an unsupported property.");
-    }
-    const descriptor = descriptors[key];
-    if (!descriptor || !("value" in descriptor)) {
-      throw new TypeError("Signature field rect must not contain accessor properties.");
-    }
-  }
-  const values: number[] = [];
-  for (let index = 0; index < 4; index += 1) {
-    const descriptor = descriptors[String(index)];
-    const coordinate: unknown = descriptor && "value" in descriptor
-      ? descriptor.value
-      : undefined;
+  const coordinates: number[] = [];
+  for (const coordinate of values) {
     if (typeof coordinate !== "number" || !Number.isFinite(coordinate)) {
       throw new TypeError("Signature field rect must contain four finite coordinates.");
     }
     if (Math.abs(coordinate) > SECURITY_LIMITS.maxPdfCoordinateMagnitude) {
       throw new TypeError("Signature field rect must use bounded coordinates.");
     }
-    values.push(coordinate);
+    coordinates.push(coordinate);
   }
-  return Object.freeze([values[0]!, values[1]!, values[2]!, values[3]!] as const);
+  return Object.freeze([
+    coordinates[0]!,
+    coordinates[1]!,
+    coordinates[2]!,
+    coordinates[3]!,
+  ] as const);
 }
 
 /** Validate and snapshot an immutable visible-signature field specification. */
@@ -114,7 +65,7 @@ export function createPdfSignatureFieldOptions(
     "reason",
     "location",
     "contactInfo",
-  ]);
+  ], "PDF signature field options");
   const name = values.name;
   const page = values.page;
   if (
