@@ -48,9 +48,15 @@ export interface TimeStampTokenValidationResult {
   readonly diagnostics: readonly PAdESDiagnostic[];
 }
 
+interface CertificateHashIssuerSerial {
+  readonly issuerNames: readonly Uint8Array[];
+  readonly serialNumber: Uint8Array;
+}
+
 interface CertificateHashReference {
   readonly digestAlgorithm: string;
   readonly hash: Uint8Array;
+  readonly issuerSerial?: CertificateHashIssuerSerial;
 }
 
 function diagnostic(
@@ -131,8 +137,62 @@ function readMessageDigest(attributes: readonly CmsAttribute[]): Uint8Array {
   ));
 }
 
+function readIssuerSerial(
+  value: Asn1Value,
+  codec: Asn1Codec,
+): CertificateHashIssuerSerial {
+  const fields = expectConstructed(
+    value,
+    0,
+    UNIVERSAL.sequence,
+    "ESSCertID IssuerSerial SEQUENCE",
+  );
+  if (fields.length !== 2) {
+    throw new TypeError("ESSCertID IssuerSerial must contain GeneralNames and a serial number.");
+  }
+  const generalNames = expectConstructed(
+    fields[0]!,
+    0,
+    UNIVERSAL.sequence,
+    "ESSCertID issuer GeneralNames SEQUENCE",
+  );
+  if (generalNames.length === 0) {
+    throw new TypeError("ESSCertID issuer GeneralNames cannot be empty.");
+  }
+  const issuerNames = generalNames.map((name) => {
+    const directoryName = expectConstructed(
+      name,
+      2,
+      4,
+      "ESSCertID issuer directoryName GeneralName",
+    );
+    if (directoryName.length !== 1) {
+      throw new TypeError("ESSCertID issuer directoryName must contain exactly one Name.");
+    }
+    return codec.encodeDer(directoryName[0]!);
+  });
+  const encodedSerial = expectPrimitive(
+    fields[1]!,
+    0,
+    UNIVERSAL.integer,
+    "ESSCertID issuer serialNumber INTEGER",
+  );
+  if (encodedSerial.length === 0 || (encodedSerial[0]! & 0x80) !== 0) {
+    throw new TypeError("ESSCertID issuer serialNumber must be a positive INTEGER.");
+  }
+  const serialNumber = normalizeSerial(encodedSerial);
+  if (serialNumber.length > 20 || serialNumber.every((octet) => octet === 0)) {
+    throw new TypeError("ESSCertID issuer serialNumber is zero or exceeds 20 octets.");
+  }
+  return Object.freeze({
+    issuerNames: Object.freeze(issuerNames),
+    serialNumber,
+  });
+}
+
 function readCertificateHashReferences(
   attributes: readonly CmsAttribute[],
+  codec: Asn1Codec,
 ): readonly CertificateHashReference[] {
   const references: CertificateHashReference[] = [];
   const legacy = readAttribute(
@@ -191,7 +251,14 @@ function readCertificateHashReferences(
     if (hash.length !== 20) {
       throw new TypeError("TSA ESSCertID SHA-1 certHash must contain 20 octets.");
     }
-    references.push(Object.freeze({ digestAlgorithm: OID_SHA1, hash }));
+    const issuerSerial = certId[1] === undefined
+      ? undefined
+      : readIssuerSerial(certId[1]!, codec);
+    references.push(Object.freeze({
+      digestAlgorithm: OID_SHA1,
+      hash,
+      ...(issuerSerial === undefined ? {} : { issuerSerial }),
+    }));
   }
 
   if (modern) {
@@ -243,6 +310,9 @@ function readCertificateHashReferences(
         UNIVERSAL.objectIdentifier,
         "TSA ESSCertIDv2 hash algorithm OID",
       ));
+      if (digestAlgorithm === DIGEST_ALGORITHM_REGISTRY.require(CMS_OIDS.digestSha256).oid) {
+        throw new TypeError("DER ESSCertIDv2 must omit its DEFAULT SHA-256 hashAlgorithm.");
+      }
       if (!parametersAreAbsentOrNull(algorithm[1])) {
         throw new TypeError("TSA ESSCertIDv2 hash parameters must be absent or NULL.");
       }
@@ -263,7 +333,17 @@ function readCertificateHashReferences(
     if (hash.length !== expectedLength) {
       throw new TypeError("TSA ESSCertIDv2 certHash length does not match its hash algorithm.");
     }
-    references.push(Object.freeze({ digestAlgorithm, hash }));
+    if (certId.length !== index + 1 && certId.length !== index + 2) {
+      throw new TypeError("TSA ESSCertIDv2 has unexpected fields after certHash.");
+    }
+    const issuerSerial = certId[index + 1] === undefined
+      ? undefined
+      : readIssuerSerial(certId[index + 1]!, codec);
+    references.push(Object.freeze({
+      digestAlgorithm,
+      hash,
+      ...(issuerSerial === undefined ? {} : { issuerSerial }),
+    }));
   }
   return Object.freeze(references);
 }
@@ -315,6 +395,15 @@ async function findTsaCertificate(
     );
     if (!allHashesMatch) continue;
     const metadata = await certificateProvider.inspect(der);
+    const issuerSerialMatches = references.every((reference) =>
+      reference.issuerSerial === undefined ||
+      (equalBytes(reference.issuerSerial.serialNumber, metadata.serialNumber) &&
+        metadata.issuerNameDer !== undefined &&
+        reference.issuerSerial.issuerNames.some((issuerName) =>
+          equalBytes(issuerName, metadata.issuerNameDer!),
+        )),
+    );
+    if (!issuerSerialMatches) continue;
     matches.push({ der, metadata });
   }
   return matches.length === 1 ? matches[0] : undefined;
@@ -381,6 +470,13 @@ export async function validateTimeStampToken(
     }
 
     const signer = signedData.signerInfos[0]!;
+    const expectedSignerVersion = signer.signerIdentifier.kind === "subject-key-identifier" ? 3 : 1;
+    if (signer.version !== expectedSignerVersion) {
+      throw new TypeError(
+        "RFC 3161 SignerInfo.version must be " + expectedSignerVersion +
+        " for its SignerIdentifier choice.",
+      );
+    }
     const signedAttributes = signer.signedAttributes;
     if (!signedAttributes) {
       throw new TypeError("RFC 3161 TSA SignerInfo must contain signed attributes.");
@@ -433,7 +529,7 @@ export async function validateTimeStampToken(
       }
     }
 
-    const references = readCertificateHashReferences(signedAttributes);
+    const references = readCertificateHashReferences(signedAttributes, codec);
     if (!signedData.certificates || signedData.certificates.length === 0) {
       throw new TypeError("RFC 3161 TimeStampToken does not include its TSA certificate.");
     }
