@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_ASN1_LIMITS } from "../../../src/core/asn1/limits.js";
 import type { CertificateProvider } from "../../../src/core/certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../../../src/core/certificate/types.js";
-import type { TrustProvider } from "../../../src/core/certificate/trust-provider.js";
+import type { TrustProvider, TrustValidationInput } from "../../../src/core/certificate/trust-provider.js";
 import { strictAsn1Codec } from "../../../src/core/asn1/strict-codec.js";
 import {
   constructed,
@@ -115,7 +115,7 @@ const certificateProvider: CertificateProvider = Object.freeze({
 });
 
 const trustProvider: TrustProvider = Object.freeze({
-  async validate(input) {
+  async validate(input: TrustValidationInput) {
     return Object.freeze({
       status: "valid" as const,
       chain: Object.freeze([new Uint8Array(input.certificate)]),
