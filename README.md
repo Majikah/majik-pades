@@ -51,6 +51,7 @@ See:
 - [Core utilities architecture](docs/architecture/core-utils.md)
 - [API simplification and DRY refactor status](docs/architecture/api-simplification-status.md)
 - [Certificate enrollment and hybrid signer lifecycle](docs/architecture/certificate-enrollment-and-hybrid-signers.md)
+- [Real-PDF E2E and interoperability test guide](test/e2e/README.md)
 - [Platform interoperability strategy](docs/architecture/platform-interoperability.md)
 - [Profiles and utilities design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md)
 

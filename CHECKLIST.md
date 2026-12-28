@@ -281,6 +281,25 @@ No CI workflow is added in Phase 6. Authored unit tests are not represented as e
 - [ ] Complete dependency/security review, license, package metadata, versioning, changelog, release notes, and vulnerability-reporting instructions.
 
 **Phase 8 status:** Security-hardening source and targeted adversarial tests are authored, not executed. The package is not release-ready until all applicable gates above have dated evidence.
+## Real-PDF E2E lifecycle and interoperability harness
+
+**Source status:** Authored in the dedicated E2E PR branch. No execution result is claimed until the commands below are run.
+
+- [x] Add a separate Vitest E2E configuration so real-PDF/PKI tests do not slow the default unit/integration suite.
+- [x] Generate a fresh Majik Key account and create a real DER PKCS#10 CSR with proof of possession.
+- [x] Use an ephemeral OpenSSL root CA to verify the CSR, issue an X.509 signer certificate, and validate the explicit path.
+- [x] Sign the supplied `test/fixtures/sample.pdf` through the real LibPDF-backed PAdES facade and verify it through MajikPAdES.
+- [x] Keep the PDF 1.4 fixture unchanged and prepare a test-local PDF 1.7 header copy for the currently supported signing backend.
+- [x] Add adversarial cases for CSR proof-of-possession and subject tampering, malformed certificate DER, issuer-signature tampering with structurally readable DER, foreign key/certificate pairs, CA and KeyUsage misuse, unsupported verification providers, wrong trust roots, expiry, ByteRange and Contents tampering, signed-PDF truncation, duplicate fields, sequential signatures, and locked accounts.
+- [x] Add a two-certificate Ed25519 + ML-DSA-65 hybrid PAdES lifecycle when local OpenSSL supports ML-DSA-65.
+- [x] Add bidirectional pyHanko 0.37.0 Ed25519 interoperability scripts and a separately configurable local DSS REST comparison.
+- [x] Keep CA private keys and issued artifacts in an ephemeral temporary directory and remove them after the suite.
+- [ ] Run `npm run test:e2e` on Node.js 22.12.0+ with OpenSSL available; fix every failure and record the actual output.
+- [ ] Install `test/e2e/interop/requirements.txt` and run `npm run test:e2e:interop`; record pyHanko version, OS, algorithm, profile, and both validation directions.
+- [ ] Run against a locally configured DSS instance; record DSS version, policy, trust configuration, and per-signature cryptographic results.
+- [ ] Record the real ML-DSA-65 two-revision E2E result on an OpenSSL 3.5+ environment; do not infer independent ML-DSA interoperability from the Ed25519 pyHanko run.
+- [ ] Keep Adobe Acrobat/Reader and LibreOffice bidirectional tests and exact-ETSI-edition conformance evidence as separate release gates.
+
 ## Release gate
 
 A release must not claim a PAdES level unless every applicable normative requirement is covered by automated tests and independent validator evidence. A Majik-generated round trip alone is not sufficient.

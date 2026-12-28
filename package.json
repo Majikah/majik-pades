@@ -61,7 +61,9 @@
     "test:watch": "vitest",
     "package:smoke": "npm run build && node scripts/package-smoke.mjs",
     "type-safety": "node scripts/type-safety-check.mjs",
-    "check": "npm run type-safety && npm run typecheck && npm test && npm run build"
+    "check": "npm run type-safety && npm run typecheck && npm test && npm run build",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:e2e:interop": "node scripts/test-e2e-interop.mjs"
   },
   "dependencies": {
     "@libpdf/core": "^0.5.4",

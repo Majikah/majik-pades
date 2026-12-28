@@ -318,6 +318,16 @@ The PAdES facade exposes `createCertificateSigningRequest(account, { keyId, subj
 Self-signed certificate generation is kept separate from CA issuance. A self-signed artifact is not a CA-issued identity, and relying parties must explicitly pin or trust it. The default flow uses CSR enrollment and CA-issued certificates.
 
 
+## Real-PDF E2E lifecycle and independent validation harness
+
+A separate test suite exercises a full Ed25519 certificate-enrollment and PAdES B-B lifecycle with a real LibPDF backend. It creates a fresh Majik Key account, generates a DER PKCS#10 request with proof of possession, uses an ephemeral OpenSSL CA to verify and issue the X.509 certificate, signs the repository's sample PDF fixture, and verifies the resulting PDF with explicit test trust inputs.
+
+The suite includes negative tests for CSR proof-of-possession and subject tampering, certificate DER and issuer-signature tampering, signer/key substitution, CA and KeyUsage misuse, missing verification providers, untrusted/expired paths, ByteRange/Contents manipulation, signed-PDF truncation, duplicate fields, sequential signatures, and lock-state transitions. When OpenSSL exposes ML-DSA-65, it also issues a second certificate and exercises the two-revision Ed25519 + ML-DSA-65 hybrid PAdES flow. A separate opt-in pyHanko 0.37.0 runner tests Ed25519 PAdES in both directions; DSS can be enabled only with an explicitly configured local REST endpoint. The E2E CA material is temporary and is not installed as a system trust anchor.
+
+The committed PDF fixture is PDF 1.4. Since the current signing backend accepts PDF 1.7 and PDF 2.0, the test creates a private copy that updates only the PDF header declaration to 1.7; the original fixture remains unchanged.
+
+**Status:** Test source and runners are authored, not yet executed in a local Node.js/OpenSSL/Python/DSS environment. This is test infrastructure, not validator evidence or a conformance claim. The exact-version Adobe/LibreOffice matrix, live PKI/revocation/TSA tests, parser isolation, and independent ETSI-edition validation remain open.
+
 ## Phase 8 — Security hardening and release closure
 
 The consolidated Phase 8 implementation hardens library-owned trust boundaries and records the remaining evidence needed before publication.
