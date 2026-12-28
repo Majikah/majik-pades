@@ -227,11 +227,11 @@ No CI workflow is added in Phase 6. Authored unit tests are not represented as e
 - [ ] Merge and publish the standardized composite handlers from [Majik Signature PR #31](https://github.com/Majikah/majik-signature/pull/31).
 - [ ] Update MajikPAdES package and lockfile to the released upstream versions; ensure the composite capability is available in the normal registries.
 - [x] Implement RFC 10073 P-256 composite OID mapping (1.3.6.1.5.5.7.6.45) for signature and SubjectPublicKeyInfo with absent parameters.
-- [x] Register the Ed25519 composite OID (1.3.6.1.5.5.7.6.48) for recognition only; keep it ineligible for PAdES signing.
+- [x] Register the general-purpose Ed25519 composite OIDs .39 (ML-DSA-44 + Ed25519) and .48 (ML-DSA-65 + Ed25519) for recognition only; keep both ineligible for PAdES signing.
 - [x] Apply RFC 10082 CMS digest semantics for the PAdES composite: SHA-512 in SignedData.digestAlgorithms and SignerInfo.digestAlgorithm.
-- [x] Confirm ETSI TS 119 312 V2.2.1 Table 3.3 eligibility: ML-DSA-65 + ECDSA P-256 is the PAdES-recommended profile; Ed25519 + ML-DSA-65 is general-purpose only.
+- [x] Confirm profile eligibility: ML-DSA-65 + ECDSA P-256 is the ETSI-recommended PAdES profile; ML-DSA-44/65 + Ed25519 are RFC-standardized general-purpose composites and are not enabled for PAdES signing.
 - [ ] Validate each supported composite profile against the published RFC 10073/10082 test vectors and independent reference implementations.
-- [x] Add CMS structural coverage for the exact .45 AlgorithmIdentifier, absent parameters, matching SHA-512 digest set, and exactly one SignerInfo.
+- [x] Add CMS structural coverage for .39 and .45 composite AlgorithmIdentifiers, absent parameters, matching RFC 10082 SHA-512 digest declarations, and exactly one SignerInfo.
 - [x] Add capability-gated end-to-end PAdES B-B signing/verification coverage through the normal Majik Key and Majik Signature registries.
 - [ ] Run the end-to-end composite test after the companion packages are published; run clean checks in all three repositories.
 - [ ] Verify generated and third-party composite-signed PDFs with independent CMS and PDF validators.
