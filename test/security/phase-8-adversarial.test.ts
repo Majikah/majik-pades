@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LibPdfBackend, type LibPdfLibrary } from "../../src/adapters/libpdf-core/pdf-backend.js";
 import { MajikKeyAdapter } from "../../src/adapters/majik-key/key-provider.js";
 import { MajikSignatureAdapter } from "../../src/adapters/majik-signature/signer-provider.js";
@@ -20,6 +20,10 @@ import { MajikPAdESV1 } from "../../src/protocol/v1/handler.js";
 import { PAdESBaselineService } from "../../src/core/pades/baseline-bb-service.js";
 import { PAdESHybridSigningService } from "../../src/core/pades/hybrid-signing-service.js";
 import { PAdESDocumentTimeStampService } from "../../src/core/pades/document-timestamp-service.js";
+import { NodeX509CertificateProvider } from "../../src/core/certificate/x509-provider.js";
+import type { CertificateProvider } from "../../src/core/certificate/certificate-provider.js";
+import type { PdfBackend } from "../../src/core/pdf/pdf-backend.js";
+import type { PAdESSigner, PAdESSignOptions, PAdESHybridSigner, PAdESHybridSignOptions } from "../../src/protocol/v1/types.js";
 import { MajikPAdES } from "../../src/majik-pades.js";
 
 describe("Phase 8 adversarial resource boundaries", () => {
@@ -155,6 +159,78 @@ describe("Phase 8 adversarial resource boundaries", () => {
         { maxPages: SECURITY_LIMITS.maxPdfPages + 1 },
       ),
     ).toThrow(/not exceeding/);
+    expect(() =>
+      new NodeX509CertificateProvider(undefined, {
+        maxBytes: 1024 * 1024 + 1,
+        maxDepth: 8,
+        maxNodes: 100,
+        maxValueLength: 1024,
+      }),
+    ).toThrow(/not exceed/);
+  });
+
+  it("rejects a signing options getter before certificate or PDF providers are called", async () => {
+    const pdf = {
+      inspect: vi.fn<PdfBackend["inspect"]>(),
+      prepareIncrementalSignature: vi.fn<PdfBackend["prepareIncrementalSignature"]>(),
+      embedSignature: vi.fn<PdfBackend["embedSignature"]>(),
+    } as unknown as PdfBackend;
+    const certificates = {
+      inspect: vi.fn<CertificateProvider["inspect"]>(),
+      matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
+    } as unknown as CertificateProvider;
+    const service = new PAdESBaselineService(pdf, certificates);
+    let getterInvoked = false;
+    const options = Object.defineProperty({}, "profile", {
+      enumerable: true,
+      get(): string {
+        getterInvoked = true;
+        return "B-B";
+      },
+    }) as PAdESSignOptions;
+
+    await expect(
+      service.sign(
+        Uint8Array.of(0x25, 0x50, 0x44, 0x46),
+        {} as unknown as PAdESSigner,
+        options,
+      ),
+    ).rejects.toThrow(/accessor/);
+    expect(getterInvoked).toBe(false);
+    expect(certificates.inspect).not.toHaveBeenCalled();
+    expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
+  });
+
+  it("rejects a hybrid option getter before PDF or certificate providers are called", async () => {
+    const pdf = {
+      inspect: vi.fn<PdfBackend["inspect"]>(),
+      prepareIncrementalSignature: vi.fn<PdfBackend["prepareIncrementalSignature"]>(),
+      embedSignature: vi.fn<PdfBackend["embedSignature"]>(),
+    } as unknown as PdfBackend;
+    const certificates = {
+      inspect: vi.fn<CertificateProvider["inspect"]>(),
+      matchesPublicKey: vi.fn<CertificateProvider["matchesPublicKey"]>(),
+    } as unknown as CertificateProvider;
+    const service = new PAdESHybridSigningService(pdf, certificates);
+    let getterInvoked = false;
+    const options = Object.defineProperty({}, "ed25519", {
+      enumerable: true,
+      get(): PAdESSignOptions {
+        getterInvoked = true;
+        throw new Error("unexpected getter execution");
+      },
+    }) as PAdESHybridSignOptions;
+
+    await expect(
+      service.sign(
+        Uint8Array.of(0x25, 0x50, 0x44, 0x46),
+        {} as unknown as PAdESHybridSigner,
+        options,
+      ),
+    ).rejects.toThrow(/accessor/);
+    expect(getterInvoked).toBe(false);
+    expect(certificates.inspect).not.toHaveBeenCalled();
+    expect(pdf.prepareIncrementalSignature).not.toHaveBeenCalled();
   });
 
   it("enforces HTTP TSA deadlines when fetch never resolves", async () => {
