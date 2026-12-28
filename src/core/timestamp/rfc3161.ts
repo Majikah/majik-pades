@@ -192,6 +192,7 @@ export function extractTimeStampToken(
   }
   const status = decodeEnumerated(statusFields[0]!);
   let statusFieldIndex = 1;
+  let hasFailureInfo = false;
   if (statusFields[statusFieldIndex]?.tagClass === 0 &&
       statusFields[statusFieldIndex]?.tagNumber === UNIVERSAL.sequence) {
     const statusText = expectConstructed(
@@ -216,6 +217,7 @@ export function extractTimeStampToken(
       UNIVERSAL.bitString,
       "RFC 3161 PKIFailureInfo BIT STRING",
     );
+    hasFailureInfo = true;
     statusFieldIndex += 1;
   }
   if (statusFieldIndex !== statusFields.length) {
@@ -223,6 +225,9 @@ export function extractTimeStampToken(
   }
   if (status !== 0 && status !== 1) {
     throw new TypeError("RFC 3161 TSA rejected the request with PKIStatus " + status + ".");
+  }
+  if (hasFailureInfo) {
+    throw new TypeError("RFC 3161 granted response must not contain PKIFailureInfo.");
   }
   if (responseFields.length !== 2) {
     throw new TypeError("RFC 3161 granted response is missing its TimeStampToken.");
@@ -351,7 +356,7 @@ export function parseTimeStampInfo(
   }
   const root = codec.decodeDer(tstInfoDer, DEFAULT_ASN1_LIMITS);
   const fields = expectConstructed(root, 0, UNIVERSAL.sequence, "RFC 3161 TSTInfo SEQUENCE");
-  if (fields.length < 5 || fields.length > 9) {
+  if (fields.length < 5 || fields.length > 10) {
     throw new TypeError("RFC 3161 TSTInfo has an invalid field count.");
   }
   const version = decodePositiveInteger(fields[0]!, "RFC 3161 TSTInfo version", 1);
