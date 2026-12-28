@@ -251,7 +251,6 @@ export class PAdESBaselineService {
 
     let responseDer: Uint8Array | undefined;
     let request: ReturnType<typeof createTimeStampRequest> | undefined;
-    let lastTransportError: unknown;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       request = createTimeStampRequest({
         digestAlgorithmOid,
@@ -269,7 +268,6 @@ export class PAdESBaselineService {
         );
         break;
       } catch (error: unknown) {
-        lastTransportError = error;
         if (attempt === maxAttempts) {
           throw new TypeError(
             "RFC 3161 TSA transport failed after " + attempt + " attempt(s): " +
@@ -770,4 +768,34 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown provider or parsing error.";
+}
+/** Enforce a hard transport timeout while propagating an AbortSignal to the TSA adapter. */
+async function requestTsaWithTimeout(
+  provider: PAdESTimestampOptions["tsaProvider"],
+  requestDer: Uint8Array,
+  timeoutMs: number,
+): Promise<Uint8Array> {
+  const controller = new AbortController();
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutHandle = setTimeout(() => {
+      controller.abort();
+      reject(new Error("RFC 3161 TSA request timed out after " + timeoutMs + " milliseconds."));
+    }, timeoutMs);
+  });
+  try {
+    const response = await Promise.race([
+      Promise.resolve().then(() => provider.timestamp(
+        new Uint8Array(requestDer),
+        { timeoutMs, signal: controller.signal },
+      )),
+      timeout,
+    ]);
+    if (!(response instanceof Uint8Array) || response.length === 0) {
+      throw new TypeError("RFC 3161 TSA transport must return non-empty DER bytes.");
+    }
+    return new Uint8Array(response);
+  } finally {
+    if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+  }
 }
