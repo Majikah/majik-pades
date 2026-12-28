@@ -1236,6 +1236,9 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
   ) {
     throw new TypeError("PdfBackend.inspect returned an invalid document snapshot header.");
   }
+  if (!Array.isArray(value.signatures)) {
+    throw new TypeError("PdfBackend.inspect must return a signatures array.");
+  }
   const signatureValues = readDenseDataArray(value.signatures, "PDF signatures", SECURITY_LIMITS.maxPdfSignatures, false)!;
   const signatures: PdfSignatureSnapshot[] = signatureValues.map((item: unknown) => {
     const signature = readPlainDataProperties(
@@ -1261,6 +1264,9 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
       const lock = readPlainDataProperties(signature.fieldLock, ["action", "fields"], "PDF FieldMDP lock");
       if (lock.action !== "All" && lock.action !== "Include" && lock.action !== "Exclude") {
         throw new TypeError("PDF FieldMDP action is invalid.");
+      }
+      if (!Array.isArray(lock.fields)) {
+        throw new TypeError("PDF FieldMDP fields must be an array.");
       }
       const lockedFields = readDenseDataArray(lock.fields, "PDF FieldMDP fields", SECURITY_LIMITS.maxCollectionItems, false)!;
       const fields = Object.freeze(lockedFields.map((name: unknown) => {
@@ -1309,6 +1315,9 @@ function snapshotPdfDocumentSnapshot(input: PdfDocumentSnapshot, expectedByteLen
       revision: timestamp.revision as number,
     });
   }));
+  if (!Array.isArray(value.fields)) {
+    throw new TypeError("PdfBackend.inspect must return a fields array.");
+  }
   const rawFields = readDenseDataArray(value.fields, "PDF fields", SECURITY_LIMITS.maxCollectionItems, false)!;
   const fields = Object.freeze(rawFields.map((field: unknown) => createPdfSignatureFieldOptions(field as PAdESSignOptions["field"])));
   return Object.freeze({
