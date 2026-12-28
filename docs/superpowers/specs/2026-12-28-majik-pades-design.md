@@ -72,6 +72,18 @@ The existing Majik Signature custom PDF embedding handler is a native Majik atta
 
 The initial package will follow the Majik Signature TypeScript/ESM conventions: Node.js 22.12.0 or later, strict TypeScript, explicit public exports, JSDoc, and Vitest. Keep cryptographic and document orchestration core modules byte-oriented and runtime-neutral: use Uint8Array and injected I/O/provider interfaces, and do not couple core modules directly to Node.js APIs. Browser support is a target only where the selected PDF/ASN.1 backends and the Majik Key integration pass browser-specific tests. Exact dependency versions will be pinned when implementation begins.
 
+### Mandatory strong-typing standard
+
+Strong typing is a design invariant, not a style preference:
+
+- Explicit \`any\` is prohibited throughout production source, tests, and public declarations.
+- Inferred/implicit \`any\` is prohibited. Compiler settings must retain \`strict: true\` and explicitly retain \`noImplicitAny: true\`.
+- Type inference is allowed only when TypeScript resolves a concrete non-\`any\` type. Public contracts and adapter/callback boundaries must expose explicit parameter and return types.
+- Use \`unknown\` for untrusted external values and narrow it with runtime validation. Do not replace missing domain types with \`any\`.
+- The package must enforce this rule with an automated TypeScript compiler-API check over \`src/\` and \`test/\`, in addition to the strict typecheck.
+- No implementation task may be marked complete while these checks are disabled, bypassed, or failing.
+
+
 ## 6. Standards baseline
 
 The initial standards target is:
