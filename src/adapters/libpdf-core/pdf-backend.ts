@@ -186,6 +186,7 @@ export class LibPdfBackend implements PdfBackend {
     if (!isLibPdfLibrary(library)) {
       throw new TypeError("LibPDF backend requires the supported public library API.");
     }
+    Object.freeze(this);
   }
 
   /** Dynamically load the pinned @libpdf/core runtime dependency on first use. */
