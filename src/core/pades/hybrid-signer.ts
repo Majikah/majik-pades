@@ -3,6 +3,7 @@ import { MajikKeyAdapter } from "../../adapters/majik-key/key-provider.js";
 import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-provider.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
+import { algorithmIdentifierMatches } from "../crypto/algorithm-identifiers.js";
 import { SECURITY_LIMITS } from "../security/limits.js";
 import { readPlainDataRecord } from "../security/untrusted-input.js";
 import { normalizeToBytes, type FileLike } from "../utils/file.js";
@@ -73,7 +74,7 @@ export async function createPAdESHybridSigner(
   }
   if (
     edMetadata.isCa === true ||
-    edMetadata.publicKeyAlgorithm.oid !== edMapping.subjectPublicKeyInfoAlgorithm.oid ||
+    !algorithmIdentifierMatches(edMetadata.publicKeyAlgorithm, edMapping.subjectPublicKeyInfoAlgorithm) ||
     (!edMetadata.keyUsage.includes("digitalSignature") &&
       !edMetadata.keyUsage.includes("contentCommitment")) ||
     !(await certificateProvider.matchesPublicKey(edCertificate, edPublic))
@@ -82,7 +83,7 @@ export async function createPAdESHybridSigner(
   }
   if (
     mlMetadata.isCa === true ||
-    mlMetadata.publicKeyAlgorithm.oid !== mlMapping.subjectPublicKeyInfoAlgorithm.oid ||
+    !algorithmIdentifierMatches(mlMetadata.publicKeyAlgorithm, mlMapping.subjectPublicKeyInfoAlgorithm) ||
     (!mlMetadata.keyUsage.includes("digitalSignature") &&
       !mlMetadata.keyUsage.includes("contentCommitment")) ||
     !(await certificateProvider.matchesPublicKey(mlCertificate, mlPublic))

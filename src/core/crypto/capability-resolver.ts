@@ -9,6 +9,7 @@ import {
 } from "../constants.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { KeyProvider, SigningKeyReference } from "./key-provider.js";
+import { algorithmIdentifierMatches } from "./algorithm-identifiers.js";
 import type { AlgorithmIdentifier } from "./algorithm-identifiers.js";
 import {
   AlgorithmIdentifierRegistry,
@@ -167,8 +168,10 @@ export function createSigningCapabilityResolver(
         );
         if (
           metadata.isCa === true ||
-          metadata.publicKeyAlgorithm.oid !==
-            mapping.subjectPublicKeyInfoAlgorithm.oid
+          !algorithmIdentifierMatches(
+            metadata.publicKeyAlgorithm,
+            mapping.subjectPublicKeyInfoAlgorithm,
+          )
         )
           continue;
         if (

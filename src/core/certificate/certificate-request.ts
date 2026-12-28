@@ -6,7 +6,7 @@ import { MajikSignatureAdapter } from "../../adapters/majik-signature/signer-pro
 import { ALGORITHM_IDENTIFIER_REGISTRY } from "../crypto/algorithm-registry.js";
 import { isEligiblePAdESKeyAlgorithm } from "../crypto/capability-resolver.js";
 import type { AlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
-import { copyAlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
+import { algorithmIdentifierMatches, copyAlgorithmIdentifier } from "../crypto/algorithm-identifiers.js";
 import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
 import { strictAsn1Codec } from "../asn1/strict-codec.js";
 import {
@@ -285,7 +285,7 @@ export async function createPAdESCertificateSigningRequest(
   const signatures = new MajikSignatureAdapter(keyProvider, ALGORITHM_IDENTIFIER_REGISTRY);
   const provider = signatures.require(keyId);
   const signatureAlgorithm = copyAlgorithmIdentifier(provider.algorithm);
-  if (signatureAlgorithm.oid !== mapping.signatureAlgorithm.oid) {
+  if (!algorithmIdentifierMatches(signatureAlgorithm, mapping.signatureAlgorithm)) {
     throw new TypeError("Majik Signature handler does not match the certificate request algorithm mapping.");
   }
 
