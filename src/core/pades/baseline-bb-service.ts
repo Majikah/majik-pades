@@ -2043,6 +2043,7 @@ export function createHybridPAdESBaselineService(
   certificates: CertificateProvider,
   options: PAdESHybridBaselineServiceOptions = {},
 ): PAdESBaselineService {
+  const safeOptions = snapshotBaselineServiceOptions(options);
   const algorithmIdentifiers = new AlgorithmIdentifierRegistry(
     MAJIK_ALGORITHM_MAPPINGS.map((mapping) =>
       mapping.keyId === KeyId.ML_DSA_65
@@ -2051,7 +2052,8 @@ export function createHybridPAdESBaselineService(
     ),
   );
   return new PAdESBaselineService(pdf, certificates, {
-    ...options,
+    codec: safeOptions.codec,
+    now: safeOptions.now,
     [ALGORITHM_REGISTRY_OVERRIDE]: algorithmIdentifiers,
   });
 }
