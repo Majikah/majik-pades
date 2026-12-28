@@ -1,16 +1,18 @@
 # MajikPAdES
 
-**Standards-compliant PDF digital signing and validation, powered by Majik cryptography.**
+**Standards-based PDF digital-signature interoperability for the Majik ecosystem.**
 
-MajikPAdES is the planned PDF interoperability library for the Majik ecosystem. Its purpose is to create and validate PDF signatures conforming to ETSI PAdES and the PDF digital-signature model defined by ISO 32000.
+MajikPAdES is the PDF interoperability library for the Majik ecosystem. Its goal is to create and validate PDF signatures conforming to ETSI PAdES and the PDF digital-signature model defined by ISO 32000.
 
-The library is designed to reuse the public low-level signing and verification primitives from [Majik Signature](https://github.com/Majikah/majik-signature) and key custody from [Majik Key](https://github.com/Majikah/majik-key), while maintaining an independent PDF/CMS implementation. Majik Key and Majik Signature are also the authoritative sources for usable key/algorithm capabilities; MajikPAdES intersects those registries with standards mappings and ETSI policy rather than maintaining its own supported-algorithm catalogue. Majik's native MJKSIG canonical payload and envelope are not used as the PAdES signing payload.
+The library reuses the public low-level signing and verification primitives from [Majik Signature](https://github.com/Majikah/majik-signature) and key custody from [Majik Key](https://github.com/Majikah/majik-key), while maintaining an independent PDF/CMS implementation. Majik Key and Majik Signature are the authoritative sources for usable key/algorithm capabilities; MajikPAdES intersects those registries with standards mappings and ETSI policy rather than maintaining its own supported-algorithm catalogue. Majik's native MJKSIG canonical payload and envelope are not used as the PAdES signing payload.
 
 ## Project status
 
-**Phase 0 complete — architecture and repository foundation.**
+**Phase 0 complete. Phase 1 implementation submitted for review; runtime verification and dependency selection remain pending.**
 
-The repository currently contains approved architecture and implementation planning only. Stage 1 implementation has not started. Signing, verification, PDF mutation, CMS encoding, and PAdES conformance have not yet been implemented.
+The repository now contains the ESM/TypeScript package scaffold, public protocol facade, provider contracts, Majik adapters, immutable PAdES profile registry, capability resolver, pure utility exports, and initial regression tests.
+
+The test/build commands have not yet been executed in a Node.js checkout, and the PDF and ASN.1 dependencies remain unselected pending fixture-based spikes. PDF signing and verification, PDF mutation, CMS encoding, X.509 trust validation, TSA integration, PAdES conformance and third-party compatibility have not been implemented.
 
 See:
 
@@ -18,6 +20,8 @@ See:
 - [Roadmap](ROADMAP.md)
 - [Implementation checklist](CHECKLIST.md)
 - [Phase 0 close-out](docs/architecture/phase-0-closeout.md)
+- [Phase 1 implementation status](docs/architecture/phase-1-implementation-status.md)
+- [Dependency decisions and spike gates](docs/architecture/dependency-decisions.md)
 - [Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md)
 - [Architecture design specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md)
 - [Standards references](docs/standards/references.md)
@@ -40,17 +44,17 @@ See:
 
 ## Planned package
 
-- Package: `@majikah/majik-pades`
+- Package: @majikah/majik-pades
 - Module format: TypeScript / ESM
 - Runtime floor: Node.js 22.12.0 or later
 - Test framework: Vitest
-- Protocol namespace: `protocol/v1`
+- Protocol namespace: protocol/v1
 
-The initial dependency boundary is documented in the [architecture specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md).
+The current package, provider and protocol boundaries are documented in the [architecture specification](docs/superpowers/specs/2026-12-28-majik-pades-design.md).
 
 ## Scope
 
-The planned baseline is ETSI EN 319 142-1 V1.3.1 (2026-11), with profile support delivered incrementally:
+The initial standards target is ETSI EN 319 142-1 V1.3.1 (2026-11), with profile support delivered incrementally:
 
 - PAdES B-B: baseline PDF signature.
 - PAdES B-T: trusted signature timestamp.
@@ -61,4 +65,4 @@ Cross-platform compatibility is a release requirement. Adobe Acrobat/Reader, Lib
 
 ## License
 
-The repository license will be finalized before the first implementation release.
+The repository and package license will be finalized before the first implementation release.

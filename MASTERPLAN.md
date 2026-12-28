@@ -1,6 +1,6 @@
 # MajikPAdES Master Plan
 
-**Project stage:** Phase 0 complete; Stage 1 not started  
+**Project stage:** Phase 0 complete; Stage 1 implementation in review; runtime verification and dependency selection pending  
 **Design specification:** docs/superpowers/specs/2026-12-28-majik-pades-design.md
 
 ## Mission
@@ -14,10 +14,10 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 | Area | Decision |
 |---|---|
 | Cryptographic source | Reuse public low-level APIs from @majikah/majik-signature |
-| Algorithm source of truth | Majik Key `KeyId` / `KEY_ALGORITHMS`, intersected with Majik Signature's public handler registry and CMS/X.509 + ETSI policy gates; no duplicate MajikPAdES algorithm catalogue |
-| PAdES profiles | Immutable ETSI document-conformance descriptors in `src/core/pades/profiles.ts`; distinct from cryptographic algorithm presets |
+| Algorithm source of truth | Majik Key KEY_ALGORITHMS, intersected with Majik Signature's public handler registry and CMS/X.509 + ETSI policy gates; no duplicate MajikPAdES algorithm catalogue |
+| PAdES profiles | Immutable ETSI document-conformance descriptors in src/core/pades/profiles.ts; distinct from cryptographic algorithm presets |
 | Profile evaluation | One shared edition-aware conformance engine for signing preflight, verification, inspection, and upgrade planning |
-| Utility facade | Pure convenience functions in `src/core/utils/index.ts`, delegating to canonical `src/core` domain implementations |
+| Utility facade | Pure convenience functions in src/core/utils/index.ts, delegating to canonical src/core domain implementations |
 | Platform interoperability | Bidirectional, version-pinned testing with Adobe Acrobat/Reader, LibreOffice, and an independent ETSI-focused validator; separately measure container, algorithm, and profile compatibility |
 | Key custody | Reuse @majikah/majik-key |
 | Signing payload | PDF ByteRange digest placed into CMS signed attributes; sign the DER signed-attributes SET |
@@ -38,13 +38,13 @@ MajikPAdES is an interoperability layer, not a replacement for Majik Signature.
 
 Use @majikah/majik-signature and @majikah/majik-key as peer dependencies. Use public exports only. The SDK must not duplicate cryptographic algorithms already provided by Majik Signature.
 
-PDF parsing/incremental writing and ASN.1 DER/BER processing are behind adapters. A short implementation spike will select concrete libraries only after they pass security and interoperability criteria.
+PDF parsing/incremental writing and ASN.1 DER/BER processing are behind adapters. Concrete libraries are selected only after their fixture-based security and interoperability spikes pass. Current candidates and acceptance criteria are recorded in docs/architecture/dependency-decisions.md; no concrete PDF or ASN.1 dependency is selected in this Stage 1 implementation PR.
 
 ## Release architecture
 
 ### Stage 0 — Architecture and repository foundation
 
-**Status: Complete after the Phase 0 close-out PR is merged.**
+**Status: Complete (Phase 0 close-out PR #4 merged).**
 
 Accepted deliverables:
 - Approved architecture and profile/utilities design specifications.
@@ -60,14 +60,25 @@ See docs/architecture/phase-0-closeout.md for the accepted Phase 0 record.
 
 ### Stage 1 — Protocol and adapter foundation
 
-Deliver:
-- TypeScript ESM package scaffold.
-- MajikPAdES facade and protocol-handler registry.
-- Provider contracts.
-- Majik Signature and Majik Key adapters.
-- AlgorithmIdentifier and digest registries.
-- PDF backend and ASN.1 codec interfaces.
-- Independent dependency-selection spikes.
+**Status: Implementation submitted for review; test execution and dependency selection remain pending.**
+
+Implemented:
+- TypeScript ESM package scaffold, strict TypeScript configuration, declaration output, Vitest configuration and root/subpath exports.
+- MajikPAdES facade, version 1 handler shell and immutable protocol registry.
+- Immutable B-B, B-T, B-LT and B-LTA profile descriptors and profile subpath.
+- Signature, key, certificate, trust, TSA, PDF backend and ASN.1 codec contracts.
+- Public Majik Signature handler adapter and Majik Key custody adapter.
+- Standards AlgorithmIdentifier and digest registries, exact parameter matching, and fail-closed capability resolver with experimental opt-in.
+- Pure byte, Base64, bounded-stream and immutable constructor utilities.
+- Unit and adapter integration regression tests authored.
+
+Remaining:
+- Run installation, typecheck, unit/integration tests, build and package smoke tests in a real Node.js 22.12.0+ checkout; record and fix failures.
+- Execute the PDF incremental-update spike and prove byte-for-byte preservation of prior signed revisions before selecting a backend.
+- Execute the ASN.1 canonical-DER and bounded-BER spike before selecting a codec.
+- Record exact candidate versions, licenses, test output, fixture hashes and rejected alternatives.
+
+See docs/architecture/phase-1-implementation-status.md, docs/architecture/dependency-decisions.md and the Stage 1 implementation plan. The authoring environment did not provide a runnable Node/npm checkout, so no build/test success is claimed.
 
 ### Stage 2 — PDF and CMS foundation
 
@@ -170,20 +181,20 @@ The project is not considered PAdES-ready until supported profiles are validated
 
 ## Stage 1 implementation handoff
 
-The first implementation milestone is documented in [the Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). It covers package/protocol foundation, profile descriptors, provider contracts, Majik adapters, registry-derived algorithm capabilities, PDF/ASN.1 dependency spikes, and package exports. It does not authorize later PDF/CMS/PAdES implementation milestones or platform compatibility claims.
+The first implementation milestone is documented in [the Stage 1 implementation plan](docs/superpowers/plans/2026-12-28-majik-pades-stage-1-implementation.md). It covers package/protocol foundation, profile descriptors, provider contracts, Majik adapters, registry-derived algorithm capabilities, PDF/ASN.1 dependency spikes, and package exports. Stage 1 source code is now submitted for review; test and dependency gates remain open. No PDF/CMS/PAdES signing implementation is implied.
 
 ## Cross-platform interoperability objective
 
 MajikPAdES must target practical interoperability with major PDF signing and validation applications, not merely internal round trips. Adobe Acrobat/Reader and LibreOffice are the initial end-user platform targets; the European Commission DSS 6.5.1 is an additional interoperability reference. Its documentation currently references PAdES Part 1 V1.2.1, so it is not the sole conformance authority for the target V1.3.1 edition. See [the platform interoperability strategy](docs/architecture/platform-interoperability.md).
 
-For every advertised profile and algorithm, test both directions: MajikPAdES-created PDFs validated by the application, and application-created PDFs validated by MajikPAdES. Track exact product/build, OS, PDF version, SubFilter, CMS/X.509 algorithm identifier and parameters, PAdES level, trust configuration, and result. Validate sequential signatures and incremental updates. Application support for `ETSI.CAdES.detached` is not proof that it supports every Majik Key algorithm.
+For every advertised profile and algorithm, test both directions: MajikPAdES-created PDFs validated by the application, and application-created PDFs validated by MajikPAdES. Track exact product/build, OS, PDF version, SubFilter, CMS/X.509 algorithm identifier and parameters, PAdES level, trust configuration, and result. Validate sequential signatures and incremental updates. Application support for ETSI.CAdES.detached is not proof that it supports every Majik Key algorithm.
 
 ## Profiles, algorithm capabilities, and shared utilities
 
 The follow-up design is specified in [the profile and utilities design addendum](docs/superpowers/specs/2026-12-28-majik-pades-profiles-and-utils-design.md), with focused references in [profile and algorithm policy](docs/architecture/profile-model-and-algorithm-policy.md) and [core utilities](docs/architecture/core-utils.md).
 
-PAdES B-B, B-T, B-LT, and B-LTA are immutable ETSI conformance profiles, not algorithm combinations. Their descriptors are owned once by `src/core/pades/profiles.ts`; a single conformance engine evaluates requirements for all public workflows.
+PAdES B-B, B-T, B-LT, and B-LTA are immutable ETSI conformance profiles, not algorithm combinations. Their descriptors are owned once by src/core/pades/profiles.ts; a single conformance engine evaluates requirements for all public workflows when those workflows are implemented.
 
 Majik Key owns the permanent key/algorithm namespace and lifecycle status. Majik Signature owns registered cryptographic handlers. MajikPAdES may enable an algorithm only when those public capabilities intersect with implemented CMS/X.509 mappings, matching certificate/key material, and the selected ETSI cryptographic policy. Stable algorithms are production defaults; experimental algorithms require explicit opt-in and must still pass every gate. No parallel supported-algorithm list is maintained.
 
-The `src/core/utils/index.ts` barrel is a pure convenience layer over canonical domain modules. It does not own PDF/CMS/ASN.1 logic and cannot perform filesystem, network, key-store, signing, or TSA/OCSP/CRL operations. The package subpaths are `./profiles` → `dist/core/pades/profiles.js` with declarations at `dist/core/pades/profiles.d.ts`, and `./utils` → `dist/core/utils/index.js` with declarations at `dist/core/utils/index.d.ts`. The earlier planned top-level `src/utils/` directory is superseded by the canonical `src/core/utils/` tree.
+The src/core/utils/index.ts barrel is a pure convenience layer over canonical domain modules. It does not own PDF/CMS/ASN.1 logic and cannot perform filesystem, network, key-store, signing, or TSA/OCSP/CRL operations. The package subpaths are ./profiles to dist/core/pades/profiles.js with declarations at dist/core/pades/profiles.d.ts, and ./utils to dist/core/utils/index.js with declarations at dist/core/utils/index.d.ts. The earlier planned top-level src/utils/ directory is superseded by the canonical src/core/utils/ tree.
