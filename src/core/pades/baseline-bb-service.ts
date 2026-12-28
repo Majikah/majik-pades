@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Asn1Codec } from "../asn1/codec.js";
+import { DEFAULT_ASN1_LIMITS } from "../asn1/limits.js";
 import { strictAsn1Codec } from "../asn1/strict-codec.js";
 import type { CertificateProvider } from "../certificate/certificate-provider.js";
 import type { CertificateMetadata } from "../certificate/types.js";
@@ -151,12 +152,12 @@ export class PAdESBaselineService {
       throw new TypeError("SignatureProvider output does not verify with the supplied signer certificate public key.");
     }
 
-    const certificateValue = this.#codec.decodeDer(signer.certificate);
+    const certificateValue = this.#codec.decodeDer(signer.certificate, DEFAULT_ASN1_LIMITS);
     const issuerNameDer = metadata.issuerNameDer;
     if (!issuerNameDer || issuerNameDer.length === 0) {
       throw new TypeError("CertificateProvider must expose the DER-encoded issuer Name for CMS SignerIdentifier construction.");
     }
-    const issuer = this.#codec.decodeDer(issuerNameDer);
+    const issuer = this.#codec.decodeDer(issuerNameDer, DEFAULT_ASN1_LIMITS);
     const signatureAlgorithm = toCmsAlgorithmIdentifier(signer.provider.algorithm, this.#codec);
     const signerInfo: CmsSignerInfo = Object.freeze({
       version: 1,
@@ -528,7 +529,7 @@ function toCmsAlgorithmIdentifier(
     oid: value.oid,
     ...(value.parameters === undefined
       ? {}
-      : { parameters: codec.decodeDer(value.parameters) }),
+      : { parameters: codec.decodeDer(value.parameters, DEFAULT_ASN1_LIMITS) }),
   });
 }
 
@@ -574,7 +575,7 @@ function certificateIdentifierMatches(
       equalBytes(signerIdentifier.subjectKeyIdentifier, metadata.subjectKeyIdentifier);
   }
   if (!metadata.issuerNameDer) return false;
-  const issuer = codec.decodeDer(metadata.issuerNameDer);
+  const issuer = codec.decodeDer(metadata.issuerNameDer, DEFAULT_ASN1_LIMITS);
   const issuerBytes = codec.encodeDer(issuer);
   const signerIssuerBytes = codec.encodeDer(signerIdentifier.issuer);
   return equalBytes(issuerBytes, signerIssuerBytes) &&
