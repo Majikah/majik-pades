@@ -16,7 +16,10 @@ import {
 import { DIGEST_ALGORITHM_REGISTRY } from "../crypto/digest-registry.js";
 import type { SignatureProvider } from "../crypto/signer-provider.js";
 import type { PdfBackend } from "../pdf/pdf-backend.js";
-import { extractPdfSignedBytes } from "../pdf/byte-range.js";
+import {
+  extractPdfSignedBytes,
+  snapshotPreparedPdfSignature,
+} from "../pdf/byte-range.js";
 import type {
   PreparedPdfSignature,
   PdfSignatureSnapshot,
@@ -237,10 +240,12 @@ export class PAdESBaselineService {
       );
     }
 
-    const prepared = await this.#pdf.prepareIncrementalSignature(
-      stableDocument,
-      options.field,
-      options.contentsCapacity ?? DEFAULT_CONTENTS_CAPACITY,
+    const prepared = snapshotPreparedPdfSignature(
+      await this.#pdf.prepareIncrementalSignature(
+        stableDocument,
+        options.field,
+        options.contentsCapacity ?? DEFAULT_CONTENTS_CAPACITY,
+      ),
     );
     const signedBytes = getPreparedSignedBytes(prepared);
     const digest = createDigest(digestAlgorithmOid, signedBytes);
