@@ -101,7 +101,7 @@ function readSubject(input: unknown): PAdESCertificateRequestSubject {
     ],
     "Certificate request subject",
   );
-  const result: Partial<PAdESCertificateRequestSubject> = {};
+  const result: Partial<Record<keyof PAdESCertificateRequestSubject, string>> = {};
 
   for (const field of SUBJECT_FIELDS) {
     const raw = values[field.key];
