@@ -1,1 +1,1 @@
-export {MajikKeyAdapter} from "./key-provider.js";
+export { MajikKeyAdapter } from "./key-provider.js";
