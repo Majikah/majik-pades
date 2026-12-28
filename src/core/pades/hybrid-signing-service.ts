@@ -289,3 +289,8 @@ export class PAdESHybridSigningService {
     });
   }
 }
+
+
+// Prevent runtime replacement of hybrid signing and verification methods.
+Object.freeze(PAdESHybridSigningService.prototype);
+Object.freeze(PAdESHybridSigningService);
