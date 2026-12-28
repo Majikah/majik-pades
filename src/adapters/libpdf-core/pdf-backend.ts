@@ -132,6 +132,7 @@ interface LibPdfDocument {
   save(options?: { readonly incremental?: boolean }): Promise<Uint8Array>;
 }
 
+/** Minimal structural subset of the @libpdf/core public API used by this adapter. */
 export interface LibPdfLibrary {
   readonly PDF: {
     load(
@@ -178,6 +179,11 @@ const PDF_WHITESPACE = new Set([0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20]);
 export class LibPdfBackend implements PdfBackend {
   private readonly limits: PdfBackendLimits;
 
+  /**
+   * Create a PDF backend around the supported LibPDF public API.
+   * @param library LibPDF constructors and loader functions used by the adapter.
+   * @param limits Optional parser and allocation limits, restricted to package ceilings.
+   */
   constructor(
     private readonly library: LibPdfLibrary,
     limits: Partial<PdfBackendLimits> = {},
@@ -955,8 +961,10 @@ export async function createLibPdfBackend(
 class LibPdfRaw implements LibPdfRawObject {
   readonly type = "raw" as const;
 
+  /** @param bytes Raw PDF syntax bytes to write without interpreting or changing them. */
   constructor(readonly bytes: Uint8Array) {}
 
+  /** Write the stored raw syntax bytes. @param writer Destination PDF byte writer. */
   toBytes(writer: LibPdfByteWriter): void {
     writer.writeBytes(this.bytes);
   }

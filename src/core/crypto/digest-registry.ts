@@ -24,6 +24,7 @@ const DIGESTS: readonly DigestAlgorithmDescriptor[] = Object.freeze([
 /** Immutable digest metadata registry; this is not a key/algorithm support allowlist. */
 export class DigestAlgorithmRegistry {
   readonly #byOid: ReadonlyMap<string, DigestAlgorithmDescriptor>;
+  /** @param entries Optional standards digest descriptors; duplicate OIDs are rejected. */
   constructor(entries: readonly DigestAlgorithmDescriptor[] = DIGESTS) {
     const map = new Map<string, DigestAlgorithmDescriptor>();
     for (const entry of entries) {

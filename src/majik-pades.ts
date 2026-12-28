@@ -83,6 +83,12 @@ export class MajikPAdES {
     return new MajikPAdES().signerFromKey(account, options);
   }
 
+  /**
+   * Create the two-revision Ed25519 + ML-DSA-65 PAdES workflow.
+   * @param document PDF bytes or another supported FileLike input.
+   * @param signerOrAccount Unlocked Majik Key account or a signer returned by signerFromKey().
+   * @param options Per-component profile, field placement, and optional timestamp settings.
+   */
   static signHybrid(
     document: FileLike,
     signerOrAccount: MajikKey | PAdESHybridSigner,
@@ -116,6 +122,7 @@ export class MajikPAdES {
     return this.#handler.verify(document, options);
   }
 
+  /** Create a signed PKCS#10 request from one key in an unlocked Majik Key account. */
   createCertificateSigningRequest(
     account: MajikKey,
     options: PAdESCertificateSigningRequestOptions,
@@ -129,6 +136,7 @@ export class MajikPAdES {
     return createRequest.call(this.#handler, account, options);
   }
 
+  /** Bind the two component certificates to an unlocked account without exporting private keys. */
   signerFromKey(
     account: MajikKey,
     options: PAdESHybridSignerOptions,

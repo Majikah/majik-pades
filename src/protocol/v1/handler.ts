@@ -249,11 +249,13 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     return (await this.#hybridService()).verify(document, options);
   }
 
+  /** Lazily initialize and cache the protocol's hybrid signing service. */
   async #hybridService(): Promise<PAdESHybridSigningService> {
     this.#hybridServicePromise ??= this.#createHybridService();
     return this.#hybridServicePromise;
   }
 
+  /** Create the hybrid service with this handler's injected dependencies. */
   async #createHybridService(): Promise<PAdESHybridSigningService> {
     const pdfBackend =
       this.#dependencies.pdfBackend ?? (await createLibPdfBackend());
@@ -268,11 +270,13 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
     );
   }
 
+  /** Lazily initialize and cache the protocol's baseline signing/verification service. */
   async #service(): Promise<PAdESBaselineService> {
     this.#servicePromise ??= this.#createService();
     return this.#servicePromise;
   }
 
+  /** Create the baseline service with this handler's injected dependencies. */
   async #createService(): Promise<PAdESBaselineService> {
     const pdfBackend =
       this.#dependencies.pdfBackend ?? (await createLibPdfBackend());

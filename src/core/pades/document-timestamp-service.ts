@@ -99,6 +99,11 @@ export class PAdESDocumentTimeStampService {
   readonly #pdf: TimestampPdfBackend;
   readonly #certificates: CertificateProvider;
 
+  /**
+   * Create a document-timestamp service with explicit PDF and certificate boundaries.
+   * @param pdf PDF backend used to prepare and inspect timestamp revisions.
+   * @param certificates X.509 provider used to inspect TSA certificates and token paths.
+   */
   constructor(pdf: PdfBackend, certificates: CertificateProvider) {
     this.#pdf = snapshotTimestampPdfBackend(pdf);
     this.#certificates = snapshotTimestampCertificateProvider(certificates);
@@ -238,6 +243,12 @@ export class PAdESDocumentTimeStampService {
     return Object.freeze(reports);
   }
 
+  /**
+   * Validate one PDF /DocTimeStamp dictionary and its RFC 3161 token.
+   * @param document Full PDF bytes containing the timestamp revision.
+   * @param timestamp Parsed document timestamp dictionary.
+   * @param options Caller-supplied TSA signature and trust policy.
+   */
   async #verifyOne(
     document: Uint8Array,
     timestamp: PdfDocumentTimeStampSnapshot,

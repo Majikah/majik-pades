@@ -113,6 +113,12 @@ export class PAdESLongTermValidationService {
   readonly #certificates: CertificateProvider;
   readonly #baseline: PAdESBaselineVerifier;
 
+  /**
+   * Create the B-LT service with explicit PDF, certificate, and baseline-verification dependencies.
+   * @param pdf Incremental PDF backend used to read and update DSS data.
+   * @param certificates Certificate parser and metadata provider.
+   * @param baseline Baseline verifier used to check the source signature before augmentation.
+   */
   constructor(
     pdf: PdfBackend,
     certificates: CertificateProvider,
@@ -510,6 +516,14 @@ export class PAdESLongTermValidationService {
     return Object.freeze(reports);
   }
 
+  /**
+   * Acquire and validate signer or TSA certificate evidence at the supplied trusted time.
+   * @param signature PDF signature whose certificate path is being evaluated.
+   * @param role Identifies whether the evidence is for the signer or timestamp authority.
+   * @param targetCertificate DER-encoded target certificate.
+   * @param validationTime Explicit trusted time for path and revocation checks.
+   * @param options Validation-material and trust providers used for the operation.
+   */
   async #acquireAndValidate(
     signature: PdfSignatureSnapshot,
     role: PAdESValidationTargetRole,

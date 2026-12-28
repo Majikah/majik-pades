@@ -58,6 +58,10 @@ export class HttpTsaProvider implements TsaProvider {
   readonly #maxResponseBytes: number;
   readonly #fetcher: typeof fetch;
 
+  /**
+   * Configure an HTTPS-first RFC 3161 timestamp transport.
+   * @param rawOptions Endpoint, response bounds, timeout policy, and optional fetch implementation.
+   */
   constructor(rawOptions: HttpTsaProviderOptions) {
     const options = readHttpTsaRecord(
       rawOptions,
