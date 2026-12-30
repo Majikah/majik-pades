@@ -234,12 +234,24 @@ node verify-pdf.mjs
 Verification does not automatically make an embedded certificate trusted. To establish certificate trust, provide a `TrustProvider` implementation and explicit `trustAnchors` through `PAdESVerifyOptions`. MajikPAdES includes `MajikX509TrustProvider`, which delegates RFC 5280 path construction and validation to MajikX509. The provider does not discover system roots, fetch intermediates, or acquire CRL/OCSP data.
 
 ```js
+import { readFile } from "node:fs/promises";
+import { MajikKey } from "@majikah/majik-key";
 import {
+  createMajikPAdESAdapters,
   MajikPAdES,
   MajikX509TrustProvider,
 } from "@majikah/majik-pades";
 
-// Reuse the MajikKey account and signatureAdapter created in verify-pdf.mjs.
+const [pdf, accountJson, rootCertificateDer, intermediateCertificateDer] =
+  await Promise.all([
+    readFile("./signed.pdf"),
+    readFile("./signer-key.json", "utf8"),
+    readFile("./root-ca.der"),
+    readFile("./intermediate-ca.der"),
+  ]);
+const account = MajikKey.fromJSON(accountJson);
+const { signatureAdapter } = createMajikPAdESAdapters(account);
+
 const reports = await MajikPAdES.verify(pdf, {
   signatureProviders: signatureAdapter.list(),
   trustProvider: new MajikX509TrustProvider(),
