@@ -68,7 +68,7 @@ static verify(
 ): Promise<readonly PAdESVerificationReport[]>
 ```
 
-Finds and verifies the PDF signatures in the input. Returns one report per recognized signature. It does not equate a valid cryptographic signature with a trusted signer certificate.
+Finds and verifies the PDF signatures in the input. Returns one report per recognized signature. It does not equate a valid cryptographic signature with a trusted signer certificate. Supply a `signatureProviders` entry that matches each CMS signature algorithm you expect to verify; MajikPAdES does not automatically enable every installed handler. For Majik-managed algorithms, build the providers with `createMajikPAdESAdapters(account).signatureAdapter.list()`, or supply compatible custom providers. A missing matching provider produces an `unsupported` cryptographic status.
 
 #### `MajikPAdES.createCertificateSigningRequest()`
 
@@ -149,6 +149,8 @@ B-B does not use a timestamp option. B-T must be supplied with a complete timest
 | `timestampTrustProvider` | `TrustProvider` | Trust policy for timestamp-authority certificates. |
 | `timestampTrustAnchors` | `readonly Uint8Array[]` | Explicit TSA trust anchors. |
 | `timestampIntermediates` | `readonly Uint8Array[]` | Additional TSA intermediates. |
+
+The `signatureProviders` option is required for cryptographic verification of algorithms for which the application expects a positive result. Provider selection uses the exact CMS signature AlgorithmIdentifier; a provider for a different algorithm or parameter set will not be used.
 
 ### `PAdESSignResult`
 

@@ -39,7 +39,7 @@ The presence of an API or profile identifier does not, by itself, prove that a p
 npm install @majikah/majik-pades @majikah/majik-key
 ```
 
-Majik Signature and the PDF backend are declared runtime dependencies and are installed with MajikPAdES. Add Majik Key directly to your application because the examples use its account API.
+Majik Signature, MajikX509, and the PDF backend are declared runtime dependencies and are installed with MajikPAdES. Add Majik Key directly to your application because the examples use its account API.
 
 ## Quick start
 
@@ -48,7 +48,10 @@ The example below assumes that you already have an encrypted Majik Key JSON acco
 ```js
 import { readFile, writeFile } from "node:fs/promises";
 import { MajikKey } from "@majikah/majik-key";
-import { MajikPAdES } from "@majikah/majik-pades";
+import {
+  createMajikPAdESAdapters,
+  MajikPAdES,
+} from "@majikah/majik-pades";
 
 const passphrase = process.env.MAJIK_KEY_PASSPHRASE;
 if (!passphrase) {
@@ -59,6 +62,7 @@ const accountJson = await readFile("./signer-key.json", "utf8");
 const account = MajikKey.fromJSON(accountJson);
 
 await account.unlock(passphrase);
+const { signatureAdapter } = createMajikPAdESAdapters(account);
 
 try {
   const pdf = await readFile("./input.pdf");
@@ -76,7 +80,9 @@ try {
 
   await writeFile("./signed.pdf", result.document);
 
-  const reports = await MajikPAdES.verify(result.document);
+  const reports = await MajikPAdES.verify(result.document, {
+    signatureProviders: signatureAdapter.list(),
+  });
   const report = reports.find(
     (item) => item.signatureFieldName === result.signatureFieldName,
   );

@@ -10,6 +10,8 @@ describe("public root exports", () => {
     expect(api.MajikPAdES.signerFromKey).toBeTypeOf("function");
     expect(api.createMajikPAdESAdapters).toBeTypeOf("function");
     expect(api.createMajikPAdESSignatureAdapter).toBeTypeOf("function");
+    expect(api.MajikX509CertificateProvider).toBeTypeOf("function");
+    expect(api.MajikX509TrustProvider).toBeTypeOf("function");
     expect(api.createPAdESCertificateSigningRequest).toBeTypeOf("function");
     expect(api.createPAdESHybridSigner).toBeTypeOf("function");
     expect(api.MajikPAdESV1).toBeTypeOf("function");

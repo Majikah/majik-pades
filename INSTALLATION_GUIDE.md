@@ -186,10 +186,21 @@ Create `verify-pdf.mjs`:
 
 ```js
 import { readFile } from "node:fs/promises";
-import { MajikPAdES } from "@majikah/majik-pades";
+import { MajikKey } from "@majikah/majik-key";
+import {
+  createMajikPAdESAdapters,
+  MajikPAdES,
+} from "@majikah/majik-pades";
 
-const pdf = await readFile("./signed.pdf");
-const reports = await MajikPAdES.verify(pdf);
+const [pdf, accountJson] = await Promise.all([
+  readFile("./signed.pdf"),
+  readFile("./signer-key.json", "utf8"),
+]);
+const account = MajikKey.fromJSON(accountJson);
+const { signatureAdapter } = createMajikPAdESAdapters(account);
+const reports = await MajikPAdES.verify(pdf, {
+  signatureProviders: signatureAdapter.list(),
+});
 
 if (reports.length === 0) {
   throw new Error("No PDF signatures were found.");
@@ -223,15 +234,22 @@ node verify-pdf.mjs
 Verification does not automatically make an embedded certificate trusted. To establish certificate trust, provide a `TrustProvider` implementation and explicit `trustAnchors` through `PAdESVerifyOptions`. MajikPAdES includes `MajikX509TrustProvider`, which delegates RFC 5280 path construction and validation to MajikX509. The provider does not discover system roots, fetch intermediates, or acquire CRL/OCSP data.
 
 ```js
-import { MajikPAdES, MajikX509TrustProvider } from "@majikah/majik-pades";
+import {
+  MajikPAdES,
+  MajikX509TrustProvider,
+} from "@majikah/majik-pades";
 
-const reports = await MajikPAdES.verify(signedPdf, {
+// Reuse the MajikKey account and signatureAdapter created in verify-pdf.mjs.
+const reports = await MajikPAdES.verify(pdf, {
+  signatureProviders: signatureAdapter.list(),
   trustProvider: new MajikX509TrustProvider(),
   trustAnchors: [rootCertificateDer],
   intermediates: [intermediateCertificateDer],
   validationTime: new Date(),
 });
 ```
+
+The verification providers must match the signer's CMS algorithm. The examples use the public Majik Signature handler registry via `createMajikPAdESAdapters(account)`; applications can instead pass their own compatible providers.
 
 Do not treat an `indeterminate` certificate path or revocation status as trusted. Configure a revocation evidence verifier explicitly when the application requires revocation checking.
 
