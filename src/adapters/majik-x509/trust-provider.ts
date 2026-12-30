@@ -206,7 +206,7 @@ function createRevocationVerifier(
   evidence: readonly Uint8Array[],
 ): RevocationEvidenceVerifier {
   return Object.freeze({
-    verify: async (request) =>
+    verify: async (request: RevocationEvidenceRequest) =>
       verifier.verify(
         request,
         Object.freeze(evidence.map((entry) => new Uint8Array(entry))),
