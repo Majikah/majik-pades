@@ -22,7 +22,7 @@ Install MajikPAdES and Majik Key:
 npm install @majikah/majik-pades @majikah/majik-key
 ```
 
-Majik Signature and the PDF backend are installed as MajikPAdES runtime dependencies. Install a dependency directly when your application imports and uses it directly.
+Majik Signature, MajikX509, and the PDF backend are installed as MajikPAdES runtime dependencies. Install a dependency directly when your application imports and uses it directly. Most applications only need to add Majik Key directly because the examples use its account API; add MajikX509 directly only when your application also imports its APIs.
 
 Create an ESM project if you do not already have one:
 
@@ -226,7 +226,6 @@ Verification does not automatically make an embedded certificate trusted. To est
 import { MajikPAdES, MajikX509TrustProvider } from "@majikah/majik-pades";
 
 const reports = await MajikPAdES.verify(signedPdf, {
-  signatureProviders,
   trustProvider: new MajikX509TrustProvider(),
   trustAnchors: [rootCertificateDer],
   intermediates: [intermediateCertificateDer],

@@ -2,7 +2,7 @@
 
 ## Responsibility boundaries
 
-MajikPAdES consumes the published `@majikah/majik-x509` package for certificate and PKIX operations. It does not own a second ASN.1/X.509 parser or PKCS #10 encoder.
+MajikPAdES consumes the published `@majikah/majik-x509` package for certificate and PKIX operations. It does not own a second ASN.1/X.509 parser or PKCS #10 encoder. The package declares MajikX509 as a runtime dependency, so it is installed automatically with MajikPAdES.
 
 | Responsibility | Package |
 | --- | --- |
@@ -10,6 +10,19 @@ MajikPAdES consumes the published `@majikah/majik-x509` package for certificate 
 | Raw signature and verification handlers | Majik Signature |
 | DER, X.509 certificates, SPKI, PKCS #10, PEM and RFC 5280 path validation | MajikX509 |
 | CMS/CAdES, PDF ByteRange, PDF signature dictionaries and PAdES policy | MajikPAdES |
+
+## Importing the adapters
+
+The PAdES adapters are exported from the package root; application code does not need to import MajikX509 internals:
+
+```ts
+import {
+  MajikX509CertificateProvider,
+  MajikX509TrustProvider,
+} from "@majikah/majik-pades";
+```
+
+Add `@majikah/majik-x509` as a direct application dependency only when your own application imports MajikX509 APIs independently of MajikPAdES.
 
 ## Integration adapters
 

@@ -113,6 +113,7 @@ See the [API Reference](API_REFERENCE.md) for method signatures, options, result
 | [API Reference](API_REFERENCE.md) | Public API, options, return values, and package exports. |
 | [CLI Guide](CLI_README.md) | Explains terminal usage and the current absence of a dedicated CLI. |
 | [Architecture](docs/ARCHITECTURE.md) | Signing model, profiles, algorithms, PDF boundary, and standards. |
+| [MajikX509 Integration](docs/MAJIKX509_INTEGRATION.md) | Certificate parsing, CSR generation, PKIX trust, and revocation boundaries. |
 | [Security Policy](SECURITY.md) | Vulnerability reporting, trust model, and known limitations. |
 | [Contributing](CONTRIBUTING.md) | Local setup, checks, and pull-request expectations. |
 | [Agent Instructions](AGENTS.md) | Repository rules for coding agents and automated contributors. |
@@ -132,9 +133,9 @@ Do not treat a combination of separate key slots as a composite key.
 
 ## Project status
 
-The repository contains implementations for the documented signing, verification, certificate-request, timestamp, long-term-validation, and archival workflows. External conformance and application interoperability must still be established against the exact standards edition, algorithm, PDF version, validator version, and test direction. The project does not claim universal compatibility with PDF readers or certificate authorities.
+The repository contains implementations for the documented signing, verification, certificate-request, timestamp, long-term-validation, archival, certificate-parsing, and certificate-path workflows. Implementation coverage is not a certification or independent conformance result. External conformance and application interoperability must be established against the exact standards edition, algorithm, PDF version, validator version, trust configuration, and test direction. The project does not claim universal compatibility with PDF readers, certificate authorities, or PKI environments.
 
-The package metadata currently identifies the package as version `0.1.0`. Review the release prerequisites and residual risks in [Security](SECURITY.md) and [Architecture](docs/ARCHITECTURE.md) before using it for regulated or production signing workflows.
+This repository is in pre-release preparation. Treat the API and interoperability surface as subject to change until a stable release is explicitly published. Review [Security](SECURITY.md), [Architecture](docs/ARCHITECTURE.md), and [MajikX509 Integration](docs/MAJIKX509_INTEGRATION.md) before relying on it in a production trust workflow.
 
 ## Contributing
 

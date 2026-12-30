@@ -74,7 +74,7 @@ The initial policy baseline recorded by the implementation is ETSI TS 119 312 V2
 
 ### RFC 10073 composite signatures
 
-Majik Key 1.5.0 and Majik Signature 2.4.0 expose dedicated RFC 10073 composite key identifiers and handlers. The current PAdES policy mapping permits ML-DSA-65 + ECDSA P-256 (OID `1.3.6.1.5.5.7.6.45`) through the normal single-signature API when the account contains the dedicated composite key and the signer certificate contains the matching composite SubjectPublicKeyInfo.
+The package currently declares dependency ranges of `@majikah/majik-key` `^1.6.0`, `@majikah/majik-signature` `^2.5.0`, and `@majikah/majik-x509` `^0.1.0`. These provide the composite key identifiers, low-level signature handlers, and X.509/PKIX operations consumed by the MajikPAdES adapters. The current PAdES policy mapping permits ML-DSA-65 + ECDSA P-256 (OID `1.3.6.1.5.5.7.6.45`) through the normal single-signature API when the account contains the dedicated composite key and the signer certificate contains the matching composite SubjectPublicKeyInfo.
 
 That operation is one composite signature, one CMS `SignerInfo`, and one PDF signature. The ML-DSA-44 + Ed25519 (OID `.39`) and ML-DSA-65 + Ed25519 (OID `.48`) composites remain recognized for parsing/verification but are not currently authorized for PAdES signing by the policy mapping.
 

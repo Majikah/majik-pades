@@ -48,6 +48,21 @@ npm run test:e2e:interop
 
 The repository does not currently define a CI workflow. Run the relevant checks locally and include their actual outcomes in your pull request.
 
+## Pre-release verification
+
+Before publishing a package release, maintainers should verify the exact source tree and packed artifact from a clean checkout:
+
+1. Install the lockfile-defined dependency graph with `npm ci`.
+2. Run `npm run check` for the type-safety policy, TypeScript checks, test suite, and build.
+3. Run `npm run package:smoke` to exercise the built package exports and package surface.
+4. Run `npm run test:e2e` for the real-PDF, certificate-enrollment, and signing lifecycle.
+5. Run `npm run test:e2e:interop` when making an independent pyHanko interoperability claim, and record the exact Python, pyHanko, OpenSSL, OS, PDF, algorithm, trust, and result details.
+6. Review the package manifest, lockfile, public exports, Node.js engine requirement, and the contents of the packed artifact before publishing.
+
+Do not infer that an external interoperability or standards-conformance gate passed because unit tests or the package smoke test passed. Record any skipped or environment-dependent cases explicitly. Release version fields in `package.json` and `package-lock.json` are maintainer-controlled release metadata and should be changed deliberately as part of the release operation, not as a side effect of documentation work.
+
+The repository does not currently define a CI workflow. These checks must be run and their actual outcomes recorded by the release maintainer.
+
 ## Code expectations
 
 - Use TypeScript, ESM, strict typing, and explicit `.js` relative import suffixes.

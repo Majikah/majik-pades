@@ -9,7 +9,7 @@ For complete integration workflows, see the [Installation Guide](INSTALLATION_GU
 - ESM package.
 - Node.js `>=22.12.0`.
 - TypeScript declarations are included.
-- Runtime dependencies: `@libpdf/core`, `@majikah/majik-key`, and `@majikah/majik-signature`.
+- Runtime dependencies: `@libpdf/core`, `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-x509`.
 
 Install:
 
