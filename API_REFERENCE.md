@@ -256,6 +256,9 @@ The root entry point also exports lower-level contracts for applications that ne
 
 - `PAdESProtocolHandler` and `ProtocolHandlerRegistry`: versioned facade extension points.
 - `SignatureProvider`, `SignatureProviderRegistry`, `KeyProvider`, and `SigningKeyReference`: cryptographic and key-custody contracts.
+- `MajikX509CertificateProvider`: adapts MajikX509 DER/X.509 parsing and public-key matching to the PAdES certificate-provider contract. `NodeX509CertificateProvider` remains as a deprecated compatibility alias.
+- `MajikX509TrustProvider`: adapts MajikX509 RFC 5280 path validation to the PAdES trust-provider contract. Trust anchors and validation time remain explicit; revocation evidence processing remains application-supplied.
+- `MajikX509TrustProviderOptions` and `MajikX509RevocationEvidenceVerifier`: path, signature, resource, and revocation configuration.
 - `CertificateProvider`, `TrustProvider`, `TrustValidationInput`, and `TrustValidationResult`: certificate parsing and trust boundaries.
 - `PAdESValidationMaterialProvider` and related request/result types: caller-provided certificates and revocation evidence for long-term validation.
 - `TsaProvider`, `HttpTsaProvider`, timestamp request/info types, and token-validation contracts: RFC 3161 support.

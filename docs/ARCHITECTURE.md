@@ -10,13 +10,14 @@ MajikPAdES is the PDF/CMS/PAdES layer in the Majik ecosystem:
 | --- | --- |
 | Key identity, key lifecycle, and private-key custody | Majik Key |
 | Low-level signature and verification handlers | Majik Signature |
+| X.509, PKIX, DER/PEM, PKCS #10, and certificate-path validation | MajikX509 |
 | PDF signature dictionaries, ByteRange, CMS/PAdES rules, and profile orchestration | MajikPAdES |
 | PDF object parsing, form handling, and incremental serialization | LibPDF through the isolated adapter |
 | Certificate issuance | An external certificate authority |
 | Certificate-path, revocation, and trust decisions | Explicit caller-provided trust and validation providers |
 | Timestamp acquisition | A configured RFC 3161 timestamp authority provider |
 
-The package uses public APIs from Majik Key and Majik Signature. It does not duplicate their key registries or low-level signing implementations.
+The package uses public APIs from Majik Key, Majik Signature, and MajikX509. It does not duplicate their key registries, raw signing handlers, ASN.1/X.509 parser, PKCS #10 encoder, or PKIX path validator. The MajikX509 adapters under `src/adapters/majik-x509/` translate the upstream certificate and trust APIs into the provider contracts used by the PAdES services.
 
 ## 2. Signing model
 
@@ -87,7 +88,7 @@ This orchestration profile is not the RFC 10073 composite algorithm and does not
 
 Majik Key is not a certificate authority. It controls signing keys and provides proof-of-possession operations; it does not create a CA issuer identity, serial number, validity interval, CA signature, or trust chain.
 
-MajikPAdES can create a PKCS#10 certificate signing request from an unlocked Majik Key account. The request contains the selected public key, subject name, requested attributes, and a signature proving possession of the private key. The CA decides whether to issue the certificate and which extensions to include.
+MajikPAdES exposes a convenience CSR API that delegates PKCS #10 construction, DER encoding, PEM presentation, SPKI mapping, and proof-of-possession signing to MajikX509. Majik Signature supplies the raw signing operation while Majik Key retains custody of the private key. The request contains the selected public key, subject name, requested KeyUsage, and proof of possession. The CA decides whether to issue the certificate and which extensions to include.
 
 For hybrid signing, create a separate CSR and obtain a separate matching certificate for each standalone key. `signerFromKey()` checks the component certificate algorithms, signing KeyUsage, end-entity status, and exact public-key correspondence before returning an ephemeral in-memory signer handle. The handle does not contain exported private-key bytes; locking the account prevents further signing operations through it.
 
@@ -107,7 +108,7 @@ Verification reports distinct dimensions rather than collapsing them into a sing
 
 The `overall` field represents the cryptographic/PAdES result. It does not replace the certificate-path or revocation fields.
 
-Applications must provide explicit trust anchors and a trust provider when certificate trust is required. Embedded certificates are not trust anchors. A caller-supplied provider is expected to validate the complete certificate path, issuer constraints, validity time, revocation evidence, and relevant responder authorization. Unknown revocation status is not good status.
+Applications must provide explicit trust anchors and a trust provider when certificate trust is required. Embedded certificates are not trust anchors. `MajikX509TrustProvider` adapts MajikX509's RFC 5280 path validator and accepts caller-selected path policy, signature policy, resource bounds, and revocation verifier. It performs no system trust-store lookup or network retrieval. Applications remain responsible for acquiring intermediates and CRL/OCSP evidence and for supplying an evidence verifier when revocation is required. Unknown revocation status is not good status.
 
 RFC 3161 timestamp tokens are validated as cryptographic and trust evidence. A transport response alone does not prove that the token is valid or that the TSA is trusted.
 

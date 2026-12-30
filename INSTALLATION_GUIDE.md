@@ -220,7 +220,21 @@ Run it:
 node verify-pdf.mjs
 ```
 
-Verification does not automatically make an embedded certificate trusted. To establish certificate trust, provide a `TrustProvider` implementation and explicit `trustAnchors` through `PAdESVerifyOptions`. Do not treat an `indeterminate` certificate path or revocation status as trusted.
+Verification does not automatically make an embedded certificate trusted. To establish certificate trust, provide a `TrustProvider` implementation and explicit `trustAnchors` through `PAdESVerifyOptions`. MajikPAdES includes `MajikX509TrustProvider`, which delegates RFC 5280 path construction and validation to MajikX509. The provider does not discover system roots, fetch intermediates, or acquire CRL/OCSP data.
+
+```js
+import { MajikPAdES, MajikX509TrustProvider } from "@majikah/majik-pades";
+
+const reports = await MajikPAdES.verify(signedPdf, {
+  signatureProviders,
+  trustProvider: new MajikX509TrustProvider(),
+  trustAnchors: [rootCertificateDer],
+  intermediates: [intermediateCertificateDer],
+  validationTime: new Date(),
+});
+```
+
+Do not treat an `indeterminate` certificate path or revocation status as trusted. Configure a revocation evidence verifier explicitly when the application requires revocation checking.
 
 ## 7. Use trusted timestamps and long-term validation
 

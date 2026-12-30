@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { LibPdfBackend, type LibPdfLibrary } from "../../src/adapters/libpdf-core/pdf-backend.js";
+import { resolveDerLimits } from "@majikah/majik-x509";
 import { MajikKeyAdapter } from "../../src/adapters/majik-key/key-provider.js";
 import { MajikSignatureAdapter } from "../../src/adapters/majik-signature/signer-provider.js";
 import { SignatureProviderRegistry } from "../../src/core/crypto/provider-registry.js";
@@ -20,11 +21,11 @@ import { MajikPAdESV1 } from "../../src/protocol/v1/handler.js";
 import { PAdESBaselineService } from "../../src/core/pades/baseline-bb-service.js";
 import { PAdESHybridSigningService } from "../../src/core/pades/hybrid-signing-service.js";
 import { PAdESDocumentTimeStampService } from "../../src/core/pades/document-timestamp-service.js";
-import { NodeX509CertificateProvider } from "../../src/core/certificate/x509-provider.js";
 import type { CertificateProvider } from "../../src/core/certificate/certificate-provider.js";
 import type { PdfBackend } from "../../src/core/pdf/pdf-backend.js";
 import type { PAdESSigner, PAdESSignOptions, PAdESHybridSigner, PAdESHybridSignOptions } from "../../src/protocol/v1/types.js";
 import { MajikPAdES } from "../../src/majik-pades.js";
+import { MajikX509CertificateProvider, NodeX509CertificateProvider } from "../../src/adapters/majik-x509/certificate-provider.js";
 
 describe("Phase 8 adversarial resource boundaries", () => {
   it("rejects utility byte limits above the package ceiling", () => {
@@ -146,7 +147,7 @@ describe("Phase 8 adversarial resource boundaries", () => {
     expect(() => snapshotPreparedPdfSignature(invalid)).toThrow(/metadata/);
   });
 
-  it("does not allow caller PDF limits to raise hard parser ceilings", () => {
+  it("does not allow caller PDF or DER limits to raise hard parser ceilings", () => {
     expect(() =>
       new LibPdfBackend(
         {} as unknown as LibPdfLibrary,
@@ -160,13 +161,13 @@ describe("Phase 8 adversarial resource boundaries", () => {
       ),
     ).toThrow(/not exceeding/);
     expect(() =>
-      new NodeX509CertificateProvider(undefined, {
-        maxBytes: 1024 * 1024 + 1,
+      resolveDerLimits({
+        maxInputBytes: SECURITY_LIMITS.maxX509CertificateBytes + 1,
         maxDepth: 8,
         maxNodes: 100,
-        maxValueLength: 1024,
+        maxValueBytes: 1024,
       }),
-    ).toThrow(/not exceed/);
+    ).toThrow(/cannot exceed/);
   });
 
   it("rejects a signing options getter before certificate or PDF providers are called", async () => {
@@ -449,7 +450,7 @@ describe("Phase 8 runtime hardening", () => {
       SignatureProviderRegistry,
       AlgorithmIdentifierRegistry,
       StrictAsn1Codec,
-      NodeX509CertificateProvider,
+      MajikX509CertificateProvider,
       HttpTsaProvider,
       ProtocolHandlerRegistry,
       MajikPAdESV1,
