@@ -12,12 +12,12 @@ import type {
   VerifyCertificateSignatureOptions,
 } from "@majikah/majik-x509";
 import type {
-  TrustDiagnostic,
   TrustProvider,
   TrustValidationInput,
   TrustValidationResult,
 } from "../../core/certificate/trust-provider.js";
 import { SECURITY_LIMITS } from "../../core/security/limits.js";
+import type { TrustDiagnostic } from "../../core/certificate/types.js";
 
 const MAX_VALIDATION_COLLECTION_BYTES = 16 * 1_048_576;
 
@@ -74,17 +74,25 @@ export class MajikX509TrustProvider implements TrustProvider {
    */
   constructor(options: MajikX509TrustProviderOptions = {}) {
     if (options === null || typeof options !== "object") {
-      throw new TypeError("MajikX509 trust-provider options must be an object.");
+      throw new TypeError(
+        "MajikX509 trust-provider options must be an object.",
+      );
     }
     const policy = options.policy;
     const signature = options.signature;
     const limits = options.limits;
     const revocation = options.revocation;
-    this.#policy = policy === undefined ? undefined : snapshotPathPolicy(policy);
-    this.#signature = signature === undefined ? undefined : Object.freeze({ ...signature });
-    this.#limits = limits === undefined ? undefined : Object.freeze({ ...limits });
+    this.#policy =
+      policy === undefined ? undefined : snapshotPathPolicy(policy);
+    this.#signature =
+      signature === undefined ? undefined : Object.freeze({ ...signature });
+    this.#limits =
+      limits === undefined ? undefined : Object.freeze({ ...limits });
     this.#revocationMode = revocation?.mode ?? "disabled";
-    if (this.#revocationMode !== "disabled" && this.#revocationMode !== "required") {
+    if (
+      this.#revocationMode !== "disabled" &&
+      this.#revocationMode !== "required"
+    ) {
       throw new TypeError("Revocation mode must be disabled or required.");
     }
     this.#revocationVerifier = revocation?.verifier;
@@ -92,7 +100,9 @@ export class MajikX509TrustProvider implements TrustProvider {
       this.#revocationVerifier !== undefined &&
       typeof this.#revocationVerifier.verify !== "function"
     ) {
-      throw new TypeError("MajikX509 revocation verifier must expose verify(request, evidence).");
+      throw new TypeError(
+        "MajikX509 revocation verifier must expose verify(request, evidence).",
+      );
     }
     Object.freeze(this);
   }
@@ -104,7 +114,10 @@ export class MajikX509TrustProvider implements TrustProvider {
    */
   async validate(input: TrustValidationInput): Promise<TrustValidationResult> {
     try {
-      const certificate = snapshotCertificate(input.certificate, "Target certificate");
+      const certificate = snapshotCertificate(
+        input.certificate,
+        "Target certificate",
+      );
       const intermediates = snapshotCertificates(
         input.intermediates,
         "Intermediate certificates",
@@ -124,16 +137,23 @@ export class MajikX509TrustProvider implements TrustProvider {
         !(input.validationTime instanceof Date) ||
         !Number.isFinite(input.validationTime.getTime())
       ) {
-        throw new TypeError("A valid explicit certificate validationTime is required.");
+        throw new TypeError(
+          "A valid explicit certificate validationTime is required.",
+        );
       }
 
-      const anchors = trustAnchors.map((anchor) => createTrustAnchorFromCertificate(anchor));
+      const anchors = trustAnchors.map((anchor) =>
+        createTrustAnchorFromCertificate(anchor),
+      );
       const revocation: RevocationPolicy = Object.freeze({
         mode: this.#revocationMode,
         ...(this.#revocationVerifier === undefined
           ? {}
           : {
-              verifier: createRevocationVerifier(this.#revocationVerifier, evidence),
+              verifier: createRevocationVerifier(
+                this.#revocationVerifier,
+                evidence,
+              ),
             }),
       });
 
@@ -143,7 +163,9 @@ export class MajikX509TrustProvider implements TrustProvider {
         trustAnchors: anchors,
         validationTime: new Date(input.validationTime.getTime()),
         ...(this.#policy === undefined ? {} : { policy: this.#policy }),
-        ...(this.#signature === undefined ? {} : { signature: this.#signature }),
+        ...(this.#signature === undefined
+          ? {}
+          : { signature: this.#signature }),
         ...(this.#limits === undefined ? {} : { limits: this.#limits }),
         revocation,
       });
@@ -206,7 +228,7 @@ function createRevocationVerifier(
   evidence: readonly Uint8Array[],
 ): RevocationEvidenceVerifier {
   return Object.freeze({
-    verify: async (request) =>
+    verify: async (request: RevocationEvidenceRequest) =>
       verifier.verify(
         request,
         Object.freeze(evidence.map((entry) => new Uint8Array(entry))),
@@ -214,7 +236,9 @@ function createRevocationVerifier(
   });
 }
 
-function snapshotPathPolicy(input: CertificatePathPolicy): CertificatePathPolicy {
+function snapshotPathPolicy(
+  input: CertificatePathPolicy,
+): CertificatePathPolicy {
   if (input === null || typeof input !== "object") {
     throw new TypeError("MajikX509 path policy must be an object.");
   }
@@ -242,7 +266,9 @@ function snapshotCertificates(
   maxBytesPerEntry: number,
 ): Uint8Array[] {
   if (!Array.isArray(inputs) || inputs.length > 1_024) {
-    throw new TypeError(label + " must be a bounded array of DER byte sequences.");
+    throw new TypeError(
+      label + " must be a bounded array of DER byte sequences.",
+    );
   }
   let aggregateBytes = 0;
   return inputs.map((input) => {
@@ -256,7 +282,9 @@ function snapshotCertificates(
     const copy = new Uint8Array(input);
     aggregateBytes += copy.byteLength;
     if (aggregateBytes > MAX_VALIDATION_COLLECTION_BYTES) {
-      throw new RangeError(label + " exceed the aggregate 16 MiB validation limit.");
+      throw new RangeError(
+        label + " exceed the aggregate 16 MiB validation limit.",
+      );
     }
     return copy;
   });
