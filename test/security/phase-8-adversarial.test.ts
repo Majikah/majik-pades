@@ -25,6 +25,7 @@ import type { CertificateProvider } from "../../src/core/certificate/certificate
 import type { PdfBackend } from "../../src/core/pdf/pdf-backend.js";
 import type { PAdESSigner, PAdESSignOptions, PAdESHybridSigner, PAdESHybridSignOptions } from "../../src/protocol/v1/types.js";
 import { MajikPAdES } from "../../src/majik-pades.js";
+import { MajikX509CertificateProvider, NodeX509CertificateProvider } from "../../src/adapters/majik-x509/certificate-provider.js";
 
 describe("Phase 8 adversarial resource boundaries", () => {
   it("rejects utility byte limits above the package ceiling", () => {
@@ -449,7 +450,7 @@ describe("Phase 8 runtime hardening", () => {
       SignatureProviderRegistry,
       AlgorithmIdentifierRegistry,
       StrictAsn1Codec,
-      NodeX509CertificateProvider,
+      MajikX509CertificateProvider,
       HttpTsaProvider,
       ProtocolHandlerRegistry,
       MajikPAdESV1,
