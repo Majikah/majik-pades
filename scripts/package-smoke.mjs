@@ -13,6 +13,8 @@ const libpdf=await import("@majikah/majik-pades/adapters/libpdf-core");
 assert.equal(typeof root.MajikPAdES,"function");
 assert.equal(typeof root.PAdESBaselineService,"function");
 assert.equal(typeof root.NodeX509CertificateProvider,"function");
+assert.equal(typeof root.MajikX509CertificateProvider,"function");
+assert.equal(typeof root.MajikX509TrustProvider,"function");
 assert.equal(typeof root.evaluatePAdESBaselineBB,"function");
 assert.equal(typeof profiles.requirePAdESProfile,"function");
 assert.equal(typeof utils.concatBytes,"function");

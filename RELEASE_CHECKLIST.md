@@ -1,6 +1,6 @@
 # Pre-release checklist
 
-**Target:** 0.20 pre-release. This guide records release gates; it does not publish the package or change version fields.
+**Target:** 0.2.0 pre-release. This guide records release gates; it does not publish the package or change version fields.
 
 ## Package metadata
 

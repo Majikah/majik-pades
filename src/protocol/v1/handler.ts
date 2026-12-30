@@ -48,7 +48,7 @@ import type {
 export interface MajikPAdESV1Dependencies {
   /** Optional injected PDF backend; defaults to the pinned LibPDF adapter. */
   readonly pdfBackend?: PdfBackend;
-  /** Optional injected X.509 parser; defaults to Node's strict DER-backed provider. */
+  /** Optional injected X.509 parser; defaults to the MajikX509-backed provider. */
   readonly certificateProvider?: CertificateProvider;
   /** Optional clock for signer certificate validity checks. */
   readonly now?: () => Date;

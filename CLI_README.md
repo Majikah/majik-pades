@@ -36,6 +36,8 @@ node verify-pdf.mjs
 
 The returned reports distinguish PDF integrity, cryptographic validity, certificate-path trust, revocation, timestamp validation, PAdES profile conformance, and later document modifications. An `overall` value of `valid` does not mean the certificate path is trusted.
 
+The script must also pass explicit `signatureProviders` matching the CMS algorithms being verified. MajikPAdES does not automatically enable every installed signature handler; without a matching provider, the cryptographic status is `unsupported`. See the [Installation Guide verification example](INSTALLATION_GUIDE.md#6-verify-the-pdf).
+
 ## Available repository commands
 
 These commands are intended for contributors working in a clone of the repository, not for end users of the published package:
