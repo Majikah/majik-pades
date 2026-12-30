@@ -10,6 +10,8 @@ Read:
 - [API_REFERENCE.md](API_REFERENCE.md) for public API contracts.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for protocol, standards, cryptographic, and PDF boundaries.
 - [SECURITY.md](SECURITY.md) before changing parsing, signing, verification, trust, or network code.
+- [docs/MAJIKX509_INTEGRATION.md](docs/MAJIKX509_INTEGRATION.md) before changing certificate parsing, PKIX validation, or MajikX509 adapters.
+- [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before preparing package publication.
 
 Do not rely on historical implementation plans or infer support from a type name alone. Confirm behavior in source and tests.
 
@@ -71,4 +73,4 @@ Do not add CI workflows unless the repository owner explicitly requests them. Re
 
 ## Documentation changes
 
-Keep the README short and task-oriented. Update [API_REFERENCE.md](API_REFERENCE.md) when public exports or contracts change, [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md) when integration steps change, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) when design boundaries or standards policy change, and [SECURITY.md](SECURITY.md) when the threat model or reporting process changes.
+Keep the README short and task-oriented. Update [API_REFERENCE.md](API_REFERENCE.md) when public exports or contracts change, [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md) when integration steps change, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) when design boundaries or standards policy change, [docs/MAJIKX509_INTEGRATION.md](docs/MAJIKX509_INTEGRATION.md) when X.509/PKIX adapter behavior changes, and [SECURITY.md](SECURITY.md) when the threat model or reporting process changes. Keep [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) aligned with the actual package and verification scripts.

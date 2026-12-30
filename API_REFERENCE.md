@@ -2,14 +2,16 @@
 
 This page describes the public API exposed by `@majikah/majik-pades`. The package includes TypeScript declaration files. Public declarations are also documented with JSDoc in the source.
 
-For complete integration workflows, see the [Installation Guide](INSTALLATION_GUIDE.md). For design and security constraints, see [Architecture](docs/ARCHITECTURE.md) and [Security](SECURITY.md).
+For complete integration workflows, see the [Installation Guide](INSTALLATION_GUIDE.md). For X.509/PKIX adapter details, see [MajikX509 Integration](docs/MAJIKX509_INTEGRATION.md). For design and security constraints, see [Architecture](docs/ARCHITECTURE.md) and [Security](SECURITY.md).
 
 ## Package requirements
 
 - ESM package.
 - Node.js `>=22.12.0`.
 - TypeScript declarations are included.
-- Runtime dependencies: `@libpdf/core`, `@majikah/majik-key`, and `@majikah/majik-signature`.
+- Runtime dependencies: `@libpdf/core`, `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-x509`.
+
+Majik Key is also listed in the installation command because applications using the high-level signing API pass a Majik Key account. The other runtime dependencies are installed with MajikPAdES.
 
 Install:
 
@@ -23,7 +25,7 @@ npm install @majikah/majik-pades @majikah/majik-key
 import { MajikPAdES } from "@majikah/majik-pades";
 ```
 
-The main facade is `MajikPAdES`. It delegates calls to the selected versioned protocol handler. The protocol version is independent of the npm package version and the ETSI standard edition.
+The main facade is `MajikPAdES`. It delegates calls to the selected versioned protocol handler. The static `MajikPAdES.currentProtocolVersion` property identifies the default wire-protocol version. The protocol version is independent of the npm package version and the ETSI standard edition.
 
 ### `MajikPAdES`
 

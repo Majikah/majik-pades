@@ -10,7 +10,7 @@ If private reporting is not enabled, contact a repository or organization mainta
 
 ## Supported versions
 
-Security fixes are targeted at the latest maintained version of `@majikah/majik-pades`. Until a stable release policy and maintained-version list are published, do not assume older tags receive fixes.
+No formal version-support matrix or maintenance window has been published. Until one is adopted, do not assume that older package versions or Git tags receive security fixes. Prefer the latest published release and review repository security advisories before upgrading.
 
 ## Security model
 

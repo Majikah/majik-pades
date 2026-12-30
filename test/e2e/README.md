@@ -107,5 +107,6 @@ The suite includes:
   cryptographic comparison.
 
 This is a targeted lifecycle/security corpus, not an exhaustive proof against every
-possible PDF parser exploit. Keep the separate Phase 8 fuzzing, parser-isolation,
-PKI/revocation, and exact-ETSI-edition release gates open until their evidence exists.
+possible PDF parser exploit. Additional parser fuzzing, an approved parser-isolation
+strategy, PKI/revocation evidence, and exact-ETSI-edition conformance evidence remain
+separate release gates until the corresponding results are recorded.

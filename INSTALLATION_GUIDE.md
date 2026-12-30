@@ -22,7 +22,7 @@ Install MajikPAdES and Majik Key:
 npm install @majikah/majik-pades @majikah/majik-key
 ```
 
-Majik Signature and the PDF backend are installed as MajikPAdES runtime dependencies. Install a dependency directly when your application imports and uses it directly.
+Majik Signature, MajikX509, and the PDF backend are installed as MajikPAdES runtime dependencies. You do not need to install them separately for the examples in this guide. Install a dependency directly when your application imports and uses it directly.
 
 Create an ESM project if you do not already have one:
 
@@ -319,3 +319,5 @@ The example assumes `pdf`, `account`, and `compositeSignerCertificate` have alre
 - [Architecture](docs/ARCHITECTURE.md) — profiles, cryptographic policy, PDF processing, and trust boundaries.
 - [Security Policy](SECURITY.md) — known limitations and vulnerability reporting.
 - [CLI Guide](CLI_README.md) — using Node.js scripts from a terminal. There is no dedicated MajikPAdES executable at this time.
+- [MajikX509 Integration](docs/MAJIKX509_INTEGRATION.md) — certificate parsing, PKIX trust, and revocation adapter boundaries.
+- [Pre-release Checklist](RELEASE_CHECKLIST.md) — verification and publishing gates for the 0.20 pre-release.

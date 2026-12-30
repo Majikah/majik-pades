@@ -39,7 +39,7 @@ The presence of an API or profile identifier does not, by itself, prove that a p
 npm install @majikah/majik-pades @majikah/majik-key
 ```
 
-Majik Signature and the PDF backend are declared runtime dependencies and are installed with MajikPAdES. Add Majik Key directly to your application because the examples use its account API.
+Majik Signature, MajikX509, and the PDF backend are declared runtime dependencies and are installed with MajikPAdES. Add Majik Key directly to your application because the examples use its account API.
 
 ## Quick start
 
@@ -113,6 +113,8 @@ See the [API Reference](API_REFERENCE.md) for method signatures, options, result
 | [API Reference](API_REFERENCE.md) | Public API, options, return values, and package exports. |
 | [CLI Guide](CLI_README.md) | Explains terminal usage and the current absence of a dedicated CLI. |
 | [Architecture](docs/ARCHITECTURE.md) | Signing model, profiles, algorithms, PDF boundary, and standards. |
+| [MajikX509 Integration](docs/MAJIKX509_INTEGRATION.md) | X.509/PKIX integration, adapter ownership, trust, and revocation boundaries. |
+| [Pre-release Checklist](RELEASE_CHECKLIST.md) | Verification gates and publishing checks for the 0.20 pre-release. |
 | [Security Policy](SECURITY.md) | Vulnerability reporting, trust model, and known limitations. |
 | [Contributing](CONTRIBUTING.md) | Local setup, checks, and pull-request expectations. |
 | [Agent Instructions](AGENTS.md) | Repository rules for coding agents and automated contributors. |
@@ -134,7 +136,7 @@ Do not treat a combination of separate key slots as a composite key.
 
 The repository contains implementations for the documented signing, verification, certificate-request, timestamp, long-term-validation, and archival workflows. External conformance and application interoperability must still be established against the exact standards edition, algorithm, PDF version, validator version, and test direction. The project does not claim universal compatibility with PDF readers or certificate authorities.
 
-The package metadata currently identifies the package as version `0.1.0`. Review the release prerequisites and residual risks in [Security](SECURITY.md) and [Architecture](docs/ARCHITECTURE.md) before using it for regulated or production signing workflows.
+**Release stage: pre-release preparation for 0.20.** The release checklist records the verification and evidence gates that remain before publishing. The project does not claim universal PDF-reader compatibility, independent ETSI conformance, or suitability as a sandbox for hostile PDF parsing. Review [Security](SECURITY.md), [Architecture](docs/ARCHITECTURE.md), and the [Pre-release Checklist](RELEASE_CHECKLIST.md) before using it in regulated or production signing workflows.
 
 ## Contributing
 
@@ -144,7 +146,7 @@ Contributions are welcome. Start with [CONTRIBUTING.md](./CONTRIBUTING.md) for t
 
 ## License
 
-[Apache-2.0](LICENSE) — free for personal and commercial use.
+[Apache License, Version 2.0](LICENSE).
 
 ---
 

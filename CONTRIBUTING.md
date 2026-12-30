@@ -81,4 +81,4 @@ Keep changes focused and include documentation updates when public behavior chan
 
 ## License
 
-Do not assume that a contribution is licensed under a particular license based on another Majik repository. Confirm the license terms displayed by this repository before contributing material that you do not own.
+The project is licensed under the Apache License, Version 2.0; see [LICENSE](LICENSE). Before submitting work, ensure you have the right to contribute it under that license. Contributions submitted for inclusion are covered by the terms in Section 5 of the license unless a separate written agreement says otherwise.
