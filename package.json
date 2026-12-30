@@ -1,6 +1,6 @@
 {
   "name": "@majikah/majik-pades",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Create and verify standards-based PDF digital signatures using ETSI PAdES, CMS/CAdES, X.509 certificates, and supported hybrid algorithms.",
   "type": "module",
   "main": "./dist/index.js",
