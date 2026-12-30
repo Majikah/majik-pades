@@ -13,7 +13,7 @@ export type {
   SigningKeyReference,
 } from "./core/crypto/key-provider.js";
 export type { CertificateProvider } from "./core/certificate/certificate-provider.js";
-export { NodeX509CertificateProvider } from "./core/certificate/x509-provider.js";
+export * from "./adapters/majik-x509/index.js";
 export type {
   CertificateMetadata,
   TrustDiagnostic,

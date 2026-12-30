@@ -16,8 +16,8 @@ Do not rely on historical implementation plans or infer support from a type name
 ## Standards and cryptographic boundaries
 
 - Produce ordinary PDF signatures using the PDF signature dictionary, CMS/CAdES SignedData, and PAdES rules. Do not create a proprietary PDF signature format.
-- Use public APIs from `@majikah/majik-key` and `@majikah/majik-signature`. Do not import their internal source paths.
-- Majik Key owns key identity, key lifecycle, and private-key custody. Majik Signature owns low-level signing and verification handlers. MajikPAdES owns PDF/CMS integration and PAdES policy.
+- Use public APIs from `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-x509`. Do not import their internal source paths.
+- Majik Key owns key identity, key lifecycle, and private-key custody. Majik Signature owns low-level signing and verification handlers. MajikX509 owns X.509, PKIX, DER/PEM, and PKCS #10. MajikPAdES owns PDF/CMS integration and PAdES policy; its adapters must consume MajikX509 public APIs rather than duplicate certificate parsing or path validation.
 - Do not use Majik Signature's high-level native signing operation or MJKSIG envelope as the PAdES signing payload.
 - Each PDF signature must contain exactly one CMS `SignerInfo`. A two-signature orchestration and an algorithm-level composite are different constructions.
 - Derive algorithm eligibility from the Majik Key registry, Majik Signature handlers, the CMS/X.509 mapping, certificate/key matching, and the applicable ETSI policy. Do not create a duplicate supported-algorithm list.

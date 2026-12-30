@@ -1,23 +1,23 @@
 import { readFile } from "node:fs/promises";
 import { beforeAll, describe, expect, it } from "vitest";
-import { NodeX509CertificateProvider } from "../../../src/core/certificate/x509-provider.js";
+import {
+  MajikX509CertificateProvider,
+  NodeX509CertificateProvider,
+} from "../../../src/adapters/majik-x509/certificate-provider.js";
 
 let certificate: Uint8Array;
 
 beforeAll(async () => {
   certificate = new Uint8Array(
     await readFile(
-      new URL(
-        "../../fixtures/certificates/ed25519-signer.der",
-        import.meta.url,
-      ),
+      new URL("../../fixtures/certificates/ed25519-signer.der", import.meta.url),
     ),
   );
 });
 
-describe("NodeX509CertificateProvider", () => {
-  it("parses real DER certificate metadata and extensions", async () => {
-    const provider = new NodeX509CertificateProvider();
+describe("MajikX509CertificateProvider", () => {
+  it("projects strict MajikX509 DER certificate metadata and extensions", async () => {
+    const provider = new MajikX509CertificateProvider();
     const metadata = await provider.inspect(certificate);
 
     expect(metadata.subject).toContain("MajikPAdES Test Signer");
@@ -27,16 +27,22 @@ describe("NodeX509CertificateProvider", () => {
     expect(metadata.isCa).toBe(false);
     expect(metadata.serialNumber.length).toBeGreaterThan(0);
     expect(metadata.issuerNameDer).toBeInstanceOf(Uint8Array);
+    expect(metadata.subjectNameDer).toBeInstanceOf(Uint8Array);
     expect(metadata.subjectKeyIdentifier).toBeInstanceOf(Uint8Array);
   });
 
-  it("matches only the exact certificate subject public-key bytes", async () => {
-    const provider = new NodeX509CertificateProvider();
-    const metadata = await provider.inspect(certificate);
+  it("maps X.509 nonRepudiation to the PAdES contentCommitment metadata name", async () => {
+    const metadata = await new MajikX509CertificateProvider().inspect(certificate);
+    expect(metadata.keyUsage).toContain("contentCommitment");
+  });
 
+  it("matches only the exact certificate subject public-key bytes", async () => {
+    const provider = new MajikX509CertificateProvider();
+    const metadata = await provider.inspect(certificate);
     await expect(
       provider.matchesPublicKey(certificate, metadata.publicKey),
     ).resolves.toBe(true);
+
     const wrongKey = new Uint8Array(metadata.publicKey);
     wrongKey[0] = wrongKey[0]! ^ 0x01;
     await expect(
@@ -45,10 +51,23 @@ describe("NodeX509CertificateProvider", () => {
   });
 
   it("rejects malformed and oversized certificate input", async () => {
-    const provider = new NodeX509CertificateProvider();
+    const provider = new MajikX509CertificateProvider();
     await expect(provider.inspect(Uint8Array.of(0x30, 0x00))).rejects.toThrow();
     await expect(
       provider.inspect(new Uint8Array(1024 * 1024 + 1)),
-    ).rejects.toThrow(/maxBytes/);
+    ).rejects.toThrow(/limit/i);
+  });
+
+  it("retains the old provider name as a deprecated adapter alias", () => {
+    expect(new NodeX509CertificateProvider()).toBeInstanceOf(
+      MajikX509CertificateProvider,
+    );
+  });
+
+  it("exposes the upstream MajikX509 certificate model without a second parser", () => {
+    const parsed = new MajikX509CertificateProvider().parseCertificate(certificate);
+    expect(parsed.der).toEqual(certificate);
+    expect(parsed.subjectPublicKeyInfo.subjectPublicKey).toHaveLength(32);
+    expect(parsed.tbsCertificateDer).toBeInstanceOf(Uint8Array);
   });
 });

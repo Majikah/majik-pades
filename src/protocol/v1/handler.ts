@@ -16,7 +16,7 @@ import {
 import { SECURITY_LIMITS } from "../../core/security/limits.js";
 import { createPAdESSignOptions } from "../../core/utils/constructors.js";
 import { normalizeToBytes, type FileLike } from "../../core/utils/file.js";
-import { NodeX509CertificateProvider } from "../../core/certificate/x509-provider.js";
+import { MajikX509CertificateProvider } from "../../adapters/majik-x509/certificate-provider.js";
 import {
   createPAdESCertificateSigningRequest,
   type PAdESCertificateSigningRequest,
@@ -68,7 +68,7 @@ export class MajikPAdESV1 implements PAdESProtocolHandler {
   constructor(dependencies: MajikPAdESV1Dependencies = {}) {
     this.#dependencies = Object.freeze({ ...dependencies });
     this.#certificateProvider =
-      dependencies.certificateProvider ?? new NodeX509CertificateProvider();
+      dependencies.certificateProvider ?? new MajikX509CertificateProvider();
     Object.freeze(this);
   }
 
