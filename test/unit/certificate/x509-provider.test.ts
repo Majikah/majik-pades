@@ -31,9 +31,12 @@ describe("MajikX509CertificateProvider", () => {
     expect(metadata.subjectKeyIdentifier).toBeInstanceOf(Uint8Array);
   });
 
-  it("maps X.509 nonRepudiation to the PAdES contentCommitment metadata name", async () => {
+  it("preserves the KeyUsage bits present in the DER fixture", async () => {
     const metadata = await new MajikX509CertificateProvider().inspect(certificate);
-    expect(metadata.keyUsage).toContain("contentCommitment");
+
+    // This fixture carries digitalSignature only. The E2E CA-issued signer
+    // certificates separately cover nonRepudiation -> contentCommitment mapping.
+    expect(metadata.keyUsage).toEqual(["digitalSignature"]);
   });
 
   it("matches only the exact certificate subject public-key bytes", async () => {
