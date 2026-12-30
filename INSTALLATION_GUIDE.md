@@ -22,7 +22,7 @@ Install MajikPAdES and Majik Key:
 npm install @majikah/majik-pades @majikah/majik-key
 ```
 
-Majik Signature, MajikX509, and the PDF backend are installed as MajikPAdES runtime dependencies. You do not need to install them separately for the examples in this guide. Install a dependency directly when your application imports and uses it directly.
+Majik Key, Majik Signature, MajikX509, and the PDF backend are all declared runtime dependencies of MajikPAdES. Because the application code imports Majik Key directly, include it explicitly in your application's dependencies, as shown above. Apply the same rule to any other package your application imports directly.
 
 Create an ESM project if you do not already have one:
 

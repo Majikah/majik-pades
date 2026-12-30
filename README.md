@@ -39,7 +39,7 @@ The presence of an API or profile identifier does not, by itself, prove that a p
 npm install @majikah/majik-pades @majikah/majik-key
 ```
 
-Majik Signature, MajikX509, and the PDF backend are declared runtime dependencies and are installed with MajikPAdES. Add Majik Key directly to your application because the examples use its account API.
+Majik Key, Majik Signature, MajikX509, and the PDF backend are declared runtime dependencies and are installed with MajikPAdES. Because the examples import Majik Key directly, list it as a direct dependency in your application as well.
 
 ## Quick start
 

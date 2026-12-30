@@ -11,7 +11,7 @@ For complete integration workflows, see the [Installation Guide](INSTALLATION_GU
 - TypeScript declarations are included.
 - Runtime dependencies: `@libpdf/core`, `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-x509`.
 
-Majik Key is also listed in the installation command because applications using the high-level signing API pass a Majik Key account. The other runtime dependencies are installed with MajikPAdES.
+All four packages are direct runtime dependencies of MajikPAdES. The install command also names Majik Key explicitly because application code imports its API; application projects should list packages they import directly in their own dependency manifest.
 
 Install:
 
