@@ -114,5 +114,6 @@
     "majik-key",
     "majik-signature",
     "majikah"
-  ]
+  ],
+  "license": "Apache-2.0"
 }

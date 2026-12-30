@@ -46,7 +46,7 @@ The optional independent pyHanko workflow is documented in [test/e2e/README.md](
 npm run test:e2e:interop
 ```
 
-The repository does not currently define a CI workflow. Run the relevant checks locally and include their actual outcomes in your pull request.
+The repository does not currently define a CI workflow. Run the relevant checks locally and include their actual outcomes in your pull request. Before preparing a package publication, follow the [0.2.0 pre-release checklist](RELEASE_CHECKLIST.md); it records the clean-checkout, package-artifact, standards, interoperability, and security gates.
 
 ## Code expectations
 
@@ -81,4 +81,4 @@ Keep changes focused and include documentation updates when public behavior chan
 
 ## License
 
-Do not assume that a contribution is licensed under a particular license based on another Majik repository. Confirm the license terms displayed by this repository before contributing material that you do not own.
+The project is licensed under the Apache License, Version 2.0; see [LICENSE](LICENSE). Before submitting work, ensure you have the right to contribute it under that license. Contributions submitted for inclusion are covered by the terms in Section 5 of the license unless a separate written agreement says otherwise.

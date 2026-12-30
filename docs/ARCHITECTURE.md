@@ -17,7 +17,7 @@ MajikPAdES is the PDF/CMS/PAdES layer in the Majik ecosystem:
 | Certificate-path, revocation, and trust decisions | Explicit caller-provided trust and validation providers |
 | Timestamp acquisition | A configured RFC 3161 timestamp authority provider |
 
-The package uses public APIs from Majik Key, Majik Signature, and MajikX509. It does not duplicate their key registries, raw signing handlers, ASN.1/X.509 parser, PKCS #10 encoder, or PKIX path validator. The MajikX509 adapters under `src/adapters/majik-x509/` translate the upstream certificate and trust APIs into the provider contracts used by the PAdES services.
+The package uses public APIs from Majik Key, Majik Signature, and MajikX509. It does not duplicate their key registries, raw signing handlers, ASN.1/X.509 parser, PKCS #10 encoder, or PKIX path validator. The MajikX509 adapters under `src/adapters/majik-x509/` translate the upstream certificate and trust APIs into the provider contracts used by the PAdES services. See [MajikX509 integration](MAJIKX509_INTEGRATION.md) for the adapter and trust boundaries.
 
 ## 2. Signing model
 
@@ -74,7 +74,7 @@ The initial policy baseline recorded by the implementation is ETSI TS 119 312 V2
 
 ### RFC 10073 composite signatures
 
-Majik Key 1.5.0 and Majik Signature 2.4.0 expose dedicated RFC 10073 composite key identifiers and handlers. The current PAdES policy mapping permits ML-DSA-65 + ECDSA P-256 (OID `1.3.6.1.5.5.7.6.45`) through the normal single-signature API when the account contains the dedicated composite key and the signer certificate contains the matching composite SubjectPublicKeyInfo.
+The Majik Key and Majik Signature public APIs expose dedicated RFC 10073 composite key identifiers and handlers. The current PAdES policy mapping permits ML-DSA-65 + ECDSA P-256 (OID `1.3.6.1.5.5.7.6.45`) through the normal single-signature API when the account contains the dedicated composite key and the signer certificate contains the matching composite SubjectPublicKeyInfo. Consult `package.json` and `package-lock.json` for the dependency ranges and exact resolved versions used by a checkout; this architecture guide intentionally avoids pinning upstream package versions.
 
 That operation is one composite signature, one CMS `SignerInfo`, and one PDF signature. The ML-DSA-44 + Ed25519 (OID `.39`) and ML-DSA-65 + Ed25519 (OID `.48`) composites remain recognized for parsing/verification but are not currently authorized for PAdES signing by the policy mapping.
 
