@@ -6,7 +6,7 @@
 
 **Standards-based PDF signing and verification for the Majik ecosystem.**
 
-MajikPAdES is a TypeScript library for creating and validating PDF digital signatures using the PAdES model defined by ETSI and ISO 32000. It combines Majik Key for key custody, Majik Signature for cryptographic signing operations, and a dedicated PDF/CMS implementation for PAdES.
+MajikPAdES is a TypeScript library for creating and validating PDF digital signatures using the PAdES model defined by ETSI and ISO 32000. It combines Majik Key for key custody, Majik Signature for cryptographic signing operations, MajikX509 for X.509 and PKIX operations, and a dedicated PDF/CMS implementation for PAdES.
 
 It creates standard PDF signatures. It does not place Majik's native MJKSIG envelope inside a PDF or replace the PDF/CMS signature format.
 
