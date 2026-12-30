@@ -271,7 +271,7 @@ function snapshotCertificates(
     );
   }
   let aggregateBytes = 0;
-  return inputs.map((input) => {
+  return inputs.map((input: Uint8Array) => {
     if (
       !(input instanceof Uint8Array) ||
       input.byteLength === 0 ||
